@@ -1,3 +1,4 @@
+import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
@@ -24,22 +25,21 @@ class AlarmOverviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context);
+    final localizations = context.tr;
 
     return MaxWidth(
       child: Scaffold(
         appBar: AppBar(
-          title: Text(localizations?.alarmsTitle ?? 'Alarms'),
           actions: [
             Tooltip(
-              message: localizations?.cameraTitle ?? 'Camera',
+              message: localizations.cameraTitle,
               child: ShadIconButton.ghost(
                 icon: const Icon(LucideIcons.camera),
                 onPressed: () => context.push('/camera'),
               ),
             ),
             Tooltip(
-              message: localizations?.settingsTitle ?? 'Settings',
+              message: localizations.settingsTitle ,
               child: ShadIconButton.ghost(
                 icon: const Icon(LucideIcons.settings),
                 onPressed: () => context.push('/settings'),
@@ -56,7 +56,7 @@ class AlarmOverviewScreen extends StatelessWidget {
             return ShadButton(
               onPressed: () => context.push('/alarms/new'),
               leading: const Icon(LucideIcons.plus),
-              child: Text(localizations?.addAlarm ?? 'Add alarm'),
+              child: Text(localizations.addAlarm),
             );
           },
         ),
