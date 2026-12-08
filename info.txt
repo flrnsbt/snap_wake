@@ -1,0 +1,1 @@
+Models: MobileNetV3-Small (~2–5 MB) or MobileCLIP-S0 / SigLIP-tiny (great if you want zero-shot robustness across angles and lighting).

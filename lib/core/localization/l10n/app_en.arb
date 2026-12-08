@@ -1,0 +1,10 @@
+{
+  "@@locale": "en",
+  "appTitle": "AI Alarm",
+  "alarmsTitle": "Alarms",
+  "settingsTitle": "Settings",
+  "cameraTitle": "Camera",
+  "addAlarm": "Add alarm",
+  "languageLabel": "Language",
+  "systemDefaultLanguage": "System default"
+}
