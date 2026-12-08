@@ -2,11 +2,11 @@ import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/localization/localization_repository.dart';
 import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/theme/theme_cubit.dart';
-import 'package:ai_alarm/core/theme/theme_mode.dart';
 import 'package:ai_alarm/core/theme/theme_repository.dart';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shadcn_ui/shadcn_ui.dart' show ShadApp;
 
 import '../core/localization/localization_cubit.dart';
 
@@ -34,11 +34,10 @@ class AIAlarm extends StatelessWidget {
       child: BlocBuilder<LocalizationCubit, Locale?>(
         builder: (context, locale) => BlocBuilder<ThemeCubit, ThemeMode>(
           builder: (context, themeMode) {
-            final appTheme = AppTheme.forMode(themeMode);
-
-            return WidgetsApp.router(
-              color: appTheme.color,
-              textStyle: appTheme.textStyle,
+            return ShadApp.router(
+              theme: AppTheme.light,
+              darkTheme: AppTheme.dark,
+              themeMode: themeMode,
               locale: locale,
               localizationsDelegates: const [AppLocalizations.delegate],
               supportedLocales: AppLocalizations.supportedLocales,

@@ -1,33 +1,17 @@
-import 'package:ai_alarm/core/theme/theme_mode.dart';
 import 'package:flutter/widgets.dart';
+import 'package:shadcn_ui/shadcn_ui.dart'
+    show ShadThemeData, ShadZincColorScheme;
 
 class AppTheme {
-  const AppTheme({required this.color, required this.textStyle});
+  const AppTheme._();
 
-  final Color color;
-  final TextStyle textStyle;
-
-  static const AppTheme light = AppTheme(
-    color: Color(0xFFFFFFFF),
-    textStyle: TextStyle(color: Color(0xFF212121)),
+  static final ShadThemeData light = ShadThemeData(
+    brightness: Brightness.light,
+    colorScheme: const ShadZincColorScheme.light(),
   );
 
-  static const AppTheme dark = AppTheme(
-    color: Color(0xFF121212),
-    textStyle: TextStyle(color: Color(0xFFFFFFFF)),
+  static final ShadThemeData dark = ShadThemeData(
+    brightness: Brightness.dark,
+    colorScheme: const ShadZincColorScheme.dark(),
   );
-
-  static AppTheme forMode(ThemeMode mode) {
-    return switch (mode) {
-      ThemeMode.system => _platformBrightness == Brightness.dark ? dark : light,
-      ThemeMode.light => light,
-      ThemeMode.dark => dark,
-    };
-  }
-
-  static Brightness get _platformBrightness {
-    final platformBrightness =
-        WidgetsBinding.instance.platformDispatcher.platformBrightness;
-    return platformBrightness;
-  }
 }

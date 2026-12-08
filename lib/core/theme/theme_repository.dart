@@ -1,5 +1,5 @@
 import 'package:ai_alarm/core/services/storage_service.dart';
-import 'package:ai_alarm/core/theme/theme_mode.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ThemeRepository {
   ThemeRepository(
