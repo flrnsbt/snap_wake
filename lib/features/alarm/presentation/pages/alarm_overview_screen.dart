@@ -153,9 +153,29 @@ class _AlarmTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
+    final localizations = AppLocalizations.of(context);
     final label = alarm.label.trim();
     final repeat = formatAlarmRepeat(context, alarm);
-    final description = [if (label.isNotEmpty) label, repeat].join(' • ');
+
+    String? countdown;
+    if (alarm.isEnabled) {
+      final occurrence = nextAlarmOccurrence(alarm);
+      if (occurrence != null) {
+        final formatted = formatAlarmCountdown(
+          occurrence.difference(DateTime.now()),
+        );
+        if (formatted.isNotEmpty) {
+          countdown =
+              localizations?.alarmCountdownIn(formatted) ?? 'in $formatted';
+        }
+      }
+    }
+
+    final description = [
+      if (label.isNotEmpty) label,
+      repeat,
+      ?countdown,
+    ].join(' • ');
 
     return ShadItem.outline(
       onPressed: onEdit,

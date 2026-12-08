@@ -397,6 +397,12 @@ abstract class AppLocalizations {
   /// **'Weekend'**
   String get alarmWeekend;
 
+  /// No description provided for @alarmCountdownIn.
+  ///
+  /// In en, this message translates to:
+  /// **'in {duration}'**
+  String alarmCountdownIn(Object duration);
+
   /// No description provided for @challengePickerTitle.
   ///
   /// In en, this message translates to:

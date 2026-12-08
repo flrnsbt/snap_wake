@@ -30,3 +30,41 @@ String formatAlarmRepeat(BuildContext context, AlarmConfig alarm) {
       .map((day) => materialLocalizations.narrowWeekdays[day % 7])
       .join(' ');
 }
+
+/// Next time [alarm] is scheduled to fire, or null if none within 8 days.
+/// Alarms without repeat days are treated as daily for countdown purposes.
+DateTime? nextAlarmOccurrence(AlarmConfig alarm, {DateTime? now}) {
+  final reference = now ?? DateTime.now();
+
+  for (var offset = 0; offset <= 7; offset++) {
+    final day = DateTime(
+      reference.year,
+      reference.month,
+      reference.day + offset,
+    );
+    final repeats = alarm.repeatDays;
+    if (repeats.isNotEmpty && !repeats.contains(day.weekday)) continue;
+
+    final candidate = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      alarm.hour,
+      alarm.minute,
+    );
+    if (candidate.isAfter(reference)) return candidate;
+  }
+  return null;
+}
+
+/// Compact countdown like `45m`, `3h 12m` or `2d 4h`.
+String formatAlarmCountdown(Duration until) {
+  if (until.isNegative) return '';
+  if (until.inDays >= 1) {
+    return '${until.inDays}d ${until.inHours % 24}h';
+  }
+  if (until.inHours >= 1) {
+    return '${until.inHours}h ${until.inMinutes % 60}m';
+  }
+  return '${until.inMinutes}m';
+}

@@ -51,6 +51,7 @@
   "themeModeLight": "Light",
   "themeModeDark": "Dark",
   "alarmWeekend": "Weekend",
+  "alarmCountdownIn": "in {duration}",
   "challengePickerTitle": "Choose a challenge",
   "challengePickerDescription": "Challenges must all be completed, in order, before the alarm can be snoozed.",
   "challengeHowItWorks": "How it works",

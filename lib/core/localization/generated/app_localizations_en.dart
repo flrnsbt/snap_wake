@@ -166,6 +166,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alarmWeekend => 'Weekend';
 
   @override
+  String alarmCountdownIn(Object duration) {
+    return 'in $duration';
+  }
+
+  @override
   String get challengePickerTitle => 'Choose a challenge';
 
   @override
