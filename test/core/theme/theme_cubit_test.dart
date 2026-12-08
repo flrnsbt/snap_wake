@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:ai_alarm/core/services/storage_service.dart';
 import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/theme/theme_cubit.dart';
-import 'package:ai_alarm/core/theme/theme_mode.dart';
 import 'package:ai_alarm/core/theme/theme_repository.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 
@@ -80,23 +80,9 @@ void main() {
   });
 
   group('AppTheme', () {
-    test('resolves system mode from platform brightness', () {
-      expect(
-        AppTheme.forMode(ThemeMode.system, Brightness.light),
-        AppTheme.light,
-      );
-      expect(
-        AppTheme.forMode(ThemeMode.system, Brightness.dark),
-        AppTheme.dark,
-      );
-    });
-
-    test('uses the selected light or dark mode', () {
-      expect(
-        AppTheme.forMode(ThemeMode.light, Brightness.dark),
-        AppTheme.light,
-      );
-      expect(AppTheme.forMode(ThemeMode.dark, Brightness.light), AppTheme.dark);
+    test('defines light and dark themes', () {
+      expect(AppTheme.light.brightness, Brightness.light);
+      expect(AppTheme.dark.brightness, Brightness.dark);
     });
   });
 }

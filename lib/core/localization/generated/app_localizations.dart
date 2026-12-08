@@ -132,6 +132,342 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'System default'**
   String get systemDefaultLanguage;
+
+  /// No description provided for @alarmDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm details'**
+  String get alarmDetails;
+
+  /// No description provided for @alarmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get alarmLabel;
+
+  /// No description provided for @alarmLabelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Wake up'**
+  String get alarmLabelHint;
+
+  /// No description provided for @alarmTimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get alarmTimeLabel;
+
+  /// No description provided for @alarmRepeatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat'**
+  String get alarmRepeatLabel;
+
+  /// No description provided for @alarmEnabledLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get alarmEnabledLabel;
+
+  /// No description provided for @alarmDoesNotRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Does not repeat'**
+  String get alarmDoesNotRepeat;
+
+  /// No description provided for @alarmEveryDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Every day'**
+  String get alarmEveryDay;
+
+  /// No description provided for @alarmWeekdays.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekdays'**
+  String get alarmWeekdays;
+
+  /// No description provided for @saveAlarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get saveAlarm;
+
+  /// No description provided for @deleteAlarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get deleteAlarm;
+
+  /// No description provided for @deleteAlarmConfirmationDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'This will permanently delete the alarm.'**
+  String get deleteAlarmConfirmationDescription;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
+
+  /// No description provided for @newAlarm.
+  ///
+  /// In en, this message translates to:
+  /// **'New alarm'**
+  String get newAlarm;
+
+  /// No description provided for @editAlarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit alarm'**
+  String get editAlarm;
+
+  /// No description provided for @noAlarmsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No alarms yet'**
+  String get noAlarmsTitle;
+
+  /// No description provided for @noAlarmsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Create your first alarm to get started.'**
+  String get noAlarmsDescription;
+
+  /// No description provided for @alarmLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load alarms.'**
+  String get alarmLoadFailed;
+
+  /// No description provided for @alarmSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the alarm.'**
+  String get alarmSaveFailed;
+
+  /// No description provided for @alarmDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the alarm.'**
+  String get alarmDeleteFailed;
+
+  /// No description provided for @alarmChallengesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Challenges'**
+  String get alarmChallengesLabel;
+
+  /// No description provided for @alarmChallengesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No challenges. The alarm can be snoozed freely.'**
+  String get alarmChallengesEmpty;
+
+  /// No description provided for @alarmAddChallenge.
+  ///
+  /// In en, this message translates to:
+  /// **'Add challenge'**
+  String get alarmAddChallenge;
+
+  /// No description provided for @challengeScanObject.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan an object'**
+  String get challengeScanObject;
+
+  /// No description provided for @challengeScanObjectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a specific item to the camera to snooze'**
+  String get challengeScanObjectHint;
+
+  /// No description provided for @scanChallengeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan object'**
+  String get scanChallengeTitle;
+
+  /// No description provided for @scanChallengeNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name this object'**
+  String get scanChallengeNameHint;
+
+  /// No description provided for @scanRetake.
+  ///
+  /// In en, this message translates to:
+  /// **'Retake'**
+  String get scanRetake;
+
+  /// No description provided for @scanUsePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Use photo'**
+  String get scanUsePhoto;
+
+  /// No description provided for @scanNoCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'No camera found.'**
+  String get scanNoCamera;
+
+  /// No description provided for @scanCameraUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera is not available.'**
+  String get scanCameraUnavailable;
+
+  /// No description provided for @scanClassifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Identifying object…'**
+  String get scanClassifying;
+
+  /// No description provided for @scanDetectedAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Looks like'**
+  String get scanDetectedAs;
+
+  /// No description provided for @scanCaptureFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not take the photo.'**
+  String get scanCaptureFailed;
+
+  /// No description provided for @cameraUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera is not available.'**
+  String get cameraUnavailable;
+
+  /// No description provided for @cameraCaptureFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not take the photo.'**
+  String get cameraCaptureFailed;
+
+  /// No description provided for @cameraClassifyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not analyze the photo.'**
+  String get cameraClassifyFailed;
+
+  /// No description provided for @cameraRetake.
+  ///
+  /// In en, this message translates to:
+  /// **'Retake'**
+  String get cameraRetake;
+
+  /// No description provided for @settingsAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearance;
+
+  /// No description provided for @themeModeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeModeSystem;
+
+  /// No description provided for @themeModeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeModeLight;
+
+  /// No description provided for @themeModeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeModeDark;
+
+  /// No description provided for @alarmWeekend.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekend'**
+  String get alarmWeekend;
+
+  /// No description provided for @challengePickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a challenge'**
+  String get challengePickerTitle;
+
+  /// No description provided for @challengePickerDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Challenges must all be completed, in order, before the alarm can be snoozed.'**
+  String get challengePickerDescription;
+
+  /// No description provided for @challengeHowItWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'How it works'**
+  String get challengeHowItWorks;
+
+  /// No description provided for @challengeStepCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture a reference photo of any object'**
+  String get challengeStepCapture;
+
+  /// No description provided for @challengeStepShow.
+  ///
+  /// In en, this message translates to:
+  /// **'When the alarm rings, show the object to the camera'**
+  String get challengeStepShow;
+
+  /// No description provided for @challengeStepOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'All challenges must be completed in order'**
+  String get challengeStepOrder;
+
+  /// No description provided for @challengeScanDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture a photo of an object. At alarm time you must show that object to the camera.'**
+  String get challengeScanDescription;
+
+  /// No description provided for @challengeComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming soon'**
+  String get challengeComingSoon;
+
+  /// No description provided for @challengeMathTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Solve a math problem'**
+  String get challengeMathTitle;
+
+  /// No description provided for @challengeMathDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer a quick calculation to prove you\'re awake.'**
+  String get challengeMathDescription;
+
+  /// No description provided for @challengeShakeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shake to dismiss'**
+  String get challengeShakeTitle;
+
+  /// No description provided for @challengeShakeDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Shake the phone to snooze the alarm.'**
+  String get challengeShakeDescription;
 }
 
 class _AppLocalizationsDelegate

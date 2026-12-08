@@ -1,24 +1,74 @@
+import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-class AlarmEditBloc extends Bloc<AlarmEditEvent, AlarmEditState> {
-  final AlarmRepository alarmRepository;
-  final String _alarmId;
-  final AlarmConfig? _initialConfig;
+enum AlarmEditError { load, save, delete }
 
-  AlarmEditBloc({
-    required this.alarmRepository,
-    required this._alarmId,
-    this._initialConfig,
-  }) : super(AlarmEditInitial()) {
-    
-  }
+abstract final class AlarmEditEvent extends Equatable {
+  const AlarmEditEvent();
+
+  @override
+  List<Object?> get props => [];
 }
 
-abstract final class AlarmEditEvent {
-  const AlarmEditEvent();
+final class AlarmEditStarted extends AlarmEditEvent {
+  const AlarmEditStarted();
+}
+
+final class AlarmEditLabelChanged extends AlarmEditEvent {
+  const AlarmEditLabelChanged(this.label);
+
+  final String label;
+
+  @override
+  List<Object?> get props => [label];
+}
+
+final class AlarmEditTimeChanged extends AlarmEditEvent {
+  const AlarmEditTimeChanged({required this.hour, required this.minute});
+
+  final int hour;
+  final int minute;
+
+  @override
+  List<Object?> get props => [hour, minute];
+}
+
+final class AlarmEditRepeatDaysChanged extends AlarmEditEvent {
+  const AlarmEditRepeatDaysChanged(this.repeatDays);
+
+  final Set<int> repeatDays;
+
+  @override
+  List<Object?> get props => [repeatDays];
+}
+
+final class AlarmEditChallengesChanged extends AlarmEditEvent {
+  const AlarmEditChallengesChanged(this.challenges);
+
+  final List<AlarmChallenge> challenges;
+
+  @override
+  List<Object?> get props => [challenges];
+}
+
+final class AlarmEditEnabledChanged extends AlarmEditEvent {
+  const AlarmEditEnabledChanged(this.isEnabled);
+
+  final bool isEnabled;
+
+  @override
+  List<Object?> get props => [isEnabled];
+}
+
+final class AlarmEditSubmitted extends AlarmEditEvent {
+  const AlarmEditSubmitted();
+}
+
+final class AlarmEditDeleteRequested extends AlarmEditEvent {
+  const AlarmEditDeleteRequested();
 }
 
 abstract final class AlarmEditState extends Equatable {
@@ -28,4 +78,261 @@ abstract final class AlarmEditState extends Equatable {
   List<Object?> get props => [];
 }
 
-final class  AlarmEditInitial extends AlarmEditState {}
+final class AlarmEditLoading extends AlarmEditState {
+  const AlarmEditLoading();
+}
+
+final class AlarmEditReady extends AlarmEditState {
+  const AlarmEditReady({
+    required this.alarm,
+    required this.isEditing,
+    this.isSaving = false,
+    this.isDeleting = false,
+    this.error,
+  });
+
+  final AlarmConfig alarm;
+  final bool isEditing;
+  final bool isSaving;
+  final bool isDeleting;
+  final AlarmEditError? error;
+
+  AlarmEditReady copyWith({
+    AlarmConfig? alarm,
+    bool? isEditing,
+    bool? isSaving,
+    bool? isDeleting,
+    AlarmEditError? error,
+    bool clearError = false,
+  }) {
+    return AlarmEditReady(
+      alarm: alarm ?? this.alarm,
+      isEditing: isEditing ?? this.isEditing,
+      isSaving: isSaving ?? this.isSaving,
+      isDeleting: isDeleting ?? this.isDeleting,
+      error: clearError ? null : error ?? this.error,
+    );
+  }
+
+  @override
+  List<Object?> get props => [alarm, isEditing, isSaving, isDeleting, error];
+}
+
+final class AlarmEditSaveSuccess extends AlarmEditState {
+  const AlarmEditSaveSuccess(this.alarm);
+
+  final AlarmConfig alarm;
+
+  @override
+  List<Object?> get props => [alarm];
+}
+
+final class AlarmEditDeleteSuccess extends AlarmEditState {
+  const AlarmEditDeleteSuccess();
+}
+
+final class AlarmEditLoadFailure extends AlarmEditState {
+  const AlarmEditLoadFailure();
+}
+
+class AlarmEditBloc extends Bloc<AlarmEditEvent, AlarmEditState> {
+  AlarmEditBloc({
+    required this.alarmRepository,
+    this.alarmUID,
+    this.initialConfig,
+  }) : super(const AlarmEditLoading()) {
+    on<AlarmEditStarted>(_onStarted);
+    on<AlarmEditLabelChanged>(_onLabelChanged);
+    on<AlarmEditTimeChanged>(_onTimeChanged);
+    on<AlarmEditRepeatDaysChanged>(_onRepeatDaysChanged);
+    on<AlarmEditChallengesChanged>(_onChallengesChanged);
+    on<AlarmEditEnabledChanged>(_onEnabledChanged);
+    on<AlarmEditSubmitted>(_onSubmitted);
+    on<AlarmEditDeleteRequested>(_onDeleteRequested);
+  }
+
+  final AlarmRepository alarmRepository;
+  final String? alarmUID;
+  final AlarmConfig? initialConfig;
+
+  Future<void> _onStarted(
+    AlarmEditStarted event,
+    Emitter<AlarmEditState> emit,
+  ) async {
+    AlarmConfig? alarm = initialConfig;
+    final storedUID = alarmUID;
+
+    if (alarm == null && storedUID != null) {
+      try {
+        alarm = await alarmRepository.getAlarm(storedUID);
+      } catch (_) {
+        if (!isClosed) emit(const AlarmEditLoadFailure());
+        return;
+      }
+      if (alarm == null) {
+        if (!isClosed) emit(const AlarmEditLoadFailure());
+        return;
+      }
+    }
+
+    alarm ??= _createAlarm();
+    if (isClosed) return;
+
+    emit(
+      AlarmEditReady(
+        alarm: alarm,
+        isEditing: initialConfig != null || alarmUID != null,
+      ),
+    );
+  }
+
+  void _onLabelChanged(
+    AlarmEditLabelChanged event,
+    Emitter<AlarmEditState> emit,
+  ) {
+    final currentState = state;
+    if (currentState is! AlarmEditReady) return;
+
+    emit(
+      currentState.copyWith(
+        alarm: currentState.alarm.copyWith(label: event.label),
+      ),
+    );
+  }
+
+  void _onTimeChanged(
+    AlarmEditTimeChanged event,
+    Emitter<AlarmEditState> emit,
+  ) {
+    if (event.hour < 0 ||
+        event.hour > 23 ||
+        event.minute < 0 ||
+        event.minute > 59) {
+      return;
+    }
+
+    final currentState = state;
+    if (currentState is! AlarmEditReady) return;
+
+    emit(
+      currentState.copyWith(
+        alarm: currentState.alarm.copyWith(
+          hour: event.hour,
+          minute: event.minute,
+        ),
+      ),
+    );
+  }
+
+  void _onRepeatDaysChanged(
+    AlarmEditRepeatDaysChanged event,
+    Emitter<AlarmEditState> emit,
+  ) {
+    final currentState = state;
+    if (currentState is! AlarmEditReady) return;
+
+    emit(
+      currentState.copyWith(
+        alarm: currentState.alarm.copyWith(
+          repeatDays: event.repeatDays.toList(),
+        ),
+      ),
+    );
+  }
+
+  void _onChallengesChanged(
+    AlarmEditChallengesChanged event,
+    Emitter<AlarmEditState> emit,
+  ) {
+    final currentState = state;
+    if (currentState is! AlarmEditReady) return;
+
+    emit(
+      currentState.copyWith(
+        alarm: currentState.alarm.copyWith(challenges: event.challenges),
+      ),
+    );
+  }
+
+  void _onEnabledChanged(
+    AlarmEditEnabledChanged event,
+    Emitter<AlarmEditState> emit,
+  ) {
+    final currentState = state;
+    if (currentState is! AlarmEditReady) return;
+
+    emit(
+      currentState.copyWith(
+        alarm: currentState.alarm.copyWith(isEnabled: event.isEnabled),
+      ),
+    );
+  }
+
+  Future<void> _onSubmitted(
+    AlarmEditSubmitted event,
+    Emitter<AlarmEditState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is! AlarmEditReady ||
+        currentState.isSaving ||
+        currentState.isDeleting) {
+      return;
+    }
+
+    emit(currentState.copyWith(isSaving: true, clearError: true));
+
+    try {
+      final alarm = currentState.alarm.copyWith(
+        label: currentState.alarm.label.trim(),
+      );
+      final savedAlarm = await alarmRepository.saveAlarm(
+        alarm,
+        previousUID: alarmUID ?? initialConfig?.uID,
+      );
+      if (isClosed) return;
+      emit(AlarmEditSaveSuccess(savedAlarm));
+    } catch (_) {
+      if (isClosed) return;
+      final latestState = state;
+      if (latestState is AlarmEditReady) {
+        emit(latestState.copyWith(isSaving: false, error: AlarmEditError.save));
+      }
+    }
+  }
+
+  Future<void> _onDeleteRequested(
+    AlarmEditDeleteRequested event,
+    Emitter<AlarmEditState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is! AlarmEditReady ||
+        !currentState.isEditing ||
+        currentState.isSaving ||
+        currentState.isDeleting) {
+      return;
+    }
+
+    emit(currentState.copyWith(isDeleting: true, clearError: true));
+
+    try {
+      await alarmRepository.deleteAlarm(
+        alarmUID ?? initialConfig?.uID ?? currentState.alarm.uID,
+      );
+      if (isClosed) return;
+      emit(const AlarmEditDeleteSuccess());
+    } catch (_) {
+      if (isClosed) return;
+      final latestState = state;
+      if (latestState is AlarmEditReady) {
+        emit(
+          latestState.copyWith(isDeleting: false, error: AlarmEditError.delete),
+        );
+      }
+    }
+  }
+
+  AlarmConfig _createAlarm() {
+    final now = DateTime.now();
+    return AlarmConfig(hour: now.hour, minute: now.minute);
+  }
+}

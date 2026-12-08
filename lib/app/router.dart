@@ -8,40 +8,43 @@ import 'package:ai_alarm/features/settings/presentation/pages/settings_screen.da
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-GoRouter generateRouterConfig({
-  required AlarmRepository  alarmRepository,
-}) {
+GoRouter generateRouterConfig({required AlarmRepository alarmRepository}) {
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: '/alarms',
     routes: [
       GoRoute(
-        path: 'settings',
+        path: '/settings',
         builder: (context, state) => const SettingsScreen(),
       ),
       GoRoute(
-        path: 'camera',
+        path: '/camera',
         builder: (context, state) => const CameraScreen(),
       ),
       GoRoute(
-        path: 'alarms',
+        path: '/alarms',
         builder: (context, state) => const AlarmOverviewScreen(),
         routes: [
           GoRoute(
             path: 'new',
-            builder: (context, state) => const AlarmConfigScreenBuilder.create(),
+            builder: (context, state) => BlocProvider(
+              create: (_) =>
+                  AlarmEditBloc(alarmRepository: alarmRepository)
+                    ..add(const AlarmEditStarted()),
+              child: const AlarmConfigScreen(),
+            ),
           ),
           GoRoute(
-            path: 'edit',
+            path: ':alarmUID',
             builder: (context, state) {
-              final alarmId = state.pathParameters['alarmId']!;
+              final alarmUID = state.pathParameters['alarmUID']!;
               final initialConfig = state.extra as AlarmConfig?;
 
               return BlocProvider(
                 create: (_) => AlarmEditBloc(
                   alarmRepository: alarmRepository,
-                  alarmId: alarmId,
+                  alarmUID: alarmUID,
                   initialConfig: initialConfig,
-                ),
+                )..add(const AlarmEditStarted()),
                 child: const AlarmConfigScreen(),
               );
             },

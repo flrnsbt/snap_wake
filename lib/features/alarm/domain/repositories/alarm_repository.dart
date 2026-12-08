@@ -1,6 +1,11 @@
-import 'package:ai_alarm/core/services/storage_service.dart';
+import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 
-abstract class AlarmRepository {
-   StorageService get storageService;
+abstract interface class AlarmRepository {
+  Future<List<AlarmConfig>> getAlarms();
 
+  Future<AlarmConfig?> getAlarm(String alarmUID);
+
+  Future<AlarmConfig> saveAlarm(AlarmConfig alarm, {String? previousUID});
+
+  Future<void> deleteAlarm(String alarmUID);
 }
