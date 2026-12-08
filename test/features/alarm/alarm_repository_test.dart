@@ -103,6 +103,14 @@ void main() {
     expect(await repository.getAlarm(firstAlarm.uID), isNull);
   });
 
+  test('deletes all alarms', () async {
+    await repository.saveAlarm(firstAlarm);
+    await repository.saveAlarm(secondAlarm);
+    await repository.deleteAllAlarms();
+
+    expect(await repository.getAlarms(), isEmpty);
+  });
+
   test('ignores malformed stored alarms', () async {
     final box = Hive.box<dynamic>(AlarmLocalDataSource.defaultBoxName);
     await box.put('malformed', {'unexpected': 'value'});

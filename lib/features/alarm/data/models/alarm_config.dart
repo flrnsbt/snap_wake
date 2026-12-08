@@ -9,6 +9,9 @@ class AlarmConfig extends Equatable {
     this.isEnabled = true,
     this.repeatDays = const [],
     this.challenges = const [],
+    this.ringtoneId,
+    this.vibrate = true,
+    this.vibrationPatternId,
   }) : assert(hour >= 0 && hour < 24),
        assert(minute >= 0 && minute < 60);
 
@@ -21,6 +24,15 @@ class AlarmConfig extends Equatable {
   /// Tasks that must all be completed, in order, to snooze the alarm.
   final List<AlarmChallenge> challenges;
 
+  /// ID of the chosen ringtone; null means the default ringtone.
+  final String? ringtoneId;
+
+  /// Whether the device should vibrate while the alarm rings.
+  final bool vibrate;
+
+  /// ID of the chosen vibration pattern; null means the default pattern.
+  final String? vibrationPatternId;
+
   String get uID =>
       '$hour:$minute:${_normalizeRepeatDays(repeatDays).join('')}';
 
@@ -31,6 +43,9 @@ class AlarmConfig extends Equatable {
     bool? isEnabled,
     List<int>? repeatDays,
     List<AlarmChallenge>? challenges,
+    String? ringtoneId,
+    bool? vibrate,
+    String? vibrationPatternId,
   }) {
     return AlarmConfig(
       label: label ?? this.label,
@@ -41,6 +56,9 @@ class AlarmConfig extends Equatable {
           ? this.repeatDays
           : _normalizeRepeatDays(repeatDays),
       challenges: challenges ?? this.challenges,
+      ringtoneId: ringtoneId ?? this.ringtoneId,
+      vibrate: vibrate ?? this.vibrate,
+      vibrationPatternId: vibrationPatternId ?? this.vibrationPatternId,
     );
   }
 
@@ -52,6 +70,9 @@ class AlarmConfig extends Equatable {
       'isEnabled': isEnabled,
       'repeatDays': _normalizeRepeatDays(repeatDays),
       'challenges': [for (final challenge in challenges) challenge.toJson()],
+      'ringtoneId': ringtoneId,
+      'vibrate': vibrate,
+      'vibrationPatternId': vibrationPatternId,
     };
   }
 
@@ -69,6 +90,13 @@ class AlarmConfig extends Equatable {
       isEnabled: json['isEnabled'] is bool ? json['isEnabled']! as bool : true,
       repeatDays: _normalizeRepeatDays(_repeatDaysFromJson(json['repeatDays'])),
       challenges: _challengesFromJson(json['challenges']),
+      ringtoneId: json['ringtoneId'] is String
+          ? json['ringtoneId']! as String
+          : null,
+      vibrate: json['vibrate'] is bool ? json['vibrate']! as bool : true,
+      vibrationPatternId: json['vibrationPatternId'] is String
+          ? json['vibrationPatternId']! as String
+          : null,
     );
   }
 
@@ -111,5 +139,8 @@ class AlarmConfig extends Equatable {
     isEnabled,
     repeatDays,
     challenges,
+    ringtoneId,
+    vibrate,
+    vibrationPatternId,
   ];
 }

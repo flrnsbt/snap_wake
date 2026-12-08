@@ -33,6 +33,11 @@ class AlarmRepositoryImpl implements AlarmRepository {
     return _dataSource.delete(alarmUID);
   }
 
+  @override
+  Future<void> deleteAllAlarms() {
+    return _dataSource.deleteAll();
+  }
+
   static int _compareAlarms(AlarmConfig first, AlarmConfig second) {
     final hourComparison = first.hour.compareTo(second.hour);
     if (hourComparison != 0) return hourComparison;

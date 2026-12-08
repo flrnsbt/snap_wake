@@ -54,6 +54,35 @@ final class AlarmEditChallengesChanged extends AlarmEditEvent {
   List<Object?> get props => [challenges];
 }
 
+final class AlarmEditRingtoneChanged extends AlarmEditEvent {
+  const AlarmEditRingtoneChanged(this.ringtoneId);
+
+  /// Null selects the default ringtone.
+  final String? ringtoneId;
+
+  @override
+  List<Object?> get props => [ringtoneId];
+}
+
+final class AlarmEditVibrateChanged extends AlarmEditEvent {
+  const AlarmEditVibrateChanged(this.vibrate);
+
+  final bool vibrate;
+
+  @override
+  List<Object?> get props => [vibrate];
+}
+
+final class AlarmEditVibrationPatternChanged extends AlarmEditEvent {
+  const AlarmEditVibrationPatternChanged(this.patternId);
+
+  /// Null selects the default vibration pattern.
+  final String? patternId;
+
+  @override
+  List<Object?> get props => [patternId];
+}
+
 final class AlarmEditEnabledChanged extends AlarmEditEvent {
   const AlarmEditEnabledChanged(this.isEnabled);
 
@@ -146,6 +175,9 @@ class AlarmEditBloc extends Bloc<AlarmEditEvent, AlarmEditState> {
     on<AlarmEditTimeChanged>(_onTimeChanged);
     on<AlarmEditRepeatDaysChanged>(_onRepeatDaysChanged);
     on<AlarmEditChallengesChanged>(_onChallengesChanged);
+    on<AlarmEditRingtoneChanged>(_onRingtoneChanged);
+    on<AlarmEditVibrateChanged>(_onVibrateChanged);
+    on<AlarmEditVibrationPatternChanged>(_onVibrationPatternChanged);
     on<AlarmEditEnabledChanged>(_onEnabledChanged);
     on<AlarmEditSubmitted>(_onSubmitted);
     on<AlarmEditDeleteRequested>(_onDeleteRequested);
@@ -250,6 +282,50 @@ class AlarmEditBloc extends Bloc<AlarmEditEvent, AlarmEditState> {
     emit(
       currentState.copyWith(
         alarm: currentState.alarm.copyWith(challenges: event.challenges),
+      ),
+    );
+  }
+
+  void _onRingtoneChanged(
+    AlarmEditRingtoneChanged event,
+    Emitter<AlarmEditState> emit,
+  ) {
+    final currentState = state;
+    if (currentState is! AlarmEditReady) return;
+
+    emit(
+      currentState.copyWith(
+        alarm: currentState.alarm.copyWith(ringtoneId: event.ringtoneId),
+      ),
+    );
+  }
+
+  void _onVibrateChanged(
+    AlarmEditVibrateChanged event,
+    Emitter<AlarmEditState> emit,
+  ) {
+    final currentState = state;
+    if (currentState is! AlarmEditReady) return;
+
+    emit(
+      currentState.copyWith(
+        alarm: currentState.alarm.copyWith(vibrate: event.vibrate),
+      ),
+    );
+  }
+
+  void _onVibrationPatternChanged(
+    AlarmEditVibrationPatternChanged event,
+    Emitter<AlarmEditState> emit,
+  ) {
+    final currentState = state;
+    if (currentState is! AlarmEditReady) return;
+
+    emit(
+      currentState.copyWith(
+        alarm: currentState.alarm.copyWith(
+          vibrationPatternId: event.patternId,
+        ),
       ),
     );
   }

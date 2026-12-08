@@ -1,0 +1,71 @@
+import 'dart:async';
+
+import 'package:ai_alarm/features/ringtone/data/models/ringtone.dart';
+import 'package:ai_alarm/features/ringtone/domain/repositories/ringtone_repository.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
+
+/// Plays short ringtone previews through a single [AudioPlayer]. Screens
+/// create one instance and dispose it with their state.
+class RingtonePreviewController extends ChangeNotifier {
+  RingtonePreviewController(this._repository);
+
+  final RingtoneRepository _repository;
+  AudioPlayer? _player;
+  StreamSubscription<Duration>? _positionSubscription;
+  String? _playingId;
+
+  String? get playingId => _playingId;
+
+  bool isPlaying(String id) => _playingId == id;
+
+  Future<void> toggle(Ringtone ringtone) async {
+    if (_playingId == ringtone.id) {
+      await stop();
+      return;
+    }
+    await _play(ringtone);
+  }
+
+  Future<void> _play(Ringtone ringtone) async {
+    await stop();
+    try {
+      final player = _player ??= AudioPlayer();
+      final bytes = await _repository.audioBytes(ringtone);
+      await player.play(BytesSource(bytes));
+      final trimStart = ringtone.trimStartMs;
+      if (trimStart != null && trimStart > 0) {
+        await player.seek(Duration(milliseconds: trimStart));
+      }
+      final trimEnd = ringtone.trimEndMs;
+      _positionSubscription?.cancel();
+      if (trimEnd != null) {
+        _positionSubscription = player.onPositionChanged.listen((position) {
+          if (position.inMilliseconds >= trimEnd) {
+            stop();
+          }
+        });
+      }
+      _playingId = ringtone.id;
+      notifyListeners();
+      player.onPlayerComplete.first.then((_) => stop());
+    } catch (_) {
+      _playingId = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> stop() async {
+    _playingId = null;
+    notifyListeners();
+    _positionSubscription?.cancel();
+    await _player?.stop();
+  }
+
+  @override
+  void dispose() {
+    _positionSubscription?.cancel();
+    _player?.dispose();
+    super.dispose();
+  }
+}

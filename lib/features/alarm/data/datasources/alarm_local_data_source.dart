@@ -55,6 +55,11 @@ class AlarmLocalDataSource {
     await box.delete(uID);
   }
 
+  Future<void> deleteAll() async {
+    final box = await _openBox();
+    await box.clear();
+  }
+
   Future<Box<dynamic>> _openBox() async {
     final box = _box;
     if (box != null && box.isOpen) return box;

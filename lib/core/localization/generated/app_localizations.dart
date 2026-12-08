@@ -474,6 +474,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shake the phone to snooze the alarm.'**
   String get challengeShakeDescription;
+
+  /// No description provided for @ringtonesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ringtones'**
+  String get ringtonesTitle;
+
+  /// No description provided for @ringtoneDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get ringtoneDefault;
+
+  /// No description provided for @ringtoneSetDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default'**
+  String get ringtoneSetDefault;
+
+  /// No description provided for @ringtonePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get ringtonePreview;
+
+  /// No description provided for @ringtoneStopPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop preview'**
+  String get ringtoneStopPreview;
+
+  /// No description provided for @ringtoneAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add ringtone'**
+  String get ringtoneAdd;
+
+  /// No description provided for @ringtonePickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ringtone'**
+  String get ringtonePickerTitle;
+
+  /// No description provided for @ringtonePickerDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default ({name})'**
+  String ringtonePickerDefault(Object name);
+
+  /// No description provided for @alarmRingtoneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Ringtone'**
+  String get alarmRingtoneLabel;
+
+  /// No description provided for @alarmVibrateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrate'**
+  String get alarmVibrateLabel;
+
+  /// No description provided for @alarmVibrationDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrate while the alarm rings'**
+  String get alarmVibrationDescription;
+
+  /// No description provided for @settingsVibration.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibration'**
+  String get settingsVibration;
+
+  /// No description provided for @settingsRingtones.
+  ///
+  /// In en, this message translates to:
+  /// **'Ringtones'**
+  String get settingsRingtones;
+
+  /// No description provided for @settingsRingtonesDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage and add ringtones'**
+  String get settingsRingtonesDescription;
+
+  /// No description provided for @settingsDeleteAllAlarms.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all alarms'**
+  String get settingsDeleteAllAlarms;
+
+  /// No description provided for @deleteAllAlarmsConfirmationDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'This will permanently delete all alarms.'**
+  String get deleteAllAlarmsConfirmationDescription;
+
+  /// No description provided for @ringtoneLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load ringtones.'**
+  String get ringtoneLoadFailed;
+
+  /// No description provided for @ringtoneAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add the ringtone.'**
+  String get ringtoneAddFailed;
+
+  /// No description provided for @ringtoneSectionBuiltIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get ringtoneSectionBuiltIn;
+
+  /// No description provided for @ringtoneSectionCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Added by you'**
+  String get ringtoneSectionCustom;
+
+  /// No description provided for @ringtoneSectionEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet.'**
+  String get ringtoneSectionEmpty;
+
+  /// No description provided for @audioTrimPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get audioTrimPreview;
+
+  /// No description provided for @audioTrimStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get audioTrimStop;
+
+  /// No description provided for @audioTrimLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read this audio file.'**
+  String get audioTrimLoadFailed;
+
+  /// No description provided for @audioTrimFormatNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This format can\'t be cut losslessly — the trim is applied when the ringtone plays.'**
+  String get audioTrimFormatNote;
+
+  /// No description provided for @alarmSoundLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get alarmSoundLabel;
+
+  /// No description provided for @alarmVibrationPatternLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibration pattern'**
+  String get alarmVibrationPatternLabel;
+
+  /// No description provided for @vibrationPatternPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibration pattern'**
+  String get vibrationPatternPickerTitle;
+
+  /// No description provided for @vibrationPatternsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrations'**
+  String get vibrationPatternsTitle;
+
+  /// No description provided for @vibrationPatternAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add pattern'**
+  String get vibrationPatternAdd;
+
+  /// No description provided for @vibrationPatternNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New pattern'**
+  String get vibrationPatternNew;
+
+  /// No description provided for @vibrationPatternNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pattern name'**
+  String get vibrationPatternNameHint;
+
+  /// No description provided for @vibrationPatternNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get vibrationPatternNameRequired;
+
+  /// No description provided for @vibrationPatternAddSegment.
+  ///
+  /// In en, this message translates to:
+  /// **'Add segment'**
+  String get vibrationPatternAddSegment;
+
+  /// No description provided for @vibrationSegmentBuzz.
+  ///
+  /// In en, this message translates to:
+  /// **'Buzz'**
+  String get vibrationSegmentBuzz;
+
+  /// No description provided for @vibrationSegmentPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get vibrationSegmentPause;
+
+  /// No description provided for @vibrationPatternTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test'**
+  String get vibrationPatternTest;
+
+  /// No description provided for @vibrationPatternEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No custom patterns yet.'**
+  String get vibrationPatternEmpty;
+
+  /// No description provided for @settingsVibrations.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrations'**
+  String get settingsVibrations;
 }
 
 class _AppLocalizationsDelegate

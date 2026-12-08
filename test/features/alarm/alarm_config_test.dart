@@ -86,6 +86,48 @@ void main() {
       expect(restored, alarm);
     });
 
+    test('round-trips ringtone and vibration through JSON', () {
+      const alarm = AlarmConfig(
+        hour: 7,
+        minute: 30,
+        ringtoneId: 'builtin_chime',
+        vibrate: false,
+      );
+
+      final restored = AlarmConfig.fromJson(alarm.toJson());
+
+      expect(restored.ringtoneId, 'builtin_chime');
+      expect(restored.vibrate, isFalse);
+      expect(restored, alarm);
+    });
+
+    test('round-trips vibration pattern through JSON', () {
+      const alarm = AlarmConfig(
+        hour: 7,
+        minute: 30,
+        vibrate: true,
+        vibrationPatternId: 'builtin_sos',
+      );
+
+      final restored = AlarmConfig.fromJson(alarm.toJson());
+
+      expect(restored.vibrationPatternId, 'builtin_sos');
+      expect(restored, alarm);
+    });
+
+    test('defaults vibration pattern for legacy JSON', () {
+      final alarm = AlarmConfig.fromJson(const {'hour': 7, 'minute': 30});
+
+      expect(alarm.vibrationPatternId, isNull);
+    });
+
+    test('defaults ringtone and vibration for legacy JSON', () {
+      final alarm = AlarmConfig.fromJson(const {'hour': 7, 'minute': 30});
+
+      expect(alarm.ringtoneId, isNull);
+      expect(alarm.vibrate, isTrue);
+    });
+
     test('skips malformed challenges in JSON', () {
       final alarm = AlarmConfig.fromJson(const {
         'hour': 7,

@@ -210,4 +210,125 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get challengeShakeDescription =>
       'Shake the phone to snooze the alarm.';
+
+  @override
+  String get ringtonesTitle => 'Ringtones';
+
+  @override
+  String get ringtoneDefault => 'Default';
+
+  @override
+  String get ringtoneSetDefault => 'Set as default';
+
+  @override
+  String get ringtonePreview => 'Preview';
+
+  @override
+  String get ringtoneStopPreview => 'Stop preview';
+
+  @override
+  String get ringtoneAdd => 'Add ringtone';
+
+  @override
+  String get ringtonePickerTitle => 'Ringtone';
+
+  @override
+  String ringtonePickerDefault(Object name) {
+    return 'Default ($name)';
+  }
+
+  @override
+  String get alarmRingtoneLabel => 'Ringtone';
+
+  @override
+  String get alarmVibrateLabel => 'Vibrate';
+
+  @override
+  String get alarmVibrationDescription => 'Vibrate while the alarm rings';
+
+  @override
+  String get settingsVibration => 'Vibration';
+
+  @override
+  String get settingsRingtones => 'Ringtones';
+
+  @override
+  String get settingsRingtonesDescription => 'Manage and add ringtones';
+
+  @override
+  String get settingsDeleteAllAlarms => 'Delete all alarms';
+
+  @override
+  String get deleteAllAlarmsConfirmationDescription =>
+      'This will permanently delete all alarms.';
+
+  @override
+  String get ringtoneLoadFailed => 'Could not load ringtones.';
+
+  @override
+  String get ringtoneAddFailed => 'Could not add the ringtone.';
+
+  @override
+  String get ringtoneSectionBuiltIn => 'Built-in';
+
+  @override
+  String get ringtoneSectionCustom => 'Added by you';
+
+  @override
+  String get ringtoneSectionEmpty => 'Nothing here yet.';
+
+  @override
+  String get audioTrimPreview => 'Preview';
+
+  @override
+  String get audioTrimStop => 'Stop';
+
+  @override
+  String get audioTrimLoadFailed => 'Could not read this audio file.';
+
+  @override
+  String get audioTrimFormatNote =>
+      'This format can\'t be cut losslessly — the trim is applied when the ringtone plays.';
+
+  @override
+  String get alarmSoundLabel => 'Sound';
+
+  @override
+  String get alarmVibrationPatternLabel => 'Vibration pattern';
+
+  @override
+  String get vibrationPatternPickerTitle => 'Vibration pattern';
+
+  @override
+  String get vibrationPatternsTitle => 'Vibrations';
+
+  @override
+  String get vibrationPatternAdd => 'Add pattern';
+
+  @override
+  String get vibrationPatternNew => 'New pattern';
+
+  @override
+  String get vibrationPatternNameHint => 'Pattern name';
+
+  @override
+  String get vibrationPatternNameRequired => 'Enter a name.';
+
+  @override
+  String get vibrationPatternAddSegment => 'Add segment';
+
+  @override
+  String get vibrationSegmentBuzz => 'Buzz';
+
+  @override
+  String get vibrationSegmentPause => 'Pause';
+
+  @override
+  String get vibrationPatternTest => 'Test';
+
+  @override
+  String get vibrationPatternEmpty => 'No custom patterns yet.';
+
+  @override
+  String get settingsVibrations => 'Vibrations';
 }

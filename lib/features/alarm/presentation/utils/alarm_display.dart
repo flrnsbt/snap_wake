@@ -1,4 +1,4 @@
-import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
+import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:material_ui/material_ui.dart'
     show BuildContext, MaterialLocalizations, TimeOfDay;
@@ -9,20 +9,20 @@ String formatAlarmTime(BuildContext context, AlarmConfig alarm) {
 }
 
 String formatAlarmRepeat(BuildContext context, AlarmConfig alarm) {
-  final localizations = AppLocalizations.of(context);
+  final localizations = context.tr;
   final repeatDays = alarm.repeatDays.toSet();
 
   if (repeatDays.isEmpty) {
-    return localizations?.alarmDoesNotRepeat ?? 'Does not repeat';
+    return localizations.alarmDoesNotRepeat;
   }
   if (repeatDays.length == 7) {
-    return localizations?.alarmEveryDay ?? 'Every day';
+    return localizations.alarmEveryDay;
   }
   if (repeatDays.length == 5 && repeatDays.containsAll(const {1, 2, 3, 4, 5})) {
-    return localizations?.alarmWeekdays ?? 'Weekdays';
+    return localizations.alarmWeekdays;
   }
   if (repeatDays.length == 2 && repeatDays.containsAll(const {6, 7})) {
-    return localizations?.alarmWeekend ?? 'Weekend';
+    return localizations.alarmWeekend;
   }
 
   final materialLocalizations = MaterialLocalizations.of(context);

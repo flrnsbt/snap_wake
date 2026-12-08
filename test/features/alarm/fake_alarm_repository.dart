@@ -15,6 +15,8 @@ class FakeAlarmRepository implements AlarmRepository {
   int getAlarmCalls = 0;
   int saveAlarmCalls = 0;
   int deleteAlarmCalls = 0;
+  int deleteAllAlarmsCalls = 0;
+  Object? deleteAllAlarmsError;
 
   @override
   Future<List<AlarmConfig>> getAlarms() async {
@@ -54,5 +56,12 @@ class FakeAlarmRepository implements AlarmRepository {
     deleteAlarmCalls++;
     if (deleteAlarmError != null) throw deleteAlarmError!;
     alarms.removeWhere((alarm) => alarm.uID == alarmUID);
+  }
+
+  @override
+  Future<void> deleteAllAlarms() async {
+    deleteAllAlarmsCalls++;
+    if (deleteAllAlarmsError != null) throw deleteAllAlarmsError!;
+    alarms.clear();
   }
 }

@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/ml/classification_result.dart';
 import 'package:ai_alarm/core/ml/image_classifier_service.dart';
@@ -29,11 +32,11 @@ class _CameraView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context);
+    final localizations = context.tr;
 
     return MaxWidth(
       child: Scaffold(
-        appBar: AppBar(title: Text(localizations?.cameraTitle ?? 'Camera')),
+        appBar: AppBar(title: Text(localizations.cameraTitle)),
         body: SafeArea(child: BlocBuilder<CameraCubit, CameraState>(
         builder: (context, state) {
           return switch (state) {
@@ -55,11 +58,11 @@ class _CameraView extends StatelessWidget {
     );
   }
 
-  String _errorMessage(AppLocalizations? localizations, String code) {
+  String _errorMessage(AppLocalizations localizations, String code) {
     return switch (code) {
       'camera_unavailable' =>
-        localizations?.cameraUnavailable ?? 'Camera is not available.',
-      _ => localizations?.cameraCaptureFailed ?? 'Something went wrong.',
+        localizations.cameraUnavailable,
+      _ => localizations.cameraCaptureFailed,
     };
   }
 }
@@ -71,29 +74,20 @@ class _CameraReadyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context);
+    final localizations = context.tr;
     final cubit = context.read<CameraCubit>();
-    final controller = cubit.cameraService.controller;
     final capture = state.lastCapture;
 
     return Column(
       children: [
-        Expanded(
-          child: capture != null
-              ? Center(child: Image.memory(capture, fit: BoxFit.contain))
-              : controller != null && controller.value.isInitialized
-              ? CameraPreview(controller)
-              : const Center(child: CircularProgressIndicator()),
-        ),
+        Expanded(child: _CameraPreviewArea()),
         if (state.error != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Text(
               state.error == 'classification_failed'
-                  ? localizations?.cameraClassifyFailed ??
-                      'Could not analyze the photo.'
-                  : localizations?.cameraCaptureFailed ??
-                      'Could not take the photo.',
+                  ? localizations.cameraClassifyFailed  
+                  : localizations.cameraCaptureFailed,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.error,
               ),
@@ -111,7 +105,7 @@ class _CameraReadyView extends StatelessWidget {
                   onPressed: state.isClassifying
                       ? null
                       : () => cubit.add(const CameraCaptureCleared()),
-                  child: Text(localizations?.cameraRetake ?? 'Retake'),
+                  child: Text(localizations.cameraRetake),
                 ),
               IconButton.filled(
                 iconSize: 32,
@@ -129,6 +123,31 @@ class _CameraReadyView extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Live preview / last capture. Rebuilds only when [CameraReady.lastCapture]
+/// changes so classification updates don't re-render (and re-decode) it.
+class _CameraPreviewArea extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocSelector<CameraCubit, CameraState, Uint8List?>(
+      selector: (state) =>
+          state is CameraReady ? state.lastCapture : null,
+      builder: (context, capture) {
+        final controller = context
+            .read<CameraCubit>()
+            .cameraService
+            .controller;
+        if (capture != null) {
+          return Center(child: Image.memory(capture, fit: BoxFit.contain));
+        }
+        if (controller != null && controller.value.isInitialized) {
+          return CameraPreview(controller);
+        }
+        return const Center(child: CircularProgressIndicator());
+      },
     );
   }
 }
@@ -179,7 +198,7 @@ class _CameraError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context);
+    final localizations = context.tr;
 
     return Center(
       child: Padding(
@@ -191,7 +210,7 @@ class _CameraError extends StatelessWidget {
             Text(message, textAlign: TextAlign.center),
             ShadButton.outline(
               onPressed: onRetry,
-              child: Text(localizations?.retry ?? 'Retry'),
+              child: Text(localizations.retry),
             ),
           ],
         ),

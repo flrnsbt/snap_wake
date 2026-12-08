@@ -47,10 +47,16 @@ class AlarmOverviewScreen extends StatelessWidget {
             ),
           ],
         ),
-        floatingActionButton: BlocBuilder<AlarmOverviewBloc, AlarmOverviewState>(
-          builder: (context, state) {
+        floatingActionButton: BlocSelector<
+          AlarmOverviewBloc,
+          AlarmOverviewState,
+          bool
+        >(
+          selector: (state) =>
+              state is AlarmOverviewLoaded && state.alarms.isEmpty,
+          builder: (context, isEmpty) {
             // The empty state already has a prominent add button.
-            if (state is AlarmOverviewLoaded && state.alarms.isEmpty) {
+            if (isEmpty) {
               return const SizedBox.shrink();
             }
             return ShadButton(
@@ -77,7 +83,7 @@ class _AlarmOverviewBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context);
+    final localizations = context.tr;
 
     return switch (state) {
       AlarmOverviewInitial() || AlarmOverviewLoading() => const Center(
@@ -153,7 +159,7 @@ class _AlarmTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
-    final localizations = AppLocalizations.of(context);
+    final localizations = context.tr;
     final label = alarm.label.trim();
     final repeat = formatAlarmRepeat(context, alarm);
 
@@ -166,7 +172,7 @@ class _AlarmTile extends StatelessWidget {
         );
         if (formatted.isNotEmpty) {
           countdown =
-              localizations?.alarmCountdownIn(formatted) ?? 'in $formatted';
+              localizations.alarmCountdownIn(formatted);
         }
       }
     }
@@ -209,7 +215,7 @@ class _AlarmTile extends StatelessWidget {
 class _AlarmEmptyState extends StatelessWidget {
   const _AlarmEmptyState({required this.localizations});
 
-  final AppLocalizations? localizations;
+  final AppLocalizations localizations;
 
   @override
   Widget build(BuildContext context) {
@@ -228,14 +234,13 @@ class _AlarmEmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              localizations?.noAlarmsTitle ?? 'No alarms yet',
+              localizations.noAlarmsTitle,
               style: theme.textTheme.h4,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              localizations?.noAlarmsDescription ??
-                  'Create your first alarm to get started.',
+              localizations.noAlarmsDescription,
               style: theme.textTheme.muted,
               textAlign: TextAlign.center,
             ),
@@ -243,7 +248,7 @@ class _AlarmEmptyState extends StatelessWidget {
             ShadButton(
               onPressed: () => context.push('/alarms/new'),
               leading: const Icon(LucideIcons.plus),
-              child: Text(localizations?.addAlarm ?? 'Add alarm'),
+              child: Text(localizations.addAlarm),
             ),
           ],
         ),
@@ -260,7 +265,7 @@ class _AlarmErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context);
+    final localizations = context.tr;
 
     return Center(
       child: Padding(
@@ -275,7 +280,7 @@ class _AlarmErrorState extends StatelessWidget {
             const SizedBox(height: 16),
             ShadButton.outline(
               onPressed: onRetry,
-              child: Text(localizations?.retry ?? 'Retry'),
+              child: Text(localizations.retry),
             ),
           ],
         ),
@@ -291,15 +296,15 @@ Future<void> _deleteAlarm(BuildContext context, AlarmConfig alarm) async {
 }
 
 String _overviewErrorMessage(
-  AppLocalizations? localizations,
+  AppLocalizations localizations,
   AlarmOverviewError error,
 ) {
   return switch (error) {
     AlarmOverviewError.load =>
-      localizations?.alarmLoadFailed ?? 'Could not load alarms.',
+      localizations.alarmLoadFailed,
     AlarmOverviewError.save =>
-      localizations?.alarmSaveFailed ?? 'Could not save the alarm.',
+      localizations.alarmSaveFailed,
     AlarmOverviewError.delete =>
-      localizations?.alarmDeleteFailed ?? 'Could not delete the alarm.',
+      localizations.alarmDeleteFailed,
   };
 }

@@ -104,6 +104,28 @@ void main() {
     expect(ready.alarm.challenges.single, challenge);
   });
 
+  test('updates ringtone and vibration from edit events', () async {
+    repository = FakeAlarmRepository();
+    bloc = AlarmEditBloc(alarmRepository: repository);
+
+    bloc.add(const AlarmEditStarted());
+    await bloc.stream.firstWhere((state) => state is AlarmEditReady);
+
+    bloc
+      ..add(const AlarmEditRingtoneChanged('builtin_chime'))
+      ..add(const AlarmEditVibrateChanged(false));
+
+    final ready = await bloc.stream.firstWhere(
+      (state) =>
+          state is AlarmEditReady &&
+          state.alarm.ringtoneId == 'builtin_chime' &&
+          state.alarm.vibrate == false,
+    ) as AlarmEditReady;
+
+    expect(ready.alarm.ringtoneId, 'builtin_chime');
+    expect(ready.alarm.vibrate, isFalse);
+  });
+
   test('saves the trimmed alarm and emits success', () async {
     repository = FakeAlarmRepository();
     bloc = AlarmEditBloc(alarmRepository: repository);

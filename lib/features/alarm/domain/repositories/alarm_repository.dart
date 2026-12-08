@@ -8,4 +8,6 @@ abstract interface class AlarmRepository {
   Future<AlarmConfig> saveAlarm(AlarmConfig alarm, {String? previousUID});
 
   Future<void> deleteAlarm(String alarmUID);
+
+  Future<void> deleteAllAlarms();
 }

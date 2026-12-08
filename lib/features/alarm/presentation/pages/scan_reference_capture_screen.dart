@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/ml/image_classifier_service.dart';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
@@ -102,10 +103,7 @@ class _ScanReferenceCaptureScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppLocalizations.of(
-                    context,
-                  )?.scanCaptureFailed ??
-                  'Could not take the photo.',
+              context.tr.scanCaptureFailed,
             ),
           ),
         );
@@ -176,7 +174,7 @@ class _ScanReferenceCaptureScreenState
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context);
+    final localizations = context.tr;
 
     return MaxWidth(
       maxWidth: 720,
@@ -186,7 +184,7 @@ class _ScanReferenceCaptureScreenState
           backgroundColor: Colors.black,
           foregroundColor: Colors.white,
           title: Text(
-            localizations?.scanChallengeTitle ?? 'Scan object',
+            localizations.scanChallengeTitle,
           ),
         ),
         body: SafeArea(
@@ -201,7 +199,7 @@ class _ScanReferenceCaptureScreenState
     );
   }
 
-  Widget _buildPreview(AppLocalizations? localizations) {
+  Widget _buildPreview(AppLocalizations localizations) {
     final captured = _capturedBytes;
     if (captured != null) {
       return Center(child: Image.memory(captured, fit: BoxFit.contain));
@@ -214,9 +212,8 @@ class _ScanReferenceCaptureScreenState
           padding: const EdgeInsets.all(24),
           child: Text(
             _error == 'no_camera'
-                ? localizations?.scanNoCamera ?? 'No camera found.'
-                : localizations?.scanCameraUnavailable ??
-                    'Camera is not available.',
+                ? localizations.scanNoCamera
+                : localizations.scanCameraUnavailable,
             style: const TextStyle(color: Colors.white70),
             textAlign: TextAlign.center,
           ),
@@ -229,7 +226,7 @@ class _ScanReferenceCaptureScreenState
     return CameraPreview(controller);
   }
 
-  Widget _buildControls(AppLocalizations? localizations) {
+  Widget _buildControls(AppLocalizations localizations) {
     final captured = _capturedBytes;
     return Container(
       color: Colors.black,
@@ -244,8 +241,7 @@ class _ScanReferenceCaptureScreenState
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
                 hintText:
-                    localizations?.scanChallengeNameHint ??
-                    'Name this object',
+                    localizations.scanChallengeNameHint,
                 hintStyle: const TextStyle(color: Colors.white54),
                 enabledBorder: const UnderlineInputBorder(
                   borderSide: BorderSide(color: Colors.white54),
@@ -257,12 +253,12 @@ class _ScanReferenceCaptureScreenState
             ),
             if (_isClassifying)
               Text(
-                localizations?.scanClassifying ?? 'Identifying object…',
+                localizations.scanClassifying,
                 style: const TextStyle(color: Colors.white70, fontSize: 12),
               )
             else if (_detectedLabel != null)
               Text(
-                '${localizations?.scanDetectedAs ?? 'Looks like'}: $_detectedLabel',
+                '${localizations.scanDetectedAs}: $_detectedLabel',
                 style: const TextStyle(color: Colors.white70, fontSize: 12),
               ),
             Row(
@@ -275,7 +271,7 @@ class _ScanReferenceCaptureScreenState
                   }),
                   icon: const Icon(Icons.replay, color: Colors.white),
                   label: Text(
-                    localizations?.scanRetake ?? 'Retake',
+                    localizations.scanRetake,
                     style: const TextStyle(color: Colors.white),
                   ),
                 ),
@@ -283,7 +279,7 @@ class _ScanReferenceCaptureScreenState
                   onPressed: _confirm,
                   icon: const Icon(Icons.check),
                   label: Text(
-                    localizations?.scanUsePhoto ?? 'Use photo',
+                    localizations.scanUsePhoto,
                   ),
                 ),
               ],
