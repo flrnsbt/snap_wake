@@ -708,6 +708,384 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Vibrations'**
   String get settingsVibrations;
+
+  /// No description provided for @settingsSoundAndVibration.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound & Vibration'**
+  String get settingsSoundAndVibration;
+
+  /// No description provided for @settingsSoundAndVibrationDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Default alarm tone, haptics, and custom patterns'**
+  String get settingsSoundAndVibrationDescription;
+
+  /// No description provided for @settingsVibrationPatternsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 pattern available} other{{count} patterns available}}'**
+  String settingsVibrationPatternsCount(int count);
+
+  /// No description provided for @settingsDangerZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Data & Reset'**
+  String get settingsDangerZone;
+
+  /// No description provided for @settingsDeleteAllAlarmsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently remove all saved alarms from this device.'**
+  String get settingsDeleteAllAlarmsDescription;
+
+  /// No description provided for @ringtoneDefaultSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Active default'**
+  String get ringtoneDefaultSection;
+
+  /// No description provided for @ringtoneCustomEmptyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Import MP3, WAV, M4A, or OGG audio and trim it for your alarms.'**
+  String get ringtoneCustomEmptyDescription;
+
+  /// No description provided for @ringtoneImporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing ringtone…'**
+  String get ringtoneImporting;
+
+  /// No description provided for @deleteRingtoneConfirmationDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'This will permanently delete this custom ringtone.'**
+  String get deleteRingtoneConfirmationDescription;
+
+  /// No description provided for @vibrationEnabledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm vibration'**
+  String get vibrationEnabledTitle;
+
+  /// No description provided for @vibrationEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrate the device when alarms ring'**
+  String get vibrationEnabledDescription;
+
+  /// No description provided for @vibrationDisabledHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm vibration is currently off. Turn it on to feel alarms when they ring.'**
+  String get vibrationDisabledHint;
+
+  /// No description provided for @vibrationCustomEmptyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Create custom buzz and pause rhythms for your alarms.'**
+  String get vibrationCustomEmptyDescription;
+
+  /// No description provided for @vibrationPatternNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pattern name'**
+  String get vibrationPatternNameLabel;
+
+  /// No description provided for @vibrationPatternPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pattern timeline'**
+  String get vibrationPatternPreviewLabel;
+
+  /// No description provided for @vibrationPatternTotalDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms total'**
+  String vibrationPatternTotalDuration(int ms);
+
+  /// No description provided for @vibrationPatternStepCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 step} other{{count} steps}}'**
+  String vibrationPatternStepCount(int count);
+
+  /// No description provided for @vibrationPatternEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit pattern'**
+  String get vibrationPatternEdit;
+
+  /// No description provided for @vibrationPatternSegmentsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get vibrationPatternSegmentsLabel;
+
+  /// No description provided for @vibrationPatternNeedBuzz.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one buzz step with duration above 0 ms.'**
+  String get vibrationPatternNeedBuzz;
+
+  /// No description provided for @vibrationPatternAddBuzz.
+  ///
+  /// In en, this message translates to:
+  /// **'Add buzz'**
+  String get vibrationPatternAddBuzz;
+
+  /// No description provided for @vibrationPatternAddPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Add pause'**
+  String get vibrationPatternAddPause;
+
+  /// No description provided for @deleteVibrationConfirmationDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'This will permanently delete this vibration pattern.'**
+  String get deleteVibrationConfirmationDescription;
+
+  /// No description provided for @vibrationStepDurationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration (ms)'**
+  String get vibrationStepDurationLabel;
+
+  /// No description provided for @vibrationDurationMs.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String vibrationDurationMs(int ms);
+
+  /// No description provided for @vibrationBuzzShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Buzz {ms}ms'**
+  String vibrationBuzzShort(int ms);
+
+  /// No description provided for @vibrationPauseShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause {ms}ms'**
+  String vibrationPauseShort(int ms);
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// No description provided for @cameraLiveStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get cameraLiveStatus;
+
+  /// No description provided for @cameraPausedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get cameraPausedStatus;
+
+  /// No description provided for @cameraStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting camera…'**
+  String get cameraStarting;
+
+  /// No description provided for @cameraScanningHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at an object'**
+  String get cameraScanningHint;
+
+  /// No description provided for @cameraTopMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Top match'**
+  String get cameraTopMatch;
+
+  /// No description provided for @cameraPredictionsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Live detections'**
+  String get cameraPredictionsLabel;
+
+  /// No description provided for @cameraPauseDetection.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause detection'**
+  String get cameraPauseDetection;
+
+  /// No description provided for @cameraResumeDetection.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume detection'**
+  String get cameraResumeDetection;
+
+  /// No description provided for @cameraSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch camera'**
+  String get cameraSwitch;
+
+  /// No description provided for @cameraModelUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Object recognition is unavailable on this device.'**
+  String get cameraModelUnavailable;
+
+  /// No description provided for @scanMultiAngleStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start multi-angle scan'**
+  String get scanMultiAngleStart;
+
+  /// No description provided for @scanMultiAngleProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Angle {current} of {total}'**
+  String scanMultiAngleProgress(int current, int total);
+
+  /// No description provided for @scanMultiAngleHintStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Center the object inside the frame, then start.'**
+  String get scanMultiAngleHintStart;
+
+  /// No description provided for @scanMultiAngleHintMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Slowly turn or tilt the object for the next angle…'**
+  String get scanMultiAngleHintMove;
+
+  /// No description provided for @scanMultiAngleHintComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'All angles captured! Name this object to save.'**
+  String get scanMultiAngleHintComplete;
+
+  /// No description provided for @scanAngleFront.
+  ///
+  /// In en, this message translates to:
+  /// **'Front view'**
+  String get scanAngleFront;
+
+  /// No description provided for @scanAngleLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn slightly left'**
+  String get scanAngleLeft;
+
+  /// No description provided for @scanAngleRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn slightly right'**
+  String get scanAngleRight;
+
+  /// No description provided for @scanAngleTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Tilt from slightly above'**
+  String get scanAngleTop;
+
+  /// No description provided for @scanCaptureManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture angle'**
+  String get scanCaptureManual;
+
+  /// No description provided for @scanRetakeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan'**
+  String get scanRetakeAll;
+
+  /// No description provided for @scanShotsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 angle} other{{count} angles}}'**
+  String scanShotsCount(int count);
+
+  /// No description provided for @scanVerifyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify object'**
+  String get scanVerifyTitle;
+
+  /// No description provided for @scanVerifyLookingFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Show: {name}'**
+  String scanVerifyLookingFor(String name);
+
+  /// No description provided for @scanVerifyPositionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Align the object inside the frame — checking automatically'**
+  String get scanVerifyPositionHint;
+
+  /// No description provided for @scanVerifyAlmostThere.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold steady… matching'**
+  String get scanVerifyAlmostThere;
+
+  /// No description provided for @scanVerifyMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Object verified!'**
+  String get scanVerifyMatched;
+
+  /// No description provided for @scanVerifyTestAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Test scan'**
+  String get scanVerifyTestAction;
+
+  /// No description provided for @scanVerifySuccessMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Object matched successfully!'**
+  String get scanVerifySuccessMessage;
+
+  /// No description provided for @scanVerifyEmbeddingUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Object matching is unavailable on this device.'**
+  String get scanVerifyEmbeddingUnavailable;
+
+  /// No description provided for @scanGuidanceHoldSteady.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold steady inside the frame…'**
+  String get scanGuidanceHoldSteady;
+
+  /// No description provided for @scanGuidanceMoveHorizontally.
+  ///
+  /// In en, this message translates to:
+  /// **'Move horizontally (left or right)'**
+  String get scanGuidanceMoveHorizontally;
+
+  /// No description provided for @scanGuidanceMoveVertically.
+  ///
+  /// In en, this message translates to:
+  /// **'Tilt or raise camera slightly above'**
+  String get scanGuidanceMoveVertically;
+
+  /// No description provided for @scanGuidanceAngleTooSimilar.
+  ///
+  /// In en, this message translates to:
+  /// **'Angle looks too similar — move a bit further'**
+  String get scanGuidanceAngleTooSimilar;
+
+  /// No description provided for @scanGuidanceDarkFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame is too dark — aim at a lit object'**
+  String get scanGuidanceDarkFrame;
 }
 
 class _AppLocalizationsDelegate

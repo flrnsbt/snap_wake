@@ -6,17 +6,22 @@ import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_dialogs.dart';
+import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
 import 'package:ai_alarm/features/ringtone/presentation/bloc/ringtone_bloc.dart';
 import 'package:ai_alarm/features/ringtone/presentation/bloc/vibration_cubit.dart';
-import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart'
     show
         LucideIcons,
+        ShadBadge,
         ShadButton,
         ShadCard,
+        ShadItem,
+        ShadItemGroup,
+        ShadItemMedia,
+        ShadItemSeparator,
         ShadSwitch,
         ShadTheme,
         ShadToggleGroup,
@@ -31,9 +36,7 @@ class SettingsScreen extends StatelessWidget {
 
     return MaxWidth(
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(localizations.settingsTitle),
-        ),
+        appBar: AppBar(title: Text(localizations.settingsTitle)),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(16),
@@ -41,13 +44,13 @@ class SettingsScreen extends StatelessWidget {
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
-                  child: Column(
+                  child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 16,
-                    children: const [
+                    children: [
                       _AppearanceSection(),
                       _LanguageSection(),
-                      _SoundSection(),
+                      _SoundAndVibrationSection(),
                       _DangerSection(),
                     ],
                   ),
@@ -78,7 +81,7 @@ class _AppearanceSection extends StatelessWidget {
         style: theme.textTheme.large,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.only(top: 12),
         child: ShadToggleGroup<ThemeMode>(
           initialValue: themeMode,
           allowDeselection: false,
@@ -90,17 +93,36 @@ class _AppearanceSection extends StatelessWidget {
           items: [
             ShadToggleGroupItem(
               value: ThemeMode.system,
-              child: Text(
-                localizations.themeModeSystem,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  const Icon(LucideIcons.laptop, size: 15),
+                  Text(localizations.themeModeSystem),
+                ],
               ),
             ),
             ShadToggleGroupItem(
               value: ThemeMode.light,
-              child: Text(localizations.themeModeLight),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  const Icon(LucideIcons.sun, size: 15),
+                  Text(localizations.themeModeLight),
+                ],
+              ),
             ),
             ShadToggleGroupItem(
               value: ThemeMode.dark,
-              child: Text(localizations.themeModeDark),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  const Icon(LucideIcons.moon, size: 15),
+                  Text(localizations.themeModeDark),
+                ],
+              ),
             ),
           ],
         ),
@@ -124,12 +146,9 @@ class _LanguageSection extends StatelessWidget {
     final currentValue = locale?.languageCode ?? _systemValue;
 
     return ShadCard(
-      title: Text(
-        localizations.languageLabel,
-        style: theme.textTheme.large,
-      ),
+      title: Text(localizations.languageLabel, style: theme.textTheme.large),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.only(top: 12),
         child: ShadToggleGroup<String>(
           initialValue: currentValue,
           allowDeselection: false,
@@ -142,9 +161,7 @@ class _LanguageSection extends StatelessWidget {
           items: [
             ShadToggleGroupItem(
               value: _systemValue,
-              child: Text(
-                localizations.systemDefaultLanguage,
-              ),
+              child: Text(localizations.systemDefaultLanguage),
             ),
             for (final supported in AppLocalizations.supportedLocales)
               ShadToggleGroupItem(
@@ -165,8 +182,35 @@ class _LanguageSection extends StatelessWidget {
   }
 }
 
-class _SoundSection extends StatelessWidget {
-  const _SoundSection();
+class _SoundAndVibrationSection extends StatefulWidget {
+  const _SoundAndVibrationSection();
+
+  @override
+  State<_SoundAndVibrationSection> createState() =>
+      _SoundAndVibrationSectionState();
+}
+
+class _SoundAndVibrationSectionState extends State<_SoundAndVibrationSection> {
+  late int _patternCount;
+  late int _customPatternCount;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshPatternStats();
+  }
+
+  void _refreshPatternStats() {
+    final patterns = context.read<VibrationRepository>().getPatterns();
+    _patternCount = patterns.length;
+    _customPatternCount = patterns.where((p) => p.isCustom).length;
+  }
+
+  Future<void> _openVibrations() async {
+    await context.push('/vibrations');
+    if (!mounted) return;
+    setState(_refreshPatternStats);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -175,62 +219,108 @@ class _SoundSection extends StatelessWidget {
 
     return ShadCard(
       title: Text(
-        localizations.settingsRingtones,
+        localizations.settingsSoundAndVibration,
         style: theme.textTheme.large,
       ),
+      description: Text(localizations.settingsSoundAndVibrationDescription),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            BlocSelector<RingtoneBloc, RingtoneState, String?>(
-              selector: (state) => state is RingtoneLoaded
-                  ? state.defaultRingtone?.name
-                  : null,
-              builder: (context, defaultName) {
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(LucideIcons.music),
-                  title: Text(
-                    localizations.settingsRingtones,
-                  ),
-                  subtitle: defaultName == null
-                      ? null
-                      : Text(defaultName),
-                  trailing: const Icon(LucideIcons.chevronRight),
-                  onTap: () => context.push('/ringtones'),
-                );
-              },
-            ),
-            BlocBuilder<VibrationCubit, bool>(
-              builder: (context, enabled) => ShadSwitch(
-                value: enabled,
-                onChanged: (value) =>
-                    context.read<VibrationCubit>().setEnabled(value),
-                label: Text(
-                  localizations.settingsVibration,
+        padding: const EdgeInsets.only(top: 14),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: theme.colorScheme.border),
+            borderRadius: theme.radius,
+          ),
+          child: ShadItemGroup(
+            children: [
+              BlocSelector<RingtoneBloc, RingtoneState, String?>(
+                selector: (state) => state is RingtoneLoaded
+                    ? state.defaultRingtone?.name
+                    : null,
+                builder: (context, defaultName) {
+                  return ShadItem(
+                    link: true,
+                    onPressed: () => context.push('/ringtones'),
+                    media: const ShadItemMedia.icon(
+                      child: Icon(LucideIcons.music),
+                    ),
+                    title: Text(localizations.settingsRingtones),
+                    description: Text(localizations.settingsRingtonesDescription),
+                    actions: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: [
+                        if (defaultName != null)
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 130),
+                            child: ShadBadge.secondary(
+                              child: Text(
+                                defaultName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        Icon(
+                          LucideIcons.chevronRight,
+                          size: 16,
+                          color: theme.colorScheme.mutedForeground,
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const ShadItemSeparator(),
+              BlocBuilder<VibrationCubit, bool>(
+                builder: (context, enabled) {
+                  return ShadItem(
+                    onPressed: () =>
+                        context.read<VibrationCubit>().setEnabled(!enabled),
+                    media: ShadItemMedia.icon(
+                      child: Icon(
+                        LucideIcons.vibrate,
+                        color: enabled
+                            ? theme.colorScheme.foreground
+                            : theme.colorScheme.mutedForeground,
+                      ),
+                    ),
+                    title: Text(localizations.vibrationEnabledTitle),
+                    description: Text(localizations.vibrationEnabledDescription),
+                    actions: ShadSwitch(
+                      value: enabled,
+                      onChanged: (value) =>
+                          context.read<VibrationCubit>().setEnabled(value),
+                    ),
+                  );
+                },
+              ),
+              const ShadItemSeparator(),
+              ShadItem(
+                link: true,
+                onPressed: _openVibrations,
+                media: const ShadItemMedia.icon(
+                  child: Icon(LucideIcons.activity),
+                ),
+                title: Text(localizations.settingsVibrations),
+                description: Text(
+                  localizations.settingsVibrationPatternsCount(_patternCount),
+                ),
+                actions: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    if (_customPatternCount > 0)
+                      ShadBadge.outline(child: Text('+$_customPatternCount')),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: 16,
+                      color: theme.colorScheme.mutedForeground,
+                    ),
+                  ],
                 ),
               ),
-            ),
-            Builder(
-              builder: (context) {
-                final patternCount = context
-                    .read<VibrationRepository>()
-                    .getPatterns()
-                    .length;
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(LucideIcons.vibrate),
-                  title: Text(
-                    localizations.settingsVibrations,
-                  ),
-                  subtitle: Text('$patternCount'),
-                  trailing: const Icon(LucideIcons.chevronRight),
-                  onTap: () => context.push('/vibrations'),
-                );
-              },
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -247,15 +337,18 @@ class _DangerSection extends StatelessWidget {
 
     return ShadCard(
       title: Text(
-        localizations.settingsDeleteAllAlarms,
+        localizations.settingsDangerZone,
         style: theme.textTheme.large,
       ),
+      description: Text(localizations.settingsDeleteAllAlarmsDescription),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: ShadButton.destructive(
-          onPressed: () => _deleteAllAlarms(context),
-          child: Text(
-            localizations.settingsDeleteAllAlarms,
+        padding: const EdgeInsets.only(top: 12),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: ShadButton.destructive(
+            leading: const Icon(LucideIcons.trash2, size: 16),
+            onPressed: () => _deleteAllAlarms(context),
+            child: Text(localizations.settingsDeleteAllAlarms),
           ),
         ),
       ),
@@ -273,11 +366,7 @@ class _DangerSection extends StatelessWidget {
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.tr.alarmDeleteFailed,
-          ),
-        ),
+        SnackBar(content: Text(context.tr.alarmDeleteFailed)),
       );
     }
   }

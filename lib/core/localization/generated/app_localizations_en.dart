@@ -331,4 +331,247 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsVibrations => 'Vibrations';
+
+  @override
+  String get settingsSoundAndVibration => 'Sound & Vibration';
+
+  @override
+  String get settingsSoundAndVibrationDescription =>
+      'Default alarm tone, haptics, and custom patterns';
+
+  @override
+  String settingsVibrationPatternsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count patterns available',
+      one: '1 pattern available',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsDangerZone => 'Data & Reset';
+
+  @override
+  String get settingsDeleteAllAlarmsDescription =>
+      'Permanently remove all saved alarms from this device.';
+
+  @override
+  String get ringtoneDefaultSection => 'Active default';
+
+  @override
+  String get ringtoneCustomEmptyDescription =>
+      'Import MP3, WAV, M4A, or OGG audio and trim it for your alarms.';
+
+  @override
+  String get ringtoneImporting => 'Preparing ringtone…';
+
+  @override
+  String get deleteRingtoneConfirmationDescription =>
+      'This will permanently delete this custom ringtone.';
+
+  @override
+  String get vibrationEnabledTitle => 'Alarm vibration';
+
+  @override
+  String get vibrationEnabledDescription =>
+      'Vibrate the device when alarms ring';
+
+  @override
+  String get vibrationDisabledHint =>
+      'Alarm vibration is currently off. Turn it on to feel alarms when they ring.';
+
+  @override
+  String get vibrationCustomEmptyDescription =>
+      'Create custom buzz and pause rhythms for your alarms.';
+
+  @override
+  String get vibrationPatternNameLabel => 'Pattern name';
+
+  @override
+  String get vibrationPatternPreviewLabel => 'Pattern timeline';
+
+  @override
+  String vibrationPatternTotalDuration(int ms) {
+    return '$ms ms total';
+  }
+
+  @override
+  String vibrationPatternStepCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count steps',
+      one: '1 step',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vibrationPatternEdit => 'Edit pattern';
+
+  @override
+  String get vibrationPatternSegmentsLabel => 'Steps';
+
+  @override
+  String get vibrationPatternNeedBuzz =>
+      'Add at least one buzz step with duration above 0 ms.';
+
+  @override
+  String get vibrationPatternAddBuzz => 'Add buzz';
+
+  @override
+  String get vibrationPatternAddPause => 'Add pause';
+
+  @override
+  String get deleteVibrationConfirmationDescription =>
+      'This will permanently delete this vibration pattern.';
+
+  @override
+  String get vibrationStepDurationLabel => 'Duration (ms)';
+
+  @override
+  String vibrationDurationMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String vibrationBuzzShort(int ms) {
+    return 'Buzz ${ms}ms';
+  }
+
+  @override
+  String vibrationPauseShort(int ms) {
+    return 'Pause ${ms}ms';
+  }
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get cameraLiveStatus => 'Live';
+
+  @override
+  String get cameraPausedStatus => 'Paused';
+
+  @override
+  String get cameraStarting => 'Starting camera…';
+
+  @override
+  String get cameraScanningHint => 'Point the camera at an object';
+
+  @override
+  String get cameraTopMatch => 'Top match';
+
+  @override
+  String get cameraPredictionsLabel => 'Live detections';
+
+  @override
+  String get cameraPauseDetection => 'Pause detection';
+
+  @override
+  String get cameraResumeDetection => 'Resume detection';
+
+  @override
+  String get cameraSwitch => 'Switch camera';
+
+  @override
+  String get cameraModelUnavailable =>
+      'Object recognition is unavailable on this device.';
+
+  @override
+  String get scanMultiAngleStart => 'Start multi-angle scan';
+
+  @override
+  String scanMultiAngleProgress(int current, int total) {
+    return 'Angle $current of $total';
+  }
+
+  @override
+  String get scanMultiAngleHintStart =>
+      'Center the object inside the frame, then start.';
+
+  @override
+  String get scanMultiAngleHintMove =>
+      'Slowly turn or tilt the object for the next angle…';
+
+  @override
+  String get scanMultiAngleHintComplete =>
+      'All angles captured! Name this object to save.';
+
+  @override
+  String get scanAngleFront => 'Front view';
+
+  @override
+  String get scanAngleLeft => 'Turn slightly left';
+
+  @override
+  String get scanAngleRight => 'Turn slightly right';
+
+  @override
+  String get scanAngleTop => 'Tilt from slightly above';
+
+  @override
+  String get scanCaptureManual => 'Capture angle';
+
+  @override
+  String get scanRetakeAll => 'Rescan';
+
+  @override
+  String scanShotsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count angles',
+      one: '1 angle',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scanVerifyTitle => 'Verify object';
+
+  @override
+  String scanVerifyLookingFor(String name) {
+    return 'Show: $name';
+  }
+
+  @override
+  String get scanVerifyPositionHint =>
+      'Align the object inside the frame — checking automatically';
+
+  @override
+  String get scanVerifyAlmostThere => 'Hold steady… matching';
+
+  @override
+  String get scanVerifyMatched => 'Object verified!';
+
+  @override
+  String get scanVerifyTestAction => 'Test scan';
+
+  @override
+  String get scanVerifySuccessMessage => 'Object matched successfully!';
+
+  @override
+  String get scanVerifyEmbeddingUnavailable =>
+      'Object matching is unavailable on this device.';
+
+  @override
+  String get scanGuidanceHoldSteady => 'Hold steady inside the frame…';
+
+  @override
+  String get scanGuidanceMoveHorizontally =>
+      'Move horizontally (left or right)';
+
+  @override
+  String get scanGuidanceMoveVertically =>
+      'Tilt or raise camera slightly above';
+
+  @override
+  String get scanGuidanceAngleTooSimilar =>
+      'Angle looks too similar — move a bit further';
+
+  @override
+  String get scanGuidanceDarkFrame => 'Frame is too dark — aim at a lit object';
 }

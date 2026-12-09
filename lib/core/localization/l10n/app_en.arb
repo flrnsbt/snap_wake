@@ -102,5 +102,134 @@
   "vibrationSegmentPause": "Pause",
   "vibrationPatternTest": "Test",
   "vibrationPatternEmpty": "No custom patterns yet.",
-  "settingsVibrations": "Vibrations"
+  "settingsVibrations": "Vibrations",
+  "settingsSoundAndVibration": "Sound & Vibration",
+  "settingsSoundAndVibrationDescription": "Default alarm tone, haptics, and custom patterns",
+  "settingsVibrationPatternsCount": "{count, plural, =1{1 pattern available} other{{count} patterns available}}",
+  "@settingsVibrationPatternsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDangerZone": "Data & Reset",
+  "settingsDeleteAllAlarmsDescription": "Permanently remove all saved alarms from this device.",
+  "ringtoneDefaultSection": "Active default",
+  "ringtoneCustomEmptyDescription": "Import MP3, WAV, M4A, or OGG audio and trim it for your alarms.",
+  "ringtoneImporting": "Preparing ringtone…",
+  "deleteRingtoneConfirmationDescription": "This will permanently delete this custom ringtone.",
+  "vibrationEnabledTitle": "Alarm vibration",
+  "vibrationEnabledDescription": "Vibrate the device when alarms ring",
+  "vibrationDisabledHint": "Alarm vibration is currently off. Turn it on to feel alarms when they ring.",
+  "vibrationCustomEmptyDescription": "Create custom buzz and pause rhythms for your alarms.",
+  "vibrationPatternNameLabel": "Pattern name",
+  "vibrationPatternPreviewLabel": "Pattern timeline",
+  "vibrationPatternTotalDuration": "{ms} ms total",
+  "@vibrationPatternTotalDuration": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "vibrationPatternStepCount": "{count, plural, =1{1 step} other{{count} steps}}",
+  "@vibrationPatternStepCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vibrationPatternEdit": "Edit pattern",
+  "vibrationPatternSegmentsLabel": "Steps",
+  "vibrationPatternNeedBuzz": "Add at least one buzz step with duration above 0 ms.",
+  "vibrationPatternAddBuzz": "Add buzz",
+  "vibrationPatternAddPause": "Add pause",
+  "deleteVibrationConfirmationDescription": "This will permanently delete this vibration pattern.",
+  "vibrationStepDurationLabel": "Duration (ms)",
+  "vibrationDurationMs": "{ms} ms",
+  "@vibrationDurationMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "vibrationBuzzShort": "Buzz {ms}ms",
+  "@vibrationBuzzShort": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "vibrationPauseShort": "Pause {ms}ms",
+  "@vibrationPauseShort": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "close": "Close",
+  "cameraLiveStatus": "Live",
+  "cameraPausedStatus": "Paused",
+  "cameraStarting": "Starting camera…",
+  "cameraScanningHint": "Point the camera at an object",
+  "cameraTopMatch": "Top match",
+  "cameraPredictionsLabel": "Live detections",
+  "cameraPauseDetection": "Pause detection",
+  "cameraResumeDetection": "Resume detection",
+  "cameraSwitch": "Switch camera",
+  "cameraModelUnavailable": "Object recognition is unavailable on this device.",
+  "scanMultiAngleStart": "Start multi-angle scan",
+  "scanMultiAngleProgress": "Angle {current} of {total}",
+  "@scanMultiAngleProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "scanMultiAngleHintStart": "Center the object inside the frame, then start.",
+  "scanMultiAngleHintMove": "Slowly turn or tilt the object for the next angle…",
+  "scanMultiAngleHintComplete": "All angles captured! Name this object to save.",
+  "scanAngleFront": "Front view",
+  "scanAngleLeft": "Turn slightly left",
+  "scanAngleRight": "Turn slightly right",
+  "scanAngleTop": "Tilt from slightly above",
+  "scanCaptureManual": "Capture angle",
+  "scanRetakeAll": "Rescan",
+  "scanShotsCount": "{count, plural, =1{1 angle} other{{count} angles}}",
+  "@scanShotsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanVerifyTitle": "Verify object",
+  "scanVerifyLookingFor": "Show: {name}",
+  "@scanVerifyLookingFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scanVerifyPositionHint": "Align the object inside the frame — checking automatically",
+  "scanVerifyAlmostThere": "Hold steady… matching",
+  "scanVerifyMatched": "Object verified!",
+  "scanVerifyTestAction": "Test scan",
+  "scanVerifySuccessMessage": "Object matched successfully!",
+  "scanVerifyEmbeddingUnavailable": "Object matching is unavailable on this device.",
+  "scanGuidanceHoldSteady": "Hold steady inside the frame…",
+  "scanGuidanceMoveHorizontally": "Move horizontally (left or right)",
+  "scanGuidanceMoveVertically": "Tilt or raise camera slightly above",
+  "scanGuidanceAngleTooSimilar": "Angle looks too similar — move a bit further",
+  "scanGuidanceDarkFrame": "Frame is too dark — aim at a lit object"
 }

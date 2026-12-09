@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ai_alarm/core/ml/image_tensor.dart';
+import 'package:camera/camera.dart' show CameraImage;
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 
 /// Extracts 576-dim instance-level embeddings from MobileNetV3-Small via
@@ -49,9 +50,32 @@ class ObjectEmbeddingService {
     );
   }
 
-  /// Embedding for a reference/enrollment photo.
+  /// Embedding for an encoded reference/enrollment photo.
   Future<List<double>> extractEmbedding(Uint8List imageBytes) {
-    return _enqueue(() => _run(imageBytes));
+    return _enqueue(() {
+      final input = imageToNchwTensor(imageBytes, size: inputSize);
+      return _runTensor(input);
+    });
+  }
+
+  /// Embedding for a live [CameraImage] frame.
+  Future<List<double>> extractCameraImageEmbedding(
+    CameraImage image, {
+    int rotationDegrees = 0,
+  }) {
+    final snapshot = CameraFrameSnapshot.fromCameraImage(
+      image,
+      rotationDegrees: rotationDegrees,
+    );
+    return extractSnapshotEmbedding(snapshot);
+  }
+
+  /// Embedding for an owned [CameraFrameSnapshot].
+  Future<List<double>> extractSnapshotEmbedding(CameraFrameSnapshot snapshot) {
+    return _enqueue(() {
+      final input = snapshot.toNchwTensor(size: inputSize);
+      return _runTensor(input);
+    });
   }
 
   /// Highest cosine similarity between [liveImageBytes] and any of the
@@ -62,23 +86,50 @@ class ObjectEmbeddingService {
   ) {
     if (referenceEmbeddings.isEmpty) return Future.value(0.0);
     return _enqueue(() async {
-      final live = await _run(liveImageBytes);
-      var best = 0.0;
-      for (final reference in referenceEmbeddings) {
-        final similarity = cosineSimilarity(live, reference);
-        if (similarity > best) best = similarity;
-      }
-      return best;
+      final input = imageToNchwTensor(liveImageBytes, size: inputSize);
+      final live = await _runTensor(input);
+      return maxSimilarityForEmbedding(live, referenceEmbeddings);
     });
   }
 
-  Future<List<double>> _run(Uint8List imageBytes) async {
+  /// Highest cosine similarity between a live [CameraImage] and any of the
+  /// stored [referenceEmbeddings]. Returns 0.0 for an empty reference list.
+  Future<double> maxSimilarityForCameraImage(
+    CameraImage image,
+    List<List<double>> referenceEmbeddings, {
+    int rotationDegrees = 0,
+  }) {
+    if (referenceEmbeddings.isEmpty) return Future.value(0.0);
+    final snapshot = CameraFrameSnapshot.fromCameraImage(
+      image,
+      rotationDegrees: rotationDegrees,
+    );
+    return _enqueue(() async {
+      final input = snapshot.toNchwTensor(size: inputSize);
+      final live = await _runTensor(input);
+      return maxSimilarityForEmbedding(live, referenceEmbeddings);
+    });
+  }
+
+  /// Highest cosine similarity between [embedding] and [referenceEmbeddings].
+  static double maxSimilarityForEmbedding(
+    List<double> embedding,
+    List<List<double>> referenceEmbeddings,
+  ) {
+    var best = 0.0;
+    for (final reference in referenceEmbeddings) {
+      final similarity = cosineSimilarity(embedding, reference);
+      if (similarity > best) best = similarity;
+    }
+    return best;
+  }
+
+  Future<List<double>> _runTensor(Float32List input) async {
     final session = _session;
     if (session == null) {
       throw StateError('ObjectEmbeddingService is not initialized.');
     }
 
-    final input = imageToNchwTensor(imageBytes, size: inputSize);
     final inputTensor = await OrtValue.fromList(
       input,
       [1, 3, inputSize, inputSize],

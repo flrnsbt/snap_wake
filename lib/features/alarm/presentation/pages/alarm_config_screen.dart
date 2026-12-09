@@ -1,11 +1,12 @@
-import 'package:ai_alarm/core/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
+import 'package:ai_alarm/core/utils/app_dialogs.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_edit_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/scan_reference_capture_screen.dart';
+import 'package:ai_alarm/features/alarm/presentation/pages/scan_verification_screen.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_dialogs.dart';
 import 'package:ai_alarm/features/ringtone/data/models/ringtone.dart';
 import 'package:ai_alarm/features/ringtone/data/models/vibration_pattern.dart';
@@ -14,6 +15,7 @@ import 'package:ai_alarm/features/ringtone/domain/repositories/ringtone_reposito
 import 'package:ai_alarm/features/ringtone/presentation/bloc/ringtone_bloc.dart';
 import 'package:ai_alarm/features/ringtone/presentation/widgets/ringtone_preview_controller.dart';
 import 'package:ai_alarm/features/ringtone/presentation/widgets/ringtone_tile.dart';
+import 'package:ai_alarm/features/ringtone/presentation/widgets/vibration_timeline.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +29,10 @@ import 'package:shadcn_ui/shadcn_ui.dart'
         ShadCard,
         ShadIconButton,
         ShadInput,
+        ShadItem,
+        ShadItemGroup,
+        ShadItemMedia,
+        ShadItemSeparator,
         ShadSwitch,
         ShadTheme,
         ShadToggleGroup,
@@ -220,7 +226,7 @@ class _AlarmTimeField extends StatelessWidget {
   final AlarmConfig alarm;
 
   Future<void> _pickTime(BuildContext context) async {
-    final picked = await showTimePicker(
+    final picked = await showAppTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: alarm.hour, minute: alarm.minute),
     );
@@ -412,23 +418,10 @@ class _AlarmRingtoneField extends StatelessWidget {
     BuildContext context,
     String? selectedId,
   ) {
-    final isWide = context.isWide;
-    final content = _RingtonePickerContent(selectedId: selectedId);
-    if (isWide) {
-      return showDialog<(bool, String?)>(
-        context: context,
-        builder: (dialogContext) => Dialog(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: content,
-          ),
-        ),
-      );
-    }
-    return showModalBottomSheet<(bool, String?)>(
+    return showAppAdaptiveDialog<(bool, String?)>(
       context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(child: content),
+      title: Text(context.tr.ringtonePickerTitle),
+      contentBuilder: (_) => _RingtonePickerContent(selectedId: selectedId),
     );
   }
 }
@@ -501,26 +494,14 @@ class _AlarmVibrationPatternField extends StatelessWidget {
   Future<void> _pickPattern(BuildContext context) async {
     final patterns = context.read<VibrationRepository>().getPatterns();
     if (patterns.isEmpty) return;
-    final isWide = context.isWide;
-    final content = _VibrationPatternPickerContent(
-      patterns: patterns,
-      selectedId: selectedId,
+    final result = await showAppAdaptiveDialog<String?>(
+      context: context,
+      title: Text(context.tr.vibrationPatternPickerTitle),
+      contentBuilder: (_) => _VibrationPatternPickerContent(
+        patterns: patterns,
+        selectedId: selectedId,
+      ),
     );
-    final result = isWide
-        ? await showDialog<String?>(
-            context: context,
-            builder: (dialogContext) => Dialog(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: content,
-              ),
-            ),
-          )
-        : await showModalBottomSheet<String?>(
-            context: context,
-            isScrollControlled: true,
-            builder: (sheetContext) => SafeArea(child: content),
-          );
     if (result == null || !context.mounted) return;
     // Sentinel for "use default" vs dismissed.
     context.read<AlarmEditBloc>().add(
@@ -548,49 +529,54 @@ class _VibrationPatternPickerContent extends StatelessWidget {
     final theme = ShadTheme.of(context);
     final fallback = patterns.isEmpty ? null : patterns.first;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              localizations.vibrationPatternPickerTitle,
-              style: theme.textTheme.h4,
-            ),
-          ),
-          ListTile(
-            leading: const Icon(LucideIcons.star),
-            title: Text(
-              localizations.ringtonePickerDefault(fallback?.name ?? ''),
-            ),
-            trailing: selectedId == null
-                ? Icon(LucideIcons.check, color: theme.colorScheme.primary)
-                : null,
-            onTap: () => Navigator.of(context).pop(defaultValue),
-          ),
-          const Divider(height: 1),
-          for (final pattern in patterns)
-            ListTile(
-              leading: const Icon(LucideIcons.vibrate),
-              title: Text(pattern.name),
-              subtitle: Text(_summarize(pattern)),
-              trailing: pattern.id == selectedId
-                  ? Icon(LucideIcons.check, color: theme.colorScheme.primary)
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(color: theme.colorScheme.border),
+          borderRadius: theme.radius,
+        ),
+        child: ShadItemGroup(
+          children: [
+            ShadItem(
+              onPressed: () => Navigator.of(context).pop(defaultValue),
+              media: const ShadItemMedia.icon(child: Icon(LucideIcons.star)),
+              title: Text(
+                localizations.ringtonePickerDefault(fallback?.name ?? ''),
+              ),
+              actions: selectedId == null
+                  ? Icon(
+                      LucideIcons.check,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    )
                   : null,
-              onTap: () => Navigator.of(context).pop(pattern.id),
             ),
-        ],
+            for (final pattern in patterns) ...[
+              const ShadItemSeparator(),
+              ShadItem(
+                onPressed: () => Navigator.of(context).pop(pattern.id),
+                media: const ShadItemMedia.icon(
+                  child: Icon(LucideIcons.vibrate),
+                ),
+                title: Text(pattern.name),
+                description: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: VibrationTimeline(segments: pattern.segments, height: 6),
+                ),
+                actions: pattern.id == selectedId
+                    ? Icon(
+                        LucideIcons.check,
+                        size: 18,
+                        color: theme.colorScheme.primary,
+                      )
+                    : null,
+              ),
+            ],
+          ],
+        ),
       ),
     );
-  }
-
-  String _summarize(VibrationPattern pattern) {
-    return pattern.segments
-        .map((s) => '${s.vibrate ? 'Buzz' : 'Pause'} ${s.durationMs}ms')
-        .join('  •  ');
   }
 }
 
@@ -633,44 +619,46 @@ class _RingtonePickerContentState extends State<_RingtonePickerContent> {
           );
         }
 
-
-
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  localizations.ringtonePickerTitle,
-                  style: theme.textTheme.h4,
-                ),
-              ),
-              // Default option: resolves to null ringtoneId.
-              ListTile(
-                leading: const Icon(LucideIcons.star),
-                title: Text(
-                  localizations.ringtonePickerDefault(
-                    state.defaultRingtone?.name ?? '',
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(color: theme.colorScheme.border),
+              borderRadius: theme.radius,
+            ),
+            child: ShadItemGroup(
+              children: [
+                // Default option: resolves to null ringtoneId.
+                ShadItem(
+                  onPressed: () => Navigator.of(context).pop((true, null)),
+                  media: const ShadItemMedia.icon(
+                    child: Icon(LucideIcons.star),
                   ),
+                  title: Text(
+                    localizations.ringtonePickerDefault(
+                      state.defaultRingtone?.name ?? '',
+                    ),
+                  ),
+                  actions: widget.selectedId == null
+                      ? Icon(
+                          LucideIcons.check,
+                          size: 18,
+                          color: theme.colorScheme.primary,
+                        )
+                      : null,
                 ),
-                trailing: widget.selectedId == null
-                    ? Icon(LucideIcons.check, color: theme.colorScheme.primary)
-                    : null,
-                onTap: () => Navigator.of(context).pop((true, null)),
-              ),
-              const Divider(height: 1),
-              for (final ringtone in state.ringtones)
-                RingtoneTile(
-                  ringtone: ringtone,
-                  isDefault: ringtone.id == state.defaultRingtoneId,
-                  preview: _preview,
-                  selected: ringtone.id == widget.selectedId,
-                  onTap: () => Navigator.of(context).pop((true, ringtone.id)),
-                ),
-            ],
+                for (final ringtone in state.ringtones) ...[
+                  const ShadItemSeparator(),
+                  RingtoneTile(
+                    ringtone: ringtone,
+                    isDefault: ringtone.id == state.defaultRingtoneId,
+                    preview: _preview,
+                    selected: ringtone.id == widget.selectedId,
+                    onTap: () => Navigator.of(context).pop((true, ringtone.id)),
+                  ),
+                ],
+              ],
+            ),
           ),
         );
       },
@@ -711,6 +699,12 @@ class _AlarmChallengesField extends StatelessWidget {
                   _ChallengeTile(
                     index: i,
                     challenge: alarm.challenges[i],
+                    onTest: alarm.challenges[i] is AlarmScanChallenge
+                        ? () => _testScanChallenge(
+                            context,
+                            alarm.challenges[i] as AlarmScanChallenge,
+                          )
+                        : null,
                     onRemove: () => _updateChallenges(
                       context,
                       [...alarm.challenges]..removeAt(i),
@@ -736,6 +730,21 @@ class _AlarmChallengesField extends StatelessWidget {
     context.read<AlarmEditBloc>().add(AlarmEditChallengesChanged(challenges));
   }
 
+  Future<void> _testScanChallenge(
+    BuildContext context,
+    AlarmScanChallenge challenge,
+  ) async {
+    final verified = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ScanVerificationScreen(challenge: challenge),
+      ),
+    );
+    if (verified != true || !context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.tr.scanVerifySuccessMessage)),
+    );
+  }
+
   Future<void> _addChallenge(BuildContext context, AlarmConfig alarm) async {
     final type = await _showChallengePicker(context);
     if (type != 'scan' || !context.mounted) return;
@@ -751,23 +760,9 @@ class _AlarmChallengesField extends StatelessWidget {
   /// Shows the challenge type picker as a centered dialog on wide screens
   /// (desktop/web) and a bottom sheet everywhere else.
   Future<String?> _showChallengePicker(BuildContext context) {
-    final isWide = context.isWide;
-    if (isWide) {
-      return showDialog<String>(
-        context: context,
-        builder: (dialogContext) => Dialog(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: const _ChallengePickerContent(),
-          ),
-        ),
-      );
-    }
-    return showModalBottomSheet<String>(
+    return showAppAdaptiveDialog<String>(
       context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) =>
-          const SafeArea(child: _ChallengePickerContent()),
+      contentBuilder: (_) => const _ChallengePickerContent(),
     );
   }
 }
@@ -781,69 +776,66 @@ class _ChallengePickerContent extends StatelessWidget {
     final localizations = context.tr;
     final theme = ShadTheme.of(context);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  LucideIcons.target,
-                  color: theme.colorScheme.primary,
-                ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      localizations.challengePickerTitle,
-                      style: theme.textTheme.h4,
-                    ),
-                    Text(
-                      localizations.challengePickerDescription,
-                      style: theme.textTheme.muted,
-                    ),
-                  ],
-                ),
+              child: Icon(
+                LucideIcons.target,
+                color: theme.colorScheme.primary,
               ),
-            ],
-          ),
-          _HowItWorksCard(localizations: localizations),
-          _ChallengeOptionTile(
-            icon: LucideIcons.scanLine,
-            title: localizations.challengeScanObject,
-            description: localizations.challengeScanDescription,
-            badge: null,
-            onTap: () => Navigator.of(context).pop('scan'),
-          ),
-          _ChallengeOptionTile(
-            icon: LucideIcons.calculator,
-            title: localizations.challengeMathTitle,
-            description: localizations.challengeMathDescription,
-            badge: localizations.challengeComingSoon,
-            onTap: null,
-          ),
-          _ChallengeOptionTile(
-            icon: LucideIcons.vibrate,
-            title: localizations.challengeShakeTitle,
-            description: localizations.challengeShakeDescription,
-            badge: localizations.challengeComingSoon,
-            onTap: null,
-          ),
-        ],
-      ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    localizations.challengePickerTitle,
+                    style: theme.textTheme.h4,
+                  ),
+                  Text(
+                    localizations.challengePickerDescription,
+                    style: theme.textTheme.muted,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        _HowItWorksCard(localizations: localizations),
+        _ChallengeOptionTile(
+          icon: LucideIcons.scanLine,
+          title: localizations.challengeScanObject,
+          description: localizations.challengeScanDescription,
+          badge: null,
+          onTap: () => Navigator.of(context).pop('scan'),
+        ),
+        _ChallengeOptionTile(
+          icon: LucideIcons.calculator,
+          title: localizations.challengeMathTitle,
+          description: localizations.challengeMathDescription,
+          badge: localizations.challengeComingSoon,
+          onTap: null,
+        ),
+        _ChallengeOptionTile(
+          icon: LucideIcons.vibrate,
+          title: localizations.challengeShakeTitle,
+          description: localizations.challengeShakeDescription,
+          badge: localizations.challengeComingSoon,
+          onTap: null,
+        ),
+      ],
     );
   }
 }
@@ -908,16 +900,10 @@ class _ChallengeOptionTile extends StatelessWidget {
     final theme = ShadTheme.of(context);
     final enabled = onTap != null;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          border: Border.all(color: theme.colorScheme.border),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
+    return ShadItem.outline(
+      onPressed: onTap,
+      // borderRadius: BorderRadius.circular(8),
+      child:  Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
@@ -954,7 +940,7 @@ class _ChallengeOptionTile extends StatelessWidget {
             ),
             if (enabled) Icon(LucideIcons.chevronRight, size: 18),
           ],
-        ),
+        
       ),
     );
   }
@@ -965,11 +951,13 @@ class _ChallengeTile extends StatelessWidget {
     required this.index,
     required this.challenge,
     required this.onRemove,
+    this.onTest,
   });
 
   final int index;
   final AlarmChallenge challenge;
   final VoidCallback onRemove;
+  final VoidCallback? onTest;
 
   @override
   Widget build(BuildContext context) {
@@ -977,12 +965,16 @@ class _ChallengeTile extends StatelessWidget {
     final theme = ShadTheme.of(context);
 
     final (icon, title, subtitle) = switch (challenge) {
-      AlarmScanChallenge(:final name, :final detectedLabel) => (
-        LucideIcons.scanLine,
-        name.isNotEmpty ? name : localizations.challengeScanObject,
-        detectedLabel,
-      ),
-      _ => (LucideIcons.circleHelp, 'Challenge', null),
+      AlarmScanChallenge(:final name, :final detectedLabel, :final shotCount) =>
+        (
+          LucideIcons.scanLine,
+          name.isNotEmpty ? name : localizations.challengeScanObject,
+          [
+            if (detectedLabel != null && detectedLabel.isNotEmpty) detectedLabel,
+            if (shotCount > 0) localizations.scanShotsCount(shotCount),
+          ].join(' • '),
+        ),
+      _ => (LucideIcons.circleHelp, 'Challenge', ''),
     };
 
     return Padding(
@@ -995,12 +987,20 @@ class _ChallengeTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('$index. $title', style: theme.textTheme.small),
-                if (subtitle != null)
+                Text('${index + 1}. $title', style: theme.textTheme.small),
+                if (subtitle.isNotEmpty)
                   Text(subtitle, style: theme.textTheme.muted),
               ],
             ),
           ),
+          if (onTest != null)
+            Tooltip(
+              message: localizations.scanVerifyTestAction,
+              child: ShadIconButton.ghost(
+                icon: const Icon(LucideIcons.scanEye, size: 16),
+                onPressed: onTest,
+              ),
+            ),
           ShadIconButton.ghost(
             icon: const Icon(LucideIcons.x, size: 16),
             onPressed: onRemove,

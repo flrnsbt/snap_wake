@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:ai_alarm/core/ml/classification_result.dart';
 import 'package:ai_alarm/core/ml/image_tensor.dart';
+import 'package:camera/camera.dart' show CameraImage;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 
@@ -64,13 +65,39 @@ class ImageClassifierService {
     Uint8List imageBytes, {
     int topK = 5,
   }) {
-    final run = _queue.then((_) => _classify(imageBytes, topK: topK));
+    return _enqueue(() {
+      final input = imageToNchwTensor(imageBytes, size: _inputSize);
+      return _classifyTensor(input, topK: topK);
+    });
+  }
+
+  /// Classifies a live [CameraImage] frame directly and returns the top [topK]
+  /// predictions sorted by descending confidence.
+  Future<List<ClassificationResult>> classifyCameraImage(
+    CameraImage image, {
+    int topK = 5,
+    int rotationDegrees = 0,
+  }) {
+    final snapshot = CameraFrameSnapshot.fromCameraImage(
+      image,
+      rotationDegrees: rotationDegrees,
+    );
+    return _enqueue(() {
+      final input = snapshot.toNchwTensor(size: _inputSize);
+      return _classifyTensor(input, topK: topK);
+    });
+  }
+
+  Future<List<ClassificationResult>> _enqueue(
+    Future<List<ClassificationResult>> Function() task,
+  ) {
+    final run = _queue.then((_) => task());
     _queue = run.then((_) {}, onError: (_) {});
     return run;
   }
 
-  Future<List<ClassificationResult>> _classify(
-    Uint8List imageBytes, {
+  Future<List<ClassificationResult>> _classifyTensor(
+    Float32List input, {
     required int topK,
   }) async {
     final session = _session;
@@ -78,7 +105,6 @@ class ImageClassifierService {
       throw StateError('ImageClassifierService is not initialized.');
     }
 
-    final input = _preprocess(imageBytes);
     final inputTensor = await OrtValue.fromList(
       input,
       [1, 3, _inputSize, _inputSize],
@@ -99,10 +125,6 @@ class ImageClassifierService {
         await tensor.dispose();
       }
     }
-  }
-
-  Float32List _preprocess(Uint8List imageBytes) {
-    return imageToNchwTensor(imageBytes, size: _inputSize);
   }
 
   List<double> _softmax(List<dynamic> logits) {

@@ -1,61 +1,25 @@
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
-import 'package:material_ui/material_ui.dart'
-    show BuildContext, Navigator, Text;
-import 'package:shadcn_ui/shadcn_ui.dart'
-    show ShadButton, ShadDialog, showShadDialog;
+import 'package:ai_alarm/core/utils/app_dialogs.dart';
+import 'package:material_ui/material_ui.dart' show BuildContext;
 
-Future<bool> confirmAlarmDeletion(BuildContext context) async {
+Future<bool> confirmAlarmDeletion(BuildContext context) {
   final localizations = context.tr;
-  final confirmed = await showShadDialog<bool>(
+  return showAppConfirmDialog(
     context: context,
-    builder: (dialogContext) {
-      return ShadDialog.alert(
-        title: Text(localizations.deleteAlarm),
-        description: Text(
-          localizations.deleteAlarmConfirmationDescription,
-        ),
-        actions: [
-          ShadButton.outline(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(localizations.cancel),
-          ),
-          ShadButton.destructive(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(localizations.deleteAlarm),
-          ),
-        ],
-      );
-    },
+    title: localizations.deleteAlarm,
+    description: localizations.deleteAlarmConfirmationDescription,
+    confirmLabel: localizations.deleteAlarm,
+    destructive: true,
   );
-
-  return confirmed ?? false;
 }
 
-Future<bool> confirmDeleteAllAlarms(BuildContext context) async {
+Future<bool> confirmDeleteAllAlarms(BuildContext context) {
   final localizations = context.tr;
-  final confirmed = await showShadDialog<bool>(
+  return showAppConfirmDialog(
     context: context,
-    builder: (dialogContext) {
-      return ShadDialog.alert(
-        title: Text(
-          localizations.settingsDeleteAllAlarms,
-        ),
-        description: Text(
-          localizations.deleteAllAlarmsConfirmationDescription,
-        ),
-        actions: [
-          ShadButton.outline(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(localizations.cancel),
-          ),
-          ShadButton.destructive(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(localizations.deleteAlarm),
-          ),
-        ],
-      );
-    },
+    title: localizations.settingsDeleteAllAlarms,
+    description: localizations.deleteAllAlarmsConfirmationDescription,
+    confirmLabel: localizations.deleteAlarm,
+    destructive: true,
   );
-
-  return confirmed ?? false;
 }
