@@ -67,11 +67,14 @@ class AlarmConfigScreen extends StatelessWidget {
               title: Text(_title(localizations, state)),
               actions: [
                 if (state is AlarmEditReady && state.isEditing)
-                  ShadIconButton.destructive(
-                    icon: const Icon(LucideIcons.trash2),
-                    onPressed: state.isDeleting
-                        ? null
-                        : () => _deleteAlarm(context),
+                  Padding(
+                    padding: const EdgeInsets.only(right:12.0),
+                    child: ShadIconButton.destructive(
+                      icon: const Icon(LucideIcons.trash2),
+                      onPressed: state.isDeleting
+                          ? null
+                          : () => _deleteAlarm(context),
+                    ),
                   ),
               ],
             ),

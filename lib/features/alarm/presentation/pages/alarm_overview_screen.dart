@@ -5,6 +5,7 @@ import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_dialogs.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_display.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,15 +32,16 @@ class AlarmOverviewScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           actions: [
-            Tooltip(
-              message: localizations.cameraTitle,
-              child: ShadIconButton.ghost(
-                icon: const Icon(LucideIcons.camera),
-                onPressed: () => context.push('/camera'),
+            if (kDebugMode)
+              Tooltip(
+                message: localizations.cameraTitle,
+                child: ShadIconButton.ghost(
+                  icon: const Icon(LucideIcons.camera),
+                  onPressed: () => context.push('/camera'),
+                ),
               ),
-            ),
             Tooltip(
-              message: localizations.settingsTitle ,
+              message: localizations.settingsTitle,
               child: ShadIconButton.ghost(
                 icon: const Icon(LucideIcons.settings),
                 onPressed: () => context.push('/settings'),
@@ -47,25 +49,22 @@ class AlarmOverviewScreen extends StatelessWidget {
             ),
           ],
         ),
-        floatingActionButton: BlocSelector<
-          AlarmOverviewBloc,
-          AlarmOverviewState,
-          bool
-        >(
-          selector: (state) =>
-              state is AlarmOverviewLoaded && state.alarms.isEmpty,
-          builder: (context, isEmpty) {
-            // The empty state already has a prominent add button.
-            if (isEmpty) {
-              return const SizedBox.shrink();
-            }
-            return ShadButton(
-              onPressed: () => context.push('/alarms/new'),
-              leading: const Icon(LucideIcons.plus),
-              child: Text(localizations.addAlarm),
-            );
-          },
-        ),
+        floatingActionButton:
+            BlocSelector<AlarmOverviewBloc, AlarmOverviewState, bool>(
+              selector: (state) =>
+                  state is AlarmOverviewLoaded && state.alarms.isEmpty,
+              builder: (context, isEmpty) {
+                // The empty state already has a prominent add button.
+                if (isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return ShadButton(
+                  onPressed: () => context.push('/alarms/new'),
+                  leading: const Icon(LucideIcons.plus),
+                  child: Text(localizations.addAlarm),
+                );
+              },
+            ),
         body: BlocBuilder<AlarmOverviewBloc, AlarmOverviewState>(
           builder: (context, state) {
             return _AlarmOverviewBody(state: state);
@@ -171,8 +170,7 @@ class _AlarmTile extends StatelessWidget {
           occurrence.difference(DateTime.now()),
         );
         if (formatted.isNotEmpty) {
-          countdown =
-              localizations.alarmCountdownIn(formatted);
+          countdown = localizations.alarmCountdownIn(formatted);
         }
       }
     }
@@ -300,11 +298,8 @@ String _overviewErrorMessage(
   AlarmOverviewError error,
 ) {
   return switch (error) {
-    AlarmOverviewError.load =>
-      localizations.alarmLoadFailed,
-    AlarmOverviewError.save =>
-      localizations.alarmSaveFailed,
-    AlarmOverviewError.delete =>
-      localizations.alarmDeleteFailed,
+    AlarmOverviewError.load => localizations.alarmLoadFailed,
+    AlarmOverviewError.save => localizations.alarmSaveFailed,
+    AlarmOverviewError.delete => localizations.alarmDeleteFailed,
   };
 }
