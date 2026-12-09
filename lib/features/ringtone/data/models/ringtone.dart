@@ -18,7 +18,7 @@ class Ringtone extends Equatable {
   final String id;
   final String name;
 
-  /// Bundled asset path (e.g. `assets/ringtones/classic.wav`) for built-ins.
+  /// Bundled asset path (e.g. `assets/ringtones/loud_alarm.mp3`) for built-ins.
   final String? assetPath;
 
   /// True for user-added ringtones stored on device.

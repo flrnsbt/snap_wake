@@ -650,14 +650,11 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     }
 
     private func bundledSoundFilename(for soundId: String?) -> String {
-        switch soundId {
-        case "builtin_digital":
-            return "digital.wav"
-        case "builtin_chime":
-            return "chime.wav"
-        default:
-            return "classic.wav"
+        // Built-in ids follow `builtin_<file>` and map to `assets/ringtones/<file>.mp3`.
+        if let soundId, soundId.hasPrefix("builtin_") {
+            return "\(soundId.dropFirst("builtin_".count)).mp3"
         }
+        return "loud_alarm.mp3"
     }
 
     private func flutterAssetUrl(for filename: String) -> URL? {
@@ -754,7 +751,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         }
 
         let filename = bundledSoundFilename(for: soundId)
-        guard let url = flutterAssetUrl(for: filename) ?? flutterAssetUrl(for: "classic.wav") else {
+        guard let url = flutterAssetUrl(for: filename) ?? flutterAssetUrl(for: "loud_alarm.mp3") else {
             return false
         }
 

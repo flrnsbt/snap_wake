@@ -665,4 +665,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get permissionItemCamera => 'accès à l\'appareil photo';
+
+  @override
+  String get cameraPermissionRequired =>
+      'L\'accès à l\'appareil photo est désactivé. Activez-le pour utiliser l\'appareil photo.';
+
+  @override
+  String get cameraGrantAccess => 'Autoriser l\'appareil photo';
+
+  @override
+  String get alarmRequiresPermissions =>
+      'Activez les autorisations manquantes pour activer cette alarme.';
 }

@@ -273,5 +273,8 @@
   "permissionItemExactAlarms": "exact alarms",
   "permissionItemFullScreenIntent": "full-screen alerts",
   "permissionItemBatteryOptimization": "battery optimization exemption",
-  "permissionItemCamera": "camera access"
+  "permissionItemCamera": "camera access",
+  "cameraPermissionRequired": "Camera access is turned off. Enable it to use the camera.",
+  "cameraGrantAccess": "Enable camera access",
+  "alarmRequiresPermissions": "Enable the missing permissions to activate this alarm."
 }

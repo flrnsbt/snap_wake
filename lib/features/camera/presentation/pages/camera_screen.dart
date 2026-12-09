@@ -4,6 +4,7 @@ import 'package:ai_alarm/core/localization/extensions/build_context_extension.da
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/ml/classification_result.dart';
 import 'package:ai_alarm/core/ml/image_classifier_service.dart';
+import 'package:ai_alarm/core/services/permission_service.dart';
 import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
@@ -125,6 +126,7 @@ class _CameraView extends StatelessWidget {
                   ),
                   CameraFailure(:final message) => _CameraError(
                     message: _errorMessage(localizations, message),
+                    permissionDenied: message == 'camera_permission_denied',
                     onRetry: () =>
                         context.read<CameraCubit>().add(const CameraStarted()),
                   ),
@@ -142,6 +144,7 @@ class _CameraView extends StatelessWidget {
   String _errorMessage(AppLocalizations localizations, String code) {
     return switch (code) {
       'camera_unavailable' => localizations.cameraUnavailable,
+      'camera_permission_denied' => localizations.cameraPermissionRequired,
       _ => localizations.cameraCaptureFailed,
     };
   }
@@ -733,11 +736,55 @@ class _ConfidenceTrack extends StatelessWidget {
   }
 }
 
-class _CameraError extends StatelessWidget {
-  const _CameraError({required this.message, required this.onRetry});
+class _CameraError extends StatefulWidget {
+  const _CameraError({
+    required this.message,
+    required this.onRetry,
+    this.permissionDenied = false,
+  });
 
   final String message;
   final VoidCallback onRetry;
+  final bool permissionDenied;
+
+  @override
+  State<_CameraError> createState() => _CameraErrorState();
+}
+
+class _CameraErrorState extends State<_CameraError>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.permissionDenied) {
+      WidgetsBinding.instance.addObserver(this);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Re-check after the user returns from system settings.
+    if (state == AppLifecycleState.resumed && widget.permissionDenied) {
+      widget.onRetry();
+    }
+  }
+
+  Future<void> _enableCamera() async {
+    final permissions = context.read<PermissionService>();
+    final granted = await permissions.requestCameraPermission();
+    if (!mounted) return;
+    if (granted) {
+      widget.onRetry();
+    } else {
+      await permissions.openAppSettings();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -766,21 +813,30 @@ class _CameraError extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.08),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    LucideIcons.cameraOff,
+                  child: Icon(
+                    widget.permissionDenied
+                        ? LucideIcons.lock
+                        : LucideIcons.cameraOff,
                     size: 22,
                     color: Colors.white70,
                   ),
                 ),
                 Text(
-                  message,
+                  widget.message,
                   style: const TextStyle(color: Colors.white, fontSize: 15),
                   textAlign: TextAlign.center,
                 ),
-                ShadButton.outline(
-                  onPressed: onRetry,
-                  child: Text(localizations.retry),
-                ),
+                if (widget.permissionDenied)
+                  ShadButton(
+                    onPressed: _enableCamera,
+                    leading: const Icon(LucideIcons.camera, size: 16),
+                    child: Text(localizations.cameraGrantAccess),
+                  )
+                else
+                  ShadButton.outline(
+                    onPressed: widget.onRetry,
+                    child: Text(localizations.retry),
+                  ),
               ],
             ),
           ),

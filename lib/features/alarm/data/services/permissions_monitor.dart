@@ -20,6 +20,138 @@ enum PermissionRequirement {
   camera,
 }
 
+/// Permissions whose absence prevents an enabled alarm from being scheduled
+/// or from ringing. Full-screen intent and battery optimization only degrade
+/// the experience, so they never block saving or toggling an alarm.
+const _blockingRequirements = {
+  PermissionRequirement.notifications,
+  PermissionRequirement.exactAlarms,
+  PermissionRequirement.camera,
+};
+
+/// Runs the system prompt / settings deep-link for each missing permission.
+Future<void> fixPermissionRequirements(
+  PermissionService permissionService,
+  Set<PermissionRequirement> missing,
+) async {
+  if (missing.contains(PermissionRequirement.notifications)) {
+    await permissionService.requestNotificationPermission();
+  }
+  if (missing.contains(PermissionRequirement.camera)) {
+    await permissionService.requestCameraPermission();
+  }
+  if (missing.contains(PermissionRequirement.exactAlarms)) {
+    await permissionService.requestExactAlarmPermission();
+  }
+  if (missing.contains(PermissionRequirement.batteryOptimization)) {
+    await permissionService.requestIgnoreBatteryOptimizations();
+  }
+  if (missing.contains(PermissionRequirement.fullScreenIntent)) {
+    await permissionService.openFullScreenIntentSettings();
+  }
+}
+
+/// Shows the missing-permissions dialog. Returns true when the user chose
+/// "Fix permissions".
+Future<bool> showPermissionsRequiredDialog(
+  BuildContext context,
+  Set<PermissionRequirement> missing,
+) async {
+  final localizations = context.tr;
+  final shouldFix = await showAppAdaptiveDialog<bool>(
+    context: context,
+    title: Text(localizations.permissionsRequiredTitle),
+    description: Text(
+      localizations.permissionsRequiredDescription(
+        _missingLabels(localizations, missing),
+      ),
+    ),
+    actions: [
+      ShadButton.ghost(
+        onPressed: () => Navigator.of(context).pop(false),
+        child: Text(localizations.permissionsNotNowAction),
+      ),
+      ShadButton(
+        onPressed: () => Navigator.of(context).pop(true),
+        child: Text(localizations.permissionsFixAction),
+      ),
+    ],
+    contentBuilder: (_) => const SizedBox.shrink(),
+  );
+  return shouldFix ?? false;
+}
+
+String _missingLabels(
+  AppLocalizations localizations,
+  Set<PermissionRequirement> missing,
+) {
+  return [
+    for (final requirement in PermissionRequirement.values)
+      if (missing.contains(requirement)) _labelFor(localizations, requirement),
+  ].join(', ');
+}
+
+String _labelFor(
+  AppLocalizations localizations,
+  PermissionRequirement requirement,
+) {
+  return switch (requirement) {
+    PermissionRequirement.notifications =>
+      localizations.permissionItemNotifications,
+    PermissionRequirement.exactAlarms =>
+      localizations.permissionItemExactAlarms,
+    PermissionRequirement.fullScreenIntent =>
+      localizations.permissionItemFullScreenIntent,
+    PermissionRequirement.batteryOptimization =>
+      localizations.permissionItemBatteryOptimization,
+    PermissionRequirement.camera => localizations.permissionItemCamera,
+  };
+}
+
+/// Ensures the permissions needed to schedule [alarm] are granted before the
+/// caller persists/enables it. Disabled alarms and unsupported platforms
+/// always pass. Prompts the user to fix missing blocking permissions and
+/// returns whether scheduling may proceed afterwards.
+Future<bool> ensureAlarmSchedulingPermissions(
+  BuildContext context, {
+  required PermissionService permissionService,
+  required AlarmConfig alarm,
+}) async {
+  if (!alarm.isEnabled || !permissionService.isSupported) return true;
+
+  Set<PermissionRequirement> missing;
+  try {
+    final capabilities = await permissionService.getCapabilities();
+    missing = PermissionsMonitor.missingRequirements(capabilities, [alarm]);
+  } catch (_) {
+    return true;
+  }
+
+  // Camera only appears in `missing` for scan-challenge alarms, so the plain
+  // intersection already covers it.
+  bool blockingMissing(Set<PermissionRequirement> set) =>
+      set.intersection(_blockingRequirements).isNotEmpty;
+
+  if (!blockingMissing(missing)) return true;
+  if (!context.mounted) return false;
+
+  final shouldFix = await showPermissionsRequiredDialog(context, missing);
+  if (!shouldFix || !context.mounted) return false;
+
+  await fixPermissionRequirements(permissionService, missing);
+  if (!context.mounted) return false;
+
+  try {
+    final capabilities = await permissionService.getCapabilities();
+    final stillMissing = PermissionsMonitor.missingRequirements(capabilities, [
+      alarm,
+    ]);
+    return !blockingMissing(stillMissing);
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Re-checks alarm permissions on startup and whenever the app returns to the
 /// foreground, prompting the user to re-enable anything that was revoked.
 class PermissionsMonitor with WidgetsBindingObserver {
@@ -142,88 +274,14 @@ class PermissionsMonitor with WidgetsBindingObserver {
       if (delegate != null) {
         await delegate(context, missing);
       } else {
-        await _showPromptDialog(context, missing);
+        final shouldFix = await showPermissionsRequiredDialog(context, missing);
+        if (shouldFix) {
+          await fixPermissionRequirements(_permissionService, missing);
+          unawaited(refresh());
+        }
       }
     } finally {
       _promptInFlight = false;
-    }
-  }
-
-  Future<void> _showPromptDialog(
-    BuildContext context,
-    Set<PermissionRequirement> missing,
-  ) async {
-    final localizations = context.tr;
-    final shouldFix = await showAppAdaptiveDialog<bool>(
-      context: context,
-      title: Text(localizations.permissionsRequiredTitle),
-      description: Text(
-        localizations.permissionsRequiredDescription(
-          _missingLabels(localizations, missing),
-        ),
-      ),
-      actions: [
-        ShadButton.ghost(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(localizations.permissionsNotNowAction),
-        ),
-        ShadButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(localizations.permissionsFixAction),
-        ),
-      ],
-      contentBuilder: (_) => const SizedBox.shrink(),
-    );
-
-    if (shouldFix == true) {
-      await _fixPermissions(missing);
-      unawaited(refresh());
-    }
-  }
-
-  String _missingLabels(
-    AppLocalizations localizations,
-    Set<PermissionRequirement> missing,
-  ) {
-    return [
-      for (final requirement in PermissionRequirement.values)
-        if (missing.contains(requirement))
-          _labelFor(localizations, requirement),
-    ].join(', ');
-  }
-
-  String _labelFor(
-    AppLocalizations localizations,
-    PermissionRequirement requirement,
-  ) {
-    return switch (requirement) {
-      PermissionRequirement.notifications =>
-        localizations.permissionItemNotifications,
-      PermissionRequirement.exactAlarms =>
-        localizations.permissionItemExactAlarms,
-      PermissionRequirement.fullScreenIntent =>
-        localizations.permissionItemFullScreenIntent,
-      PermissionRequirement.batteryOptimization =>
-        localizations.permissionItemBatteryOptimization,
-      PermissionRequirement.camera => localizations.permissionItemCamera,
-    };
-  }
-
-  Future<void> _fixPermissions(Set<PermissionRequirement> missing) async {
-    if (missing.contains(PermissionRequirement.notifications)) {
-      await _permissionService.requestNotificationPermission();
-    }
-    if (missing.contains(PermissionRequirement.camera)) {
-      await _permissionService.requestCameraPermission();
-    }
-    if (missing.contains(PermissionRequirement.exactAlarms)) {
-      await _permissionService.requestExactAlarmPermission();
-    }
-    if (missing.contains(PermissionRequirement.batteryOptimization)) {
-      await _permissionService.requestIgnoreBatteryOptimizations();
-    }
-    if (missing.contains(PermissionRequirement.fullScreenIntent)) {
-      await _permissionService.openFullScreenIntentSettings();
     }
   }
 }

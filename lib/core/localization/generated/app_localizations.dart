@@ -1240,6 +1240,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'camera access'**
   String get permissionItemCamera;
+
+  /// No description provided for @cameraPermissionRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera access is turned off. Enable it to use the camera.'**
+  String get cameraPermissionRequired;
+
+  /// No description provided for @cameraGrantAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable camera access'**
+  String get cameraGrantAccess;
+
+  /// No description provided for @alarmRequiresPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable the missing permissions to activate this alarm.'**
+  String get alarmRequiresPermissions;
 }
 
 class _AppLocalizationsDelegate

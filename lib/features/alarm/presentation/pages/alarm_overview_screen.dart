@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
+import 'package:ai_alarm/core/services/permission_service.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
+import 'package:ai_alarm/features/alarm/data/services/permissions_monitor.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_dialogs.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_display.dart';
@@ -127,14 +129,8 @@ class _AlarmOverviewBody extends StatelessWidget {
                         alarm: alarm,
                         onEdit: () =>
                             context.push('/alarms/${alarm.uID}', extra: alarm),
-                        onToggle: (isEnabled) {
-                          context.read<AlarmOverviewBloc>().add(
-                            AlarmOverviewAlarmToggled(
-                              alarm: alarm,
-                              isEnabled: isEnabled,
-                            ),
-                          );
-                        },
+                        onToggle: (isEnabled) =>
+                            _toggleAlarm(context, alarm, isEnabled),
                         onDelete: () => _deleteAlarm(context, alarm),
                       );
                     },
@@ -395,6 +391,33 @@ class _AlarmErrorState extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Verifies the OS permissions needed for the alarm to actually fire before
+/// enabling it; prompts the user to fix them when missing.
+Future<void> _toggleAlarm(
+  BuildContext context,
+  AlarmConfig alarm,
+  bool isEnabled,
+) async {
+  if (isEnabled) {
+    final allowed = await ensureAlarmSchedulingPermissions(
+      context,
+      permissionService: context.read<PermissionService>(),
+      alarm: alarm.copyWith(isEnabled: true),
+    );
+    if (!context.mounted) return;
+    if (!allowed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr.alarmRequiresPermissions)),
+      );
+      return;
+    }
+  }
+  if (!context.mounted) return;
+  context.read<AlarmOverviewBloc>().add(
+    AlarmOverviewAlarmToggled(alarm: alarm, isEnabled: isEnabled),
+  );
 }
 
 Future<void> _deleteAlarm(BuildContext context, AlarmConfig alarm) async {

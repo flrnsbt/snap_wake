@@ -273,5 +273,8 @@
   "permissionItemExactAlarms": "alarmes exactes",
   "permissionItemFullScreenIntent": "alertes plein écran",
   "permissionItemBatteryOptimization": "exemption d'optimisation de la batterie",
-  "permissionItemCamera": "accès à l'appareil photo"
+  "permissionItemCamera": "accès à l'appareil photo",
+  "cameraPermissionRequired": "L'accès à l'appareil photo est désactivé. Activez-le pour utiliser l'appareil photo.",
+  "cameraGrantAccess": "Autoriser l'appareil photo",
+  "alarmRequiresPermissions": "Activez les autorisations manquantes pour activer cette alarme."
 }

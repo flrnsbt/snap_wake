@@ -2,12 +2,14 @@ import 'dart:convert';
 
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
+import 'package:ai_alarm/core/services/permission_service.dart';
 import 'package:ai_alarm/core/utils/app_dialogs.dart';
 import 'package:ai_alarm/core/utils/app_page_route.dart';
 import 'package:ai_alarm/core/widgets/deferred_widget.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repository.dart';
+import 'package:ai_alarm/features/alarm/data/services/permissions_monitor.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_edit_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
@@ -187,9 +189,7 @@ class _AlarmConfigBody extends StatelessWidget {
               isSaving: isSaving,
               isDeleting: isDeleting,
               onCancel: () => context.pop(),
-              onSave: () {
-                context.read<AlarmEditBloc>().add(const AlarmEditSubmitted());
-              },
+              onSave: () => _submitAlarm(context),
             ),
           ],
         ),
@@ -198,6 +198,31 @@ class _AlarmConfigBody extends StatelessWidget {
       _ => const SizedBox.shrink(),
     };
   }
+}
+
+/// Verifies the OS permissions needed for the alarm to actually fire before
+/// submitting; prompts the user to fix them when missing.
+Future<void> _submitAlarm(BuildContext context) async {
+  final bloc = context.read<AlarmEditBloc>();
+  final state = bloc.state;
+  if (state is! AlarmEditReady) {
+    bloc.add(const AlarmEditSubmitted());
+    return;
+  }
+
+  final allowed = await ensureAlarmSchedulingPermissions(
+    context,
+    permissionService: context.read<PermissionService>(),
+    alarm: state.alarm,
+  );
+  if (!context.mounted) return;
+  if (allowed) {
+    bloc.add(const AlarmEditSubmitted());
+    return;
+  }
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(context.tr.alarmRequiresPermissions)));
 }
 
 class _AlarmLabelField extends StatelessWidget {

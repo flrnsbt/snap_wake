@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:ai_alarm/core/ml/classification_result.dart';
 import 'package:ai_alarm/core/ml/image_classifier_service.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
-import 'package:camera/camera.dart' show CameraImage;
+import 'package:camera/camera.dart' show CameraException, CameraImage;
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, Uint8List, defaultTargetPlatform;
@@ -183,6 +183,18 @@ class CameraCubit extends Bloc<CameraEvent, CameraState> {
   /// Exposed so the UI can attach a [CameraPreview] once ready.
   CameraService get cameraService => _cameraService;
 
+  /// Distinguishes a revoked camera permission from a hardware/init failure so
+  /// the UI can offer a permission recovery path.
+  String _cameraFailureCode(Object error) {
+    if (error is CameraException) {
+      final code = error.code.toLowerCase();
+      if (code.contains('denied') || code.contains('restricted')) {
+        return 'camera_permission_denied';
+      }
+    }
+    return 'camera_unavailable';
+  }
+
   Future<void> _onStarted(
     CameraStarted event,
     Emitter<CameraState> emit,
@@ -190,9 +202,9 @@ class CameraCubit extends Bloc<CameraEvent, CameraState> {
     emit(const CameraLoading());
     try {
       await _cameraService.initialize();
-    } catch (_) {
+    } catch (error) {
       if (isClosed) return;
-      emit(const CameraFailure('camera_unavailable'));
+      emit(CameraFailure(_cameraFailureCode(error)));
       return;
     }
 

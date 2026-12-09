@@ -658,4 +658,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get permissionItemCamera => 'camera access';
+
+  @override
+  String get cameraPermissionRequired =>
+      'Camera access is turned off. Enable it to use the camera.';
+
+  @override
+  String get cameraGrantAccess => 'Enable camera access';
+
+  @override
+  String get alarmRequiresPermissions =>
+      'Enable the missing permissions to activate this alarm.';
 }
