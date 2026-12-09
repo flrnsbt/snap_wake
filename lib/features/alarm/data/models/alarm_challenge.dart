@@ -41,6 +41,7 @@ class AlarmScanChallenge extends AlarmChallenge {
     this.referenceImagesBase64 = const [],
     this.referenceEmbeddings = const [],
     this.detectedLabel,
+    this.cameraLens,
   });
 
   static const typeValue = 'scan';
@@ -51,6 +52,10 @@ class AlarmScanChallenge extends AlarmChallenge {
   final List<String> referenceImagesBase64;
   final List<List<double>> referenceEmbeddings;
   final String? detectedLabel;
+
+  /// Lens direction (`front`/`back`) used when the reference shots were
+  /// captured, so verification can open the same camera.
+  final String? cameraLens;
 
   /// All registered reference shots (supports both multi-shot and legacy
   /// single-shot payloads).
@@ -81,6 +86,7 @@ class AlarmScanChallenge extends AlarmChallenge {
     String? detectedLabel,
     List<String>? referenceImagesBase64,
     List<List<double>>? referenceEmbeddings,
+    String? cameraLens,
   }) {
     final nextImages = referenceImagesBase64 ?? this.referenceImagesBase64;
     return AlarmScanChallenge(
@@ -92,6 +98,7 @@ class AlarmScanChallenge extends AlarmChallenge {
       referenceImagesBase64: nextImages,
       referenceEmbeddings: referenceEmbeddings ?? this.referenceEmbeddings,
       detectedLabel: detectedLabel ?? this.detectedLabel,
+      cameraLens: cameraLens ?? this.cameraLens,
     );
   }
 
@@ -107,6 +114,7 @@ class AlarmScanChallenge extends AlarmChallenge {
       if (referenceEmbeddings.isNotEmpty)
         'referenceEmbeddings': referenceEmbeddings,
       'detectedLabel': detectedLabel,
+      if (cameraLens != null) 'cameraLens': cameraLens,
     };
   }
 
@@ -153,6 +161,9 @@ class AlarmScanChallenge extends AlarmChallenge {
       detectedLabel: json['detectedLabel'] is String
           ? json['detectedLabel']! as String
           : null,
+      cameraLens: json['cameraLens'] is String
+          ? json['cameraLens']! as String
+          : null,
     );
   }
 
@@ -164,6 +175,7 @@ class AlarmScanChallenge extends AlarmChallenge {
     effectiveReferenceImagesBase64,
     referenceEmbeddings,
     detectedLabel,
+    cameraLens,
   ];
 }
 

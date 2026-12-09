@@ -582,11 +582,10 @@ class _AlarmRingtoneField extends StatelessWidget {
       actions: [
         ShadButton.ghost(
           onPressed: () {
-            Navigator.of(context).pop();
             context.push('/ringtones');
           },
           leading: const Icon(LucideIcons.settings2, size: 16),
-          child: Text(localizations.settingsRingtones),
+          child: Text(localizations.ringtonePickerSettings),
         ),
       ],
       contentBuilder: (_) => _RingtonePickerContent(selectedId: selectedId),
@@ -609,6 +608,7 @@ class _AlarmSoundSection extends StatelessWidget {
       children: [
         _AlarmRingtoneField(alarm: alarm),
         _AlarmVibrateField(alarm: alarm),
+        _AlarmFadeInField(alarm: alarm),
       ],
     );
   }
@@ -628,7 +628,41 @@ class _AlarmVibrateField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(child: Text(localizations.alarmVibrateLabel)),
-        _AlarmVibrationPatternField(selectedId: alarm.vibrationPatternId),
+        _AlarmVibrationPatternField(
+          selectedId: alarm.vibrationPatternId,
+          enabled: alarm.vibrate,
+        ),
+        ShadSwitch(
+          value: alarm.vibrate,
+          onChanged: (value) =>
+              context.read<AlarmEditBloc>().add(AlarmEditVibrateChanged(value)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Per-alarm fade-in toggle. The effective value sent to native playback is
+/// `alarm.fadeIn || global fade-in preference`.
+class _AlarmFadeInField extends StatelessWidget {
+  const _AlarmFadeInField({required this.alarm});
+
+  final AlarmConfig alarm;
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = context.tr;
+
+    return Row(
+      spacing: 12,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(child: Text(localizations.alarmFadeInLabel)),
+        ShadSwitch(
+          value: alarm.fadeIn,
+          onChanged: (value) =>
+              context.read<AlarmEditBloc>().add(AlarmEditFadeInChanged(value)),
+        ),
       ],
     );
   }
@@ -637,25 +671,23 @@ class _AlarmVibrateField extends StatelessWidget {
 /// Button that opens the vibration pattern picker. Null selection means
 /// the default (first built-in) pattern.
 class _AlarmVibrationPatternField extends StatelessWidget {
-  const _AlarmVibrationPatternField({required this.selectedId});
+  const _AlarmVibrationPatternField({
+    required this.selectedId,
+    this.enabled = true,
+  });
 
   final String? selectedId;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
-    final patterns = context.read<VibrationRepository>().getPatterns();
-
-    VibrationPattern? selected;
-    VibrationPattern? fallback;
-    for (final pattern in patterns) {
-      if (pattern.id == selectedId) selected = pattern;
-      fallback ??= pattern;
-    }
+    final repository = context.read<VibrationRepository>();
+    final name = repository.resolvePattern(selectedId).name;
 
     return ShadButton.outline(
-      onPressed: () => _pickPattern(context),
+      onPressed: enabled ? () => _pickPattern(context) : null,
       leading: const Icon(LucideIcons.vibrate),
-      child: Text(selected?.name ?? fallback?.name ?? '…'),
+      child: Text(name),
     );
   }
 
@@ -669,11 +701,10 @@ class _AlarmVibrationPatternField extends StatelessWidget {
       actions: [
         ShadButton.ghost(
           onPressed: () {
-            Navigator.of(context).pop();
             context.push('/vibrations');
           },
           leading: const Icon(LucideIcons.settings2, size: 16),
-          child: Text(localizations.settingsVibrations),
+          child: Text(localizations.vibrationPatternPickerSettings),
         ),
       ],
       contentBuilder: (_) => _VibrationPatternPickerContent(
@@ -706,7 +737,10 @@ class _VibrationPatternPickerContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final localizations = context.tr;
     final theme = ShadTheme.of(context);
-    final fallback = patterns.isEmpty ? null : patterns.first;
+    final fallback = context
+        .read<VibrationRepository>()
+        .resolvePattern(null)
+        .name;
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -720,9 +754,7 @@ class _VibrationPatternPickerContent extends StatelessWidget {
             ShadItem(
               onPressed: () => Navigator.of(context).pop(defaultValue),
               media: const ShadItemMedia.icon(child: Icon(LucideIcons.star)),
-              title: Text(
-                localizations.ringtonePickerDefault(fallback?.name ?? ''),
-              ),
+              title: Text(localizations.ringtonePickerDefault(fallback)),
               actions: selectedId == null
                   ? Icon(
                       LucideIcons.check,
@@ -974,11 +1006,33 @@ class _AlarmChallengesField extends StatelessWidget {
           referenceImagesBase64: picked.effectiveReferenceImagesBase64,
           referenceEmbeddings: picked.referenceEmbeddings,
           detectedLabel: picked.detectedLabel,
+          cameraLens: picked.cameraLens,
         );
       }
     }
 
     if (shouldScanNew) {
+      if (availableObjects.length >=
+          RegisteredObjectRepository.maxSavedObjects) {
+        final l10n = context.tr;
+        final proceed = await showAppAdaptiveDialog<bool>(
+          context: context,
+          title: Text(l10n.scanTooManyObjectsTitle),
+          description: Text(l10n.scanTooManyObjectsMessage),
+          contentBuilder: (_) => const SizedBox.shrink(),
+          actions: [
+            ShadButton.outline(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            ShadButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l10n.scanTooManyObjectsContinue),
+            ),
+          ],
+        );
+        if (proceed != true || !context.mounted) return;
+      }
       final captured = await Navigator.of(context).push<AlarmScanChallenge>(
         appPageRoute(
           (_) => DeferredWidget(

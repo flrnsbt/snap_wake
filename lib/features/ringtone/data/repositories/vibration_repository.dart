@@ -7,6 +7,7 @@ class VibrationRepository {
 
   static const _enabledKey = 'vibrationEnabled';
   static const _patternsKey = 'vibrationPatterns';
+  static const _defaultPatternKey = 'vibrationDefaultPatternId';
 
   final StorageService _storageService;
 
@@ -14,6 +15,15 @@ class VibrationRepository {
 
   Future<void> setEnabled(bool enabled) {
     return _storageService.setValue(_enabledKey, enabled);
+  }
+
+  /// ID of the pattern alarms use when they don't pick a specific one.
+  /// Null or unknown IDs resolve to the first built-in pattern.
+  String? get defaultPatternId =>
+      _storageService.getValue<String>(_defaultPatternKey);
+
+  Future<void> setDefaultPattern(String id) {
+    return _storageService.setValue(_defaultPatternKey, id);
   }
 
   /// Built-in patterns shipped with the app. The first one is the fallback
@@ -58,12 +68,18 @@ class VibrationRepository {
     ),
   ];
 
-  /// Resolves [id] to a known pattern, falling back to the default
-  /// (first built-in) pattern when null or unknown.
+  /// Resolves [id] to a known pattern, falling back to the configured
+  /// default (then the first built-in) when null or unknown.
   VibrationPattern resolvePattern(String? id) {
     if (id != null) {
       for (final pattern in getPatterns()) {
         if (pattern.id == id) return pattern;
+      }
+    }
+    final defaultId = defaultPatternId;
+    if (defaultId != null) {
+      for (final pattern in getPatterns()) {
+        if (pattern.id == defaultId) return pattern;
       }
     }
     return builtinPatterns.first;
@@ -101,5 +117,8 @@ class VibrationRepository {
     await _storageService.setValue(_patternsKey, [
       for (final p in patterns) p.toJson(),
     ]);
+    if (defaultPatternId == id) {
+      await _storageService.removeValue(_defaultPatternKey);
+    }
   }
 }

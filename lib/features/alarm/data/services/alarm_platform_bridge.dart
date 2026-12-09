@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:ai_alarm/core/services/permission_service.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
+import 'package:ai_alarm/features/alarm/data/repositories/alarm_preferences_repository.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart'
@@ -158,6 +159,7 @@ class AlarmPlatformBridge implements AlarmScheduler {
     DateTime Function()? now,
     this.permissionService,
     this.vibrationRepository,
+    this.alarmPreferences,
     this.customSoundPathResolver,
     this.platformOverride,
     this.isWebOverride,
@@ -174,6 +176,7 @@ class AlarmPlatformBridge implements AlarmScheduler {
   final DateTime Function() _now;
   final PermissionService? permissionService;
   final VibrationRepository? vibrationRepository;
+  final AlarmPreferencesRepository? alarmPreferences;
 
   /// Resolves a custom ringtone id to a stable on-disk audio file so native
   /// alarm playback can use it while the app isn't running.
@@ -263,6 +266,7 @@ class AlarmPlatformBridge implements AlarmScheduler {
       'vibrationPattern': vibrationRepository
           ?.resolvePattern(alarm.vibrationPatternId)
           .toVibrationPattern(),
+      'fadeIn': alarm.fadeIn || (alarmPreferences?.fadeInEnabled ?? false),
       'triggerAtMillis': triggerAt.millisecondsSinceEpoch,
     };
   }

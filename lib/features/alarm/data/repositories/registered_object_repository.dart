@@ -9,6 +9,10 @@ class RegisteredObjectRepository {
 
   static const _storageKey = 'registeredScanObjects';
 
+  /// Soft cap on saved objects — beyond this the picker gets unwieldy and
+  /// verification references grow large, so registration warns the user.
+  static const maxSavedObjects = 30;
+
   final StorageService _storageService;
 
   /// Returns all explicitly saved registered objects.

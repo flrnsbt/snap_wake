@@ -256,6 +256,9 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get ringtonePickerSettings => 'Paramètres des sonneries';
+
+  @override
   String get alarmRingtoneLabel => 'Sonnerie';
 
   @override
@@ -263,6 +266,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get alarmVibrationDescription => 'Vibre pendant que l\'alarme sonne';
+
+  @override
+  String get alarmFadeInLabel => 'Volume progressif';
 
   @override
   String get settingsVibration => 'Vibration';
@@ -318,6 +324,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get vibrationPatternPickerTitle => 'Modèle de vibration';
 
   @override
+  String get vibrationPatternPickerSettings => 'Paramètres des vibrations';
+
+  @override
   String get vibrationPatternsTitle => 'Vibrations';
 
   @override
@@ -345,6 +354,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get vibrationPatternTest => 'Tester';
 
   @override
+  String get vibrationPatternSetDefault => 'Définir par défaut';
+
+  @override
   String get vibrationPatternEmpty => 'Aucun modèle personnalisé.';
 
   @override
@@ -356,6 +368,13 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settingsSoundAndVibrationDescription =>
       'Son d\'alarme par défaut, retour haptique et modèles personnalisés';
+
+  @override
+  String get settingsAlarmFadeIn => 'Volume progressif des alarmes';
+
+  @override
+  String get settingsAlarmFadeInDescription =>
+      'Les alarmes démarrent doucement et montent en volume';
 
   @override
   String settingsVibrationPatternsCount(int count) {
@@ -593,6 +612,20 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get scanGuidanceDarkFrame =>
       'L\'image est trop sombre — visez un objet éclairé';
+
+  @override
+  String get scanRecognitionUncertain =>
+      'Impossible d\'identifier cet objet clairement — la reconnaissance risque d\'être peu fiable. Essayez un meilleur éclairage ou une vue plus nette.';
+
+  @override
+  String get scanTooManyObjectsTitle => 'Beaucoup d\'objets enregistrés';
+
+  @override
+  String get scanTooManyObjectsMessage =>
+      'Vous avez déjà beaucoup d\'objets scannés enregistrés. La vérification peut ralentir et la liste devient encombrée — pensez à supprimer ceux qui ne servent plus dans les réglages.';
+
+  @override
+  String get scanTooManyObjectsContinue => 'Scanner quand même';
 
   @override
   String get challengePickObjectTitle => 'Choisissez un objet';

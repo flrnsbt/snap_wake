@@ -5,7 +5,7 @@ import 'package:ai_alarm/core/ml/image_classifier_service.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
 import 'package:ai_alarm/features/camera/presentation/bloc/camera_cubit.dart';
 import 'package:camera/camera.dart'
-    show CameraImage, ImageFormat, ImageFormatGroup, Plane;
+    show CameraImage, CameraLensDirection, ImageFormat, ImageFormatGroup, Plane;
 import 'package:flutter_test/flutter_test.dart';
 
 class FakeCameraService extends CameraService {
@@ -29,7 +29,7 @@ class FakeCameraService extends CameraService {
   bool get hasMultipleCameras => fakeHasMultipleCameras;
 
   @override
-  Future<void> initialize() async {
+  Future<void> initialize({CameraLensDirection? preferredLens}) async {
     if (initializeShouldFail) throw StateError('no camera');
   }
 
@@ -73,7 +73,7 @@ class FakeClassifier extends ImageClassifierService {
   bool disposed = false;
 
   @override
-  Future<void> initialize() async {
+  Future<void> initialize({CameraLensDirection? preferredLens}) async {
     if (initializeShouldFail) throw StateError('model missing');
   }
 

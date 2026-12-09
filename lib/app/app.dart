@@ -4,6 +4,7 @@ import 'package:ai_alarm/core/services/permission_service.dart';
 import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/theme/theme_cubit.dart';
 import 'package:ai_alarm/core/theme/theme_repository.dart';
+import 'package:ai_alarm/features/alarm/data/repositories/alarm_preferences_repository.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repository.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
@@ -30,6 +31,7 @@ class SnapWake extends StatelessWidget {
     required this.themeRepository,
     required this.alarmRepository,
     required this.registeredObjectRepository,
+    required this.alarmPreferencesRepository,
     required this.ringtoneRepository,
     required this.vibrationRepository,
     required this.permissionService,
@@ -43,6 +45,7 @@ class SnapWake extends StatelessWidget {
   final ThemeRepository themeRepository;
   final AlarmRepository alarmRepository;
   final RegisteredObjectRepository registeredObjectRepository;
+  final AlarmPreferencesRepository alarmPreferencesRepository;
   final RingtoneRepository ringtoneRepository;
   final VibrationRepository vibrationRepository;
   final PermissionService permissionService;
@@ -57,6 +60,9 @@ class SnapWake extends StatelessWidget {
         RepositoryProvider<AlarmRepository>.value(value: alarmRepository),
         RepositoryProvider<RegisteredObjectRepository>.value(
           value: registeredObjectRepository,
+        ),
+        RepositoryProvider<AlarmPreferencesRepository>.value(
+          value: alarmPreferencesRepository,
         ),
         RepositoryProvider<RingtoneRepository>.value(value: ringtoneRepository),
         RepositoryProvider<VibrationRepository>.value(

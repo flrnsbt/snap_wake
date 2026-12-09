@@ -21,6 +21,28 @@ class AlarmTriggerReceiver : BroadcastReceiver() {
             AlarmSchedulerNative.ACTION_TRIGGER_ALARM -> {
                 handleAlarmTrigger(context, intent)
             }
+
+            AlarmSchedulerNative.ACTION_RINGING_WATCHDOG -> {
+                handleRingingWatchdog(context, intent)
+            }
+        }
+    }
+
+    /// Re-fires while an alarm is still ringing: restarts the foreground
+    /// service (which re-posts the full-screen intent notification, pulling
+    /// the app back to the foreground) and re-arms the next watchdog tick.
+    /// Stops re-arming once the active ringing record is cleared.
+    private fun handleRingingWatchdog(context: Context, intent: Intent) {
+        val alarmId = intent.getStringExtra(AlarmSchedulerNative.EXTRA_ALARM_ID)
+        val active = AlarmNativeStore.getActiveRingingAlarm(context) ?: return
+        if (!alarmId.isNullOrEmpty() && active.alarmId != alarmId) return
+
+        AlarmSchedulerNative.scheduleRingingWatchdog(context, active.alarmId)
+        try {
+            AlarmRingingService.start(context, active)
+        } catch (_: Exception) {
+            // Background FGS start can be denied on some OEM builds; the
+            // next watchdog tick retries.
         }
     }
 

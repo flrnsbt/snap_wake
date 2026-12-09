@@ -26,8 +26,14 @@ class CameraService {
 
   int get sensorOrientation => _controller?.description.sensorOrientation ?? 0;
 
-  /// Picks the back camera when available and initializes its controller.
-  Future<void> initialize() async {
+  /// Lens direction (`front`/`back`) of the active camera, matching the
+  /// values persisted on scan challenges.
+  CameraLensDirection? get currentLensDirection =>
+      _controller?.description.lensDirection;
+
+  /// Picks the back camera when available (or [preferredLens] when given)
+  /// and initializes its controller.
+  Future<void> initialize({CameraLensDirection? preferredLens}) async {
     await dispose();
 
     final cameras = await availableCameras();
@@ -35,12 +41,30 @@ class CameraService {
       throw StateError('No cameras available');
     }
     _cameras = cameras;
-    final backIndex = cameras.indexWhere(
-      (c) => c.lensDirection == CameraLensDirection.back,
-    );
-    _cameraIndex = backIndex >= 0 ? backIndex : 0;
+    _cameraIndex =
+        _indexForLens(cameras, preferredLens) ??
+        _indexForLens(cameras, CameraLensDirection.back) ??
+        0;
 
     await _initController(cameras[_cameraIndex]);
+  }
+
+  int? _indexForLens(
+    List<CameraDescription> cameras,
+    CameraLensDirection? lens,
+  ) {
+    if (lens == null) return null;
+    final index = cameras.indexWhere((c) => c.lensDirection == lens);
+    return index >= 0 ? index : null;
+  }
+
+  /// Switches directly to the camera matching [lens] when available.
+  Future<void> selectLens(CameraLensDirection lens) async {
+    final index = _indexForLens(_cameras, lens);
+    if (index == null || index == _cameraIndex) return;
+    _cameraIndex = index;
+    await _disposeController();
+    await _initController(_cameras[_cameraIndex]);
   }
 
   Future<void> _initController(CameraDescription camera) async {

@@ -551,6 +551,12 @@ abstract class AppLocalizations {
   /// **'Default ({name})'**
   String ringtonePickerDefault(Object name);
 
+  /// No description provided for @ringtonePickerSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Ringtone Settings'**
+  String get ringtonePickerSettings;
+
   /// No description provided for @alarmRingtoneLabel.
   ///
   /// In en, this message translates to:
@@ -568,6 +574,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Vibrate while the alarm rings'**
   String get alarmVibrationDescription;
+
+  /// No description provided for @alarmFadeInLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade in volume'**
+  String get alarmFadeInLabel;
 
   /// No description provided for @settingsVibration.
   ///
@@ -671,6 +683,12 @@ abstract class AppLocalizations {
   /// **'Vibration pattern'**
   String get vibrationPatternPickerTitle;
 
+  /// No description provided for @vibrationPatternPickerSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibration Settings'**
+  String get vibrationPatternPickerSettings;
+
   /// No description provided for @vibrationPatternsTitle.
   ///
   /// In en, this message translates to:
@@ -725,6 +743,12 @@ abstract class AppLocalizations {
   /// **'Test'**
   String get vibrationPatternTest;
 
+  /// No description provided for @vibrationPatternSetDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default'**
+  String get vibrationPatternSetDefault;
+
   /// No description provided for @vibrationPatternEmpty.
   ///
   /// In en, this message translates to:
@@ -748,6 +772,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Default alarm tone, haptics, and custom patterns'**
   String get settingsSoundAndVibrationDescription;
+
+  /// No description provided for @settingsAlarmFadeIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade in alarm volume'**
+  String get settingsAlarmFadeIn;
+
+  /// No description provided for @settingsAlarmFadeInDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarms start quietly and ramp up to full volume'**
+  String get settingsAlarmFadeInDescription;
 
   /// No description provided for @settingsVibrationPatternsCount.
   ///
@@ -1114,6 +1150,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Frame is too dark — aim at a lit object'**
   String get scanGuidanceDarkFrame;
+
+  /// No description provided for @scanRecognitionUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t identify this object clearly — recognition may be unreliable. Try better lighting or a clearer view.'**
+  String get scanRecognitionUncertain;
+
+  /// No description provided for @scanTooManyObjectsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Many objects registered'**
+  String get scanTooManyObjectsTitle;
+
+  /// No description provided for @scanTooManyObjectsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a lot of registered scan objects. Verification can slow down and the picker gets crowded — consider deleting unused ones in settings.'**
+  String get scanTooManyObjectsMessage;
+
+  /// No description provided for @scanTooManyObjectsContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan anyway'**
+  String get scanTooManyObjectsContinue;
 
   /// No description provided for @challengePickObjectTitle.
   ///

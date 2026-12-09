@@ -7,6 +7,7 @@ import 'package:ai_alarm/core/services/permission_service.dart';
 import 'package:ai_alarm/core/services/storage_service.dart';
 import 'package:ai_alarm/core/theme/theme_repository.dart';
 import 'package:ai_alarm/features/alarm/data/datasources/alarm_local_data_source.dart';
+import 'package:ai_alarm/features/alarm/data/repositories/alarm_preferences_repository.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repository.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
@@ -29,11 +30,13 @@ Future<void> main() async {
   ]);
   final permissionService = PermissionService();
   final vibrationRepository = VibrationRepository(storageService);
+  final alarmPreferencesRepository = AlarmPreferencesRepository(storageService);
   final ringtoneRepository = RingtoneRepositoryImpl(RingtoneLocalDataSource());
   final customSoundStore = CustomSoundFileStore(ringtoneRepository);
   final alarmBridge = AlarmPlatformBridge(
     permissionService: permissionService,
     vibrationRepository: vibrationRepository,
+    alarmPreferences: alarmPreferencesRepository,
     customSoundPathResolver: customSoundStore.pathForSoundId,
   );
   final alarmAudioService = AlarmAudioService(alarmBridge);
@@ -82,6 +85,7 @@ Future<void> main() async {
       themeRepository: themeRepository,
       alarmRepository: alarmRepository,
       registeredObjectRepository: registeredObjectRepository,
+      alarmPreferencesRepository: alarmPreferencesRepository,
       ringtoneRepository: ringtoneRepository,
       vibrationRepository: vibrationRepository,
       permissionService: permissionService,

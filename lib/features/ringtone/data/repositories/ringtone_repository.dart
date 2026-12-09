@@ -15,6 +15,12 @@ class RingtoneRepositoryImpl implements RingtoneRepository {
   /// The first one is the fallback default when the user hasn't picked one.
   static const List<Ringtone> builtinRingtones = [
     Ringtone(
+      id: 'builtin_miku_alarm',
+      name: 'Miku Alarm',
+      assetPath: 'assets/ringtones/miku_alarm.mp3',
+      trimEndMs: 4000,
+    ),
+    Ringtone(
       id: 'builtin_loud_alarm',
       name: 'Loud Alarm',
       assetPath: 'assets/ringtones/loud_alarm.mp3',
@@ -156,12 +162,6 @@ class RingtoneRepositoryImpl implements RingtoneRepository {
       id: 'builtin_metal_alarm',
       name: 'Metal Alarm',
       assetPath: 'assets/ringtones/metal_alarm.mp3',
-      trimEndMs: 4000,
-    ),
-    Ringtone(
-      id: 'builtin_miku_alarm',
-      name: 'Miku Alarm',
-      assetPath: 'assets/ringtones/miku_alarm.mp3',
       trimEndMs: 4000,
     ),
     Ringtone(

@@ -83,6 +83,15 @@ final class AlarmEditVibrationPatternChanged extends AlarmEditEvent {
   List<Object?> get props => [patternId];
 }
 
+final class AlarmEditFadeInChanged extends AlarmEditEvent {
+  const AlarmEditFadeInChanged(this.fadeIn);
+
+  final bool fadeIn;
+
+  @override
+  List<Object?> get props => [fadeIn];
+}
+
 final class AlarmEditEnabledChanged extends AlarmEditEvent {
   const AlarmEditEnabledChanged(this.isEnabled);
 
@@ -178,6 +187,7 @@ class AlarmEditBloc extends Bloc<AlarmEditEvent, AlarmEditState> {
     on<AlarmEditRingtoneChanged>(_onRingtoneChanged);
     on<AlarmEditVibrateChanged>(_onVibrateChanged);
     on<AlarmEditVibrationPatternChanged>(_onVibrationPatternChanged);
+    on<AlarmEditFadeInChanged>(_onFadeInChanged);
     on<AlarmEditEnabledChanged>(_onEnabledChanged);
     on<AlarmEditSubmitted>(_onSubmitted);
     on<AlarmEditDeleteRequested>(_onDeleteRequested);
@@ -324,6 +334,20 @@ class AlarmEditBloc extends Bloc<AlarmEditEvent, AlarmEditState> {
     emit(
       currentState.copyWith(
         alarm: currentState.alarm.copyWith(vibrationPatternId: event.patternId),
+      ),
+    );
+  }
+
+  void _onFadeInChanged(
+    AlarmEditFadeInChanged event,
+    Emitter<AlarmEditState> emit,
+  ) {
+    final currentState = state;
+    if (currentState is! AlarmEditReady) return;
+
+    emit(
+      currentState.copyWith(
+        alarm: currentState.alarm.copyWith(fadeIn: event.fadeIn),
       ),
     );
   }

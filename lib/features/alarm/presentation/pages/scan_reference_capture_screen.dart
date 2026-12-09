@@ -33,11 +33,13 @@ class _CapturedAngleShot {
     required this.jpegBytes,
     required this.base64Data,
     required this.embedding,
+    this.lensDirection,
   });
 
   final Uint8List jpegBytes;
   final String base64Data;
   final List<double>? embedding;
+  final String? lensDirection;
 }
 
 /// Captures multiple angles of a real-world object smoothly, advancing only
@@ -99,6 +101,7 @@ class _ScanReferenceCaptureScreenState
   int _selectedReviewIndex = 0;
   String? _detectedLabel;
   String? _error;
+  bool _recognitionUncertain = false;
   DateTime _lastFrameAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _pollTimer;
 
@@ -379,6 +382,7 @@ class _ScanReferenceCaptureScreenState
       jpegBytes: jpegBytes,
       base64Data: base64Encode(jpegBytes),
       embedding: embedding,
+      lensDirection: _cameraService.currentLensDirection?.name,
     );
 
     setState(() {
@@ -401,18 +405,25 @@ class _ScanReferenceCaptureScreenState
     setState(() => _isClassifying = true);
     try {
       await _classifier.initialize();
-      final results = await _classifier.classify(bytes, topK: 1);
-      final label = results.isEmpty ? null : results.first.label;
+      final results = await _classifier.classify(bytes, topK: 3);
+      final best = results.isEmpty ? null : results.first;
+      final label = best == null || best.confidence < 0.15 ? null : best.label;
       if (!mounted) return;
       setState(() {
         _detectedLabel = label;
+        _recognitionUncertain = best == null || best.confidence < 0.15;
         _isClassifying = false;
         if (_nameController.text.trim().isEmpty && label != null) {
           _nameController.text = label;
         }
       });
     } catch (_) {
-      if (mounted) setState(() => _isClassifying = false);
+      if (mounted) {
+        setState(() {
+          _isClassifying = false;
+          _recognitionUncertain = true;
+        });
+      }
     }
   }
 
@@ -424,11 +435,24 @@ class _ScanReferenceCaptureScreenState
     setState(() {
       _shots.clear();
       _detectedLabel = null;
+      _recognitionUncertain = false;
       _isClassifying = false;
       _moveProgress = 0.0;
       _guidance = AngleGuidance.holdSteady;
       _selectedReviewIndex = 0;
     });
+  }
+
+  /// Lens used for the majority of captured shots — verification opens the
+  /// same camera so the registered angles match what the user will show.
+  String? get _dominantLens {
+    final counts = <String, int>{};
+    for (final shot in _shots) {
+      final lens = shot.lensDirection;
+      if (lens != null) counts[lens] = (counts[lens] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return null;
+    return counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
   }
 
   void _confirm() {
@@ -450,8 +474,27 @@ class _ScanReferenceCaptureScreenState
             ? embeddings
             : const [],
         detectedLabel: _detectedLabel,
+        cameraLens: _dominantLens,
       ),
     );
+  }
+
+  /// Removes the shot at [index] during review so the user can discard a
+  /// blurry or poorly framed capture, then resumes auto-capture for the
+  /// remaining angles.
+  Future<void> _removeShot(int index) async {
+    if (index < 0 || index >= _shots.length) return;
+    await _stopAutoScan();
+    if (!mounted) return;
+    setState(() {
+      _shots.removeAt(index);
+      _selectedReviewIndex = _shots.isEmpty
+          ? 0
+          : index.clamp(0, _shots.length - 1);
+    });
+    if (!_isComplete && _cameraReady) {
+      await _startAutoScan();
+    }
   }
 
   String _guidanceMessage(AppLocalizations l10n) {
@@ -639,6 +682,30 @@ class _ScanReferenceCaptureScreenState
                                         ),
                                       ),
                                     ),
+                                    if (_shots.length > 1)
+                                      Positioned(
+                                        top: 4,
+                                        right: 4,
+                                        child: GestureDetector(
+                                          onTap: () => _removeShot(i),
+                                          child: Container(
+                                            width: 20,
+                                            height: 20,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: Colors.black.withValues(
+                                                alpha: 0.72,
+                                              ),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: const Icon(
+                                              LucideIcons.x,
+                                              size: 12,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
@@ -720,6 +787,14 @@ class _ScanReferenceCaptureScreenState
                   Text(
                     '${l10n.scanDetectedAs}: $_detectedLabel',
                     style: const TextStyle(color: Colors.white60, fontSize: 12),
+                  )
+                else if (_recognitionUncertain)
+                  Text(
+                    l10n.scanRecognitionUncertain,
+                    style: const TextStyle(
+                      color: Color(0xFFFBBF24),
+                      fontSize: 12,
+                    ),
                   ),
                 Row(
                   spacing: 12,

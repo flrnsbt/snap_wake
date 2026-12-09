@@ -335,16 +335,19 @@ Future<T?> showAppAdaptiveDialog<T>({
     context: context,
     side: ShadSheetSide.bottom,
     blurSigma: blurSigma,
-    builder: (sheetContext) => ShadSheet(
-      title: title,
-      description: description,
-      actions: actions,
-      draggable: true,
-      isScrollControlled: true,
-      scrollable: true,
-      radius: const BorderRadius.vertical(top: Radius.circular(16)),
-      removeBorderRadiusWhenTiny: false,
-      child: SafeArea(top: false, child: contentBuilder(sheetContext)),
+    builder: (sheetContext) => SafeArea(
+      child: ShadSheet(
+        title: title,
+        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(sheetContext).width * 0.9),
+        description: description,
+        actions: actions,
+        draggable: true,
+        isScrollControlled: true,
+        scrollable: true,
+        radius: const BorderRadius.vertical(top: Radius.circular(16)),
+        removeBorderRadiusWhenTiny: false,
+        child: SafeArea(top: false, child: contentBuilder(sheetContext)),
+      ),
     ),
   );
 }

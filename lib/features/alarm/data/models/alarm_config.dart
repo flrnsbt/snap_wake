@@ -12,6 +12,7 @@ class AlarmConfig extends Equatable {
     this.ringtoneId,
     this.vibrate = true,
     this.vibrationPatternId,
+    this.fadeIn = false,
   }) : assert(hour >= 0 && hour < 24),
        assert(minute >= 0 && minute < 60);
 
@@ -33,6 +34,10 @@ class AlarmConfig extends Equatable {
   /// ID of the chosen vibration pattern; null means the default pattern.
   final String? vibrationPatternId;
 
+  /// Whether the alarm audio ramps up from silence when it starts.
+  /// Combined with the global fade-in preference at schedule time.
+  final bool fadeIn;
+
   String get uID =>
       '$hour:$minute:${_normalizeRepeatDays(repeatDays).join('')}';
 
@@ -46,6 +51,7 @@ class AlarmConfig extends Equatable {
     String? ringtoneId,
     bool? vibrate,
     String? vibrationPatternId,
+    bool? fadeIn,
   }) {
     return AlarmConfig(
       label: label ?? this.label,
@@ -59,6 +65,7 @@ class AlarmConfig extends Equatable {
       ringtoneId: ringtoneId ?? this.ringtoneId,
       vibrate: vibrate ?? this.vibrate,
       vibrationPatternId: vibrationPatternId ?? this.vibrationPatternId,
+      fadeIn: fadeIn ?? this.fadeIn,
     );
   }
 
@@ -73,6 +80,7 @@ class AlarmConfig extends Equatable {
       'ringtoneId': ringtoneId,
       'vibrate': vibrate,
       'vibrationPatternId': vibrationPatternId,
+      'fadeIn': fadeIn,
     };
   }
 
@@ -97,6 +105,7 @@ class AlarmConfig extends Equatable {
       vibrationPatternId: json['vibrationPatternId'] is String
           ? json['vibrationPatternId']! as String
           : null,
+      fadeIn: json['fadeIn'] is bool ? json['fadeIn']! as bool : false,
     );
   }
 
@@ -144,5 +153,6 @@ class AlarmConfig extends Equatable {
     ringtoneId,
     vibrate,
     vibrationPatternId,
+    fadeIn,
   ];
 }

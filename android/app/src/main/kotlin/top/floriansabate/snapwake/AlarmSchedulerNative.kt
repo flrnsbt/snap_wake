@@ -10,9 +10,15 @@ import java.util.zip.CRC32
 
 object AlarmSchedulerNative {
     const val ACTION_TRIGGER_ALARM = "top.floriansabate.snapwake.ACTION_TRIGGER_ALARM"
+    const val ACTION_RINGING_WATCHDOG = "top.floriansabate.snapwake.ACTION_RINGING_WATCHDOG"
     const val EXTRA_ALARM_ID = "alarmId"
     const val EXTRA_CHALLENGE_TYPE = "challengeType"
     const val EXTRA_FROM_ALARM_NOTIFICATION = "fromAlarmNotification"
+
+    /// While an alarm is ringing, a watchdog alarm re-fires this often so a
+    /// killed app/process is forced back to the ringing UI via the
+    /// full-screen intent notification.
+    const val RINGING_WATCHDOG_INTERVAL_MS = 45_000L
 
     fun scheduleAlarm(context: Context, record: NativeAlarmRecord): Boolean {
         val now = System.currentTimeMillis()
@@ -53,6 +59,54 @@ object AlarmSchedulerNative {
         alarmManager.cancel(pendingIntent)
         pendingIntent.cancel()
         return true
+    }
+
+    /// Arms (or re-arms) the ringing watchdog for [alarmId]. Each firing
+    /// reschedules itself while the alarm is still active, so it self-
+    /// terminates once ringing stops.
+    fun scheduleRingingWatchdog(context: Context, alarmId: String) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val triggerAt = System.currentTimeMillis() + RINGING_WATCHDOG_INTERVAL_MS
+        val intent = Intent(context, AlarmTriggerReceiver::class.java).apply {
+            action = ACTION_RINGING_WATCHDOG
+            putExtra(EXTRA_ALARM_ID, alarmId)
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCodeFor("watchdog_$alarmId"),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            alarmManager.canScheduleExactAlarms()
+        ) {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAt,
+                pendingIntent,
+            )
+        } else {
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAt,
+                pendingIntent,
+            )
+        }
+    }
+
+    fun cancelRingingWatchdog(context: Context, alarmId: String) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AlarmTriggerReceiver::class.java).apply {
+            action = ACTION_RINGING_WATCHDOG
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCodeFor("watchdog_$alarmId"),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        alarmManager.cancel(pendingIntent)
+        pendingIntent.cancel()
     }
 
     fun rescheduleAll(context: Context) {

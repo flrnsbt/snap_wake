@@ -12,7 +12,7 @@ import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/presentation/widgets/scan_overlay_frame.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
 import 'package:ai_alarm/features/camera/presentation/widgets/camera_preview_frame.dart';
-import 'package:camera/camera.dart' show CameraImage;
+import 'package:camera/camera.dart' show CameraImage, CameraLensDirection;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, Uint8List, defaultTargetPlatform;
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -136,7 +136,12 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
 
   Future<void> _initialize() async {
     try {
-      await _cameraService.initialize();
+      final preferredLens = switch (widget.challenge.cameraLens) {
+        'front' => CameraLensDirection.front,
+        'back' => CameraLensDirection.back,
+        _ => null,
+      };
+      await _cameraService.initialize(preferredLens: preferredLens);
       if (!mounted) return;
       setState(() {
         _cameraReady = true;

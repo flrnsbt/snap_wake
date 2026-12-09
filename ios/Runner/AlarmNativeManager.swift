@@ -29,6 +29,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     private var eventSink: FlutterEventSink?
     private var pendingEvent: [String: Any?]?
     private var audioPlayer: AVAudioPlayer?
+    private var fadeInTimer: Timer?
     private var activeAlarmId: String?
     private var configuredMessengers = false
 
@@ -176,7 +177,8 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
                     _ = startLoopingAudio(
                         alarmId: snapId,
                         soundId: record["soundId"] as? String,
-                        soundPath: record["soundPath"] as? String
+                        soundPath: record["soundPath"] as? String,
+                        fadeIn: record["fadeIn"] as? Bool ?? false
                     )
                     AlarmKitScheduler.shared.stopAlerting(alarmId: snapId)
                     var fired = bridgePayload(from: record, isRinging: true)
@@ -267,7 +269,8 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             let started = startLoopingAudio(
                 alarmId: alarmId,
                 soundId: soundId ?? (record["soundId"] as? String),
-                soundPath: record["soundPath"] as? String
+                soundPath: record["soundPath"] as? String,
+                fadeIn: record["fadeIn"] as? Bool ?? false
             )
             if started {
                 var event = bridgePayload(from: record, isRinging: true)
@@ -430,6 +433,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             "targetObjectName": targetName ?? "",
             "label": title,
             "soundPath": (args["soundPath"] as? String) ?? "",
+            "fadeIn": (args["fadeIn"] as? Bool) ?? false,
         ]
         if #available(iOS 15.0, *) {
             content.interruptionLevel = .timeSensitive
@@ -654,7 +658,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         if let soundId, soundId.hasPrefix("builtin_") {
             return "\(soundId.dropFirst("builtin_".count)).mp3"
         }
-        return "loud_alarm.mp3"
+        return "miku_alarm.mp3"
     }
 
     private func flutterAssetUrl(for filename: String) -> URL? {
@@ -722,7 +726,27 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         }
     }
 
-    private func startLoopingAudio(alarmId: String, soundId: String?, soundPath: String? = nil) -> Bool {
+    private static let fadeInDuration: TimeInterval = 2.5
+
+    /// Plays [player], optionally ramping its volume from silence to full
+    /// over [fadeInDuration] when [fadeIn] is set.
+    private func startPlayback(_ player: AVAudioPlayer, fadeIn: Bool) -> Bool {
+        player.volume = fadeIn ? 0 : 1.0
+        guard player.play() else { return false }
+        guard fadeIn else { return true }
+        fadeInTimer?.invalidate()
+        let startedAt = Date()
+        fadeInTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in
+            let progress = min(1.0, Date().timeIntervalSince(startedAt) / Self.fadeInDuration)
+            player.volume = Float(progress)
+            if progress >= 1.0 {
+                timer.invalidate()
+            }
+        }
+        return true
+    }
+
+    private func startLoopingAudio(alarmId: String, soundId: String?, soundPath: String? = nil, fadeIn: Bool = false) -> Bool {
         stopAudioPlayerOnly()
         activeAlarmId = alarmId
 
@@ -741,27 +765,25 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             do {
                 let player = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: soundPath))
                 player.numberOfLoops = -1
-                player.volume = 1.0
                 player.prepareToPlay()
                 audioPlayer = player
-                return player.play()
+                return startPlayback(player, fadeIn: fadeIn)
             } catch {
                 // Fall through to bundled assets.
             }
         }
 
         let filename = bundledSoundFilename(for: soundId)
-        guard let url = flutterAssetUrl(for: filename) ?? flutterAssetUrl(for: "loud_alarm.mp3") else {
+        guard let url = flutterAssetUrl(for: filename) ?? flutterAssetUrl(for: "miku_alarm.mp3") else {
             return false
         }
 
         do {
             let player = try AVAudioPlayer(contentsOf: url)
             player.numberOfLoops = -1
-            player.volume = 1.0
             player.prepareToPlay()
             audioPlayer = player
-            return player.play()
+            return startPlayback(player, fadeIn: fadeIn)
         } catch {
             return false
         }
@@ -791,6 +813,8 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     }
 
     private func stopAudioPlayerOnly() {
+        fadeInTimer?.invalidate()
+        fadeInTimer = nil
         audioPlayer?.stop()
         audioPlayer = nil
     }
@@ -862,7 +886,8 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             _ = startLoopingAudio(
                 alarmId: alarmId,
                 soundId: userInfo["soundId"] as? String,
-                soundPath: record["soundPath"] as? String
+                soundPath: record["soundPath"] as? String,
+                fadeIn: record["fadeIn"] as? Bool ?? false
             )
             scheduleFollowUpReminders(from: userInfo, immediateDelay: 12)
             var fired = bridgePayload(from: record, isRinging: true)
@@ -902,7 +927,8 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         _ = startLoopingAudio(
             alarmId: alarmId,
             soundId: userInfo["soundId"] as? String,
-            soundPath: record["soundPath"] as? String
+            soundPath: record["soundPath"] as? String,
+            fadeIn: record["fadeIn"] as? Bool ?? false
         )
         scheduleFollowUpReminders(from: userInfo, immediateDelay: 15)
 
@@ -997,6 +1023,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             "targetObjectId": (targetRaw?.isEmpty == false) ? targetRaw! : NSNull(),
             "soundId": (soundRaw?.isEmpty == false) ? soundRaw! : NSNull(),
             "soundPath": (soundPathRaw?.isEmpty == false) ? soundPathRaw! : NSNull(),
+            "fadeIn": userInfo["fadeIn"] as? Bool ?? false,
             "triggerAtMillis": triggerRaw,
         ]
     }

@@ -21,6 +21,7 @@ data class NativeAlarmRecord(
     val vibrate: Boolean,
     val vibrationPattern: List<Long>? = null,
     val soundPath: String? = null,
+    val fadeIn: Boolean = false,
     val triggerAtMillis: Long,
 ) {
     fun toJson(): JSONObject {
@@ -45,6 +46,7 @@ data class NativeAlarmRecord(
                 put("vibrationPattern", JSONObject.NULL)
             }
             put("soundPath", soundPath ?: JSONObject.NULL)
+            put("fadeIn", fadeIn)
             put("triggerAtMillis", triggerAtMillis)
         }
     }
@@ -98,6 +100,7 @@ data class NativeAlarmRecord(
                     (0 until arr.length()).map { arr.optLong(it) }
                 },
                 soundPath = optNullableString("soundPath"),
+                fadeIn = json.optBoolean("fadeIn", false),
                 triggerAtMillis = json.optLong("triggerAtMillis", System.currentTimeMillis()),
             )
         }
@@ -123,6 +126,7 @@ data class NativeAlarmRecord(
                 vibrationPattern = (args["vibrationPattern"] as? List<*>)
                     ?.mapNotNull { (it as? Number)?.toLong() },
                 soundPath = (args["soundPath"] as? String)?.ifEmpty { null },
+                fadeIn = args["fadeIn"] as? Boolean ?: false,
                 triggerAtMillis = (args["triggerAtMillis"] as? Number)?.toLong()
                     ?: System.currentTimeMillis(),
             )

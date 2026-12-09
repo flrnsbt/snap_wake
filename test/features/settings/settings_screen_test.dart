@@ -8,6 +8,7 @@ import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/theme/theme_cubit.dart';
 import 'package:ai_alarm/core/theme/theme_repository.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
+import 'package:ai_alarm/features/alarm/data/repositories/alarm_preferences_repository.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/ringtone/data/models/ringtone.dart';
@@ -88,6 +89,7 @@ class _FakeRingtoneRepository implements RingtoneRepository {
 
 class _FakeVibrationRepository implements VibrationRepository {
   bool _enabled = true;
+  String? _defaultPatternId;
   final List<VibrationPattern> _custom = [];
 
   @override
@@ -96,6 +98,14 @@ class _FakeVibrationRepository implements VibrationRepository {
   @override
   Future<void> setEnabled(bool enabled) async {
     _enabled = enabled;
+  }
+
+  @override
+  String? get defaultPatternId => _defaultPatternId;
+
+  @override
+  Future<void> setDefaultPattern(String id) async {
+    _defaultPatternId = id;
   }
 
   @override
@@ -158,6 +168,9 @@ void main() {
             RepositoryProvider<AlarmRepository>.value(value: alarmRepo),
             RepositoryProvider<RingtoneRepository>.value(value: ringtoneRepo),
             RepositoryProvider<VibrationRepository>.value(value: vibrationRepo),
+            RepositoryProvider<AlarmPreferencesRepository>.value(
+              value: AlarmPreferencesRepository(storage),
+            ),
           ],
           child: MultiBlocProvider(
             providers: [
@@ -188,7 +201,7 @@ void main() {
       expect(vibrationCubit.state, isTrue);
       await tester.drag(find.byType(ListView), const Offset(0, -300));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(ShadSwitch));
+      await tester.tap(find.byType(ShadSwitch).first);
       await tester.pumpAndSettle();
 
       expect(vibrationCubit.state, isFalse);

@@ -7,7 +7,7 @@ import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
 import 'package:ai_alarm/features/camera/presentation/pages/camera_screen.dart';
 import 'package:camera/camera.dart'
-    show CameraImage, ImageFormat, ImageFormatGroup, Plane;
+    show CameraImage, CameraLensDirection, ImageFormat, ImageFormatGroup, Plane;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart' show ShadApp;
 
@@ -27,7 +27,7 @@ class _FakeCameraService extends CameraService {
   bool get hasMultipleCameras => hasMultiple;
 
   @override
-  Future<void> initialize() async {
+  Future<void> initialize({CameraLensDirection? preferredLens}) async {
     if (shouldFailInit) throw StateError('no camera');
   }
 
@@ -51,7 +51,7 @@ class _FakeClassifier extends ImageClassifierService {
   List<ClassificationResult> results = const [];
 
   @override
-  Future<void> initialize() async {}
+  Future<void> initialize({CameraLensDirection? preferredLens}) async {}
 
   @override
   Future<List<ClassificationResult>> classifyCameraImage(

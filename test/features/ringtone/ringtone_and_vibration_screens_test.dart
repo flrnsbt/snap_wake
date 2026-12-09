@@ -68,6 +68,7 @@ class _FakeVibrationRepository implements VibrationRepository {
     : _custom = List.of(initialCustom ?? const []);
 
   bool _enabled = true;
+  String? _defaultPatternId;
   final List<VibrationPattern> _custom;
 
   @override
@@ -76,6 +77,14 @@ class _FakeVibrationRepository implements VibrationRepository {
   @override
   Future<void> setEnabled(bool enabled) async {
     _enabled = enabled;
+  }
+
+  @override
+  String? get defaultPatternId => _defaultPatternId;
+
+  @override
+  Future<void> setDefaultPattern(String id) async {
+    _defaultPatternId = id;
   }
 
   @override

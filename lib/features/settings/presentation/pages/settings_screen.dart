@@ -3,6 +3,7 @@ import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/localization/localization_cubit.dart';
 import 'package:ai_alarm/core/theme/theme_cubit.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
+import 'package:ai_alarm/features/alarm/data/repositories/alarm_preferences_repository.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_dialogs.dart';
@@ -194,17 +195,24 @@ class _SoundAndVibrationSection extends StatefulWidget {
 class _SoundAndVibrationSectionState extends State<_SoundAndVibrationSection> {
   late int _patternCount;
   late int _customPatternCount;
+  late bool _fadeInEnabled;
 
   @override
   void initState() {
     super.initState();
     _refreshPatternStats();
+    _fadeInEnabled = context.read<AlarmPreferencesRepository>().fadeInEnabled;
   }
 
   void _refreshPatternStats() {
     final patterns = context.read<VibrationRepository>().getPatterns();
     _patternCount = patterns.length;
     _customPatternCount = patterns.where((p) => p.isCustom).length;
+  }
+
+  Future<void> _setFadeInEnabled(bool enabled) async {
+    setState(() => _fadeInEnabled = enabled);
+    await context.read<AlarmPreferencesRepository>().setFadeInEnabled(enabled);
   }
 
   Future<void> _openVibrations() async {
@@ -322,6 +330,24 @@ class _SoundAndVibrationSectionState extends State<_SoundAndVibrationSection> {
                       color: theme.colorScheme.mutedForeground,
                     ),
                   ],
+                ),
+              ),
+              const ShadItemSeparator(),
+              ShadItem(
+                onPressed: () => _setFadeInEnabled(!_fadeInEnabled),
+                media: ShadItemMedia.icon(
+                  child: Icon(
+                    LucideIcons.volume1,
+                    color: _fadeInEnabled
+                        ? theme.colorScheme.foreground
+                        : theme.colorScheme.mutedForeground,
+                  ),
+                ),
+                title: Text(localizations.settingsAlarmFadeIn),
+                description: Text(localizations.settingsAlarmFadeInDescription),
+                actions: ShadSwitch(
+                  value: _fadeInEnabled,
+                  onChanged: _setFadeInEnabled,
                 ),
               ),
             ],

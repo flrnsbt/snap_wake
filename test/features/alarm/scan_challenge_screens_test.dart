@@ -13,7 +13,7 @@ import 'package:ai_alarm/features/alarm/presentation/pages/scan_verification_scr
 import 'package:ai_alarm/features/alarm/presentation/widgets/scan_overlay_frame.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
 import 'package:camera/camera.dart'
-    show CameraImage, ImageFormat, ImageFormatGroup, Plane;
+    show CameraImage, CameraLensDirection, ImageFormat, ImageFormatGroup, Plane;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +32,7 @@ class _FakeCameraService extends CameraService {
   bool get hasMultipleCameras => false;
 
   @override
-  Future<void> initialize() async {}
+  Future<void> initialize({CameraLensDirection? preferredLens}) async {}
 
   @override
   Future<void> startImageStream(
@@ -67,7 +67,7 @@ class _FakeEmbeddingService extends ObjectEmbeddingService {
   bool get isInitialized => initialized;
 
   @override
-  Future<void> initialize() async {
+  Future<void> initialize({CameraLensDirection? preferredLens}) async {
     initialized = true;
   }
 
@@ -110,7 +110,7 @@ class _FakeClassifierService extends ImageClassifierService {
   List<String> labels = const ['coffee mug'];
 
   @override
-  Future<void> initialize() async {}
+  Future<void> initialize({CameraLensDirection? preferredLens}) async {}
 
   List<ClassificationResult> _results() => [
     for (var i = 0; i < labels.length; i++)

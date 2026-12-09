@@ -39,6 +39,7 @@ class VibrationSettingsScreen extends StatefulWidget {
 
 class _VibrationSettingsScreenState extends State<VibrationSettingsScreen> {
   List<VibrationPattern> _patterns = const [];
+  String? _defaultPatternId;
   String? _testingPatternId;
   Timer? _testingTimer;
 
@@ -57,7 +58,10 @@ class _VibrationSettingsScreenState extends State<VibrationSettingsScreen> {
   }
 
   void _reload() {
-    setState(() => _patterns = _repository.getPatterns());
+    setState(() {
+      _patterns = _repository.getPatterns();
+      _defaultPatternId = _repository.defaultPatternId;
+    });
   }
 
   @override
@@ -101,14 +105,18 @@ class _VibrationSettingsScreenState extends State<VibrationSettingsScreen> {
                             patterns: builtIn,
                             vibrationEnabled: vibrationEnabled,
                             testingPatternId: _testingPatternId,
+                            defaultPatternId: _defaultPatternId,
                             onTest: _test,
+                            onSetDefault: _setDefault,
                           ),
                           _PatternSection(
                             title: l10n.ringtoneSectionCustom,
                             patterns: custom,
                             vibrationEnabled: vibrationEnabled,
                             testingPatternId: _testingPatternId,
+                            defaultPatternId: _defaultPatternId,
                             onTest: _test,
+                            onSetDefault: _setDefault,
                             onEdit: _editPattern,
                             onDelete: _deletePattern,
                             emptyState: _CustomPatternsEmptyState(
@@ -157,6 +165,11 @@ class _VibrationSettingsScreenState extends State<VibrationSettingsScreen> {
     );
     if (!confirmed || !mounted) return;
     await _repository.deleteCustomPattern(pattern.id);
+    _reload();
+  }
+
+  Future<void> _setDefault(VibrationPattern pattern) async {
+    await _repository.setDefaultPattern(pattern.id);
     _reload();
   }
 
@@ -233,6 +246,8 @@ class _PatternSection extends StatelessWidget {
     required this.vibrationEnabled,
     required this.testingPatternId,
     required this.onTest,
+    this.defaultPatternId,
+    this.onSetDefault,
     this.onEdit,
     this.onDelete,
     this.emptyState,
@@ -242,7 +257,9 @@ class _PatternSection extends StatelessWidget {
   final List<VibrationPattern> patterns;
   final bool vibrationEnabled;
   final String? testingPatternId;
+  final String? defaultPatternId;
   final void Function(VibrationPattern pattern) onTest;
+  final void Function(VibrationPattern pattern)? onSetDefault;
   final void Function(VibrationPattern pattern)? onEdit;
   final void Function(VibrationPattern pattern)? onDelete;
   final Widget? emptyState;
@@ -279,10 +296,14 @@ class _PatternSection extends StatelessWidget {
                     pattern: patterns[i],
                     vibrationEnabled: vibrationEnabled,
                     isTesting: testingPatternId == patterns[i].id,
+                    isDefault: patterns[i].id == defaultPatternId,
                     onTap: onEdit != null
                         ? () => onEdit!(patterns[i])
                         : () => onTest(patterns[i]),
                     onTest: () => onTest(patterns[i]),
+                    onSetDefault: onSetDefault != null
+                        ? () => onSetDefault!(patterns[i])
+                        : null,
                     onEdit: onEdit != null ? () => onEdit!(patterns[i]) : null,
                     onDelete: onDelete != null
                         ? () => onDelete!(patterns[i])
@@ -304,6 +325,8 @@ class _VibrationPatternTile extends StatelessWidget {
     required this.isTesting,
     required this.onTap,
     required this.onTest,
+    this.isDefault = false,
+    this.onSetDefault,
     this.onEdit,
     this.onDelete,
   });
@@ -311,8 +334,10 @@ class _VibrationPatternTile extends StatelessWidget {
   final VibrationPattern pattern;
   final bool vibrationEnabled;
   final bool isTesting;
+  final bool isDefault;
   final VoidCallback onTap;
   final VoidCallback onTest;
+  final VoidCallback? onSetDefault;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -382,6 +407,31 @@ class _VibrationPatternTile extends StatelessWidget {
                     onPressed: onTest,
                   ),
           ),
+          if (onSetDefault != null)
+            Tooltip(
+              message: l10n.vibrationPatternSetDefault,
+              child: isDefault
+                  ? ShadIconButton.secondary(
+                      width: 34,
+                      height: 34,
+                      iconSize: 16,
+                      icon: Icon(
+                        LucideIcons.star,
+                        color: theme.colorScheme.primary,
+                      ),
+                      onPressed: onSetDefault,
+                    )
+                  : ShadIconButton.ghost(
+                      width: 34,
+                      height: 34,
+                      iconSize: 16,
+                      icon: Icon(
+                        LucideIcons.star,
+                        color: theme.colorScheme.mutedForeground,
+                      ),
+                      onPressed: onSetDefault,
+                    ),
+            ),
           if (onEdit != null)
             Tooltip(
               message: l10n.vibrationPatternEdit,

@@ -120,7 +120,7 @@ class _AlarmOverviewBody extends StatelessWidget {
                     ),
                   ListView.separated(
                     shrinkWrap: true,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     itemCount: alarms.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {

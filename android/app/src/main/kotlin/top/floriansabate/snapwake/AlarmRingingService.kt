@@ -12,8 +12,11 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -28,6 +31,7 @@ class AlarmRingingService : Service() {
         const val NOTIFICATION_ID = 4201
         const val ACTION_START_RINGING = "top.floriansabate.snapwake.ACTION_START_RINGING"
         const val ACTION_STOP_RINGING = "top.floriansabate.snapwake.ACTION_STOP_RINGING"
+        private const val FADE_IN_MS = 2500f
 
         fun start(
             context: Context,
@@ -55,6 +59,8 @@ class AlarmRingingService : Service() {
     private var mediaPlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var activeRecord: NativeAlarmRecord? = null
+    private val fadeInHandler = Handler(Looper.getMainLooper())
+    private var fadeInRunnable: Runnable? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -97,8 +103,13 @@ class AlarmRingingService : Service() {
     }
 
     private fun startRinging(record: NativeAlarmRecord) {
+        // Watchdog ticks re-enter here while the same alarm is already
+        // ringing — re-post the notification (re-fires the full-screen
+        // intent) without restarting audio/vibration.
+        val alreadyRinging = activeRecord?.alarmId == record.alarmId
         activeRecord = record
         AlarmNativeStore.setActiveRingingAlarm(this, record)
+        AlarmSchedulerNative.scheduleRingingWatchdog(this, record.alarmId)
         ensureChannel()
         acquireWakeLock()
 
@@ -113,9 +124,11 @@ class AlarmRingingService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        startLoopingAlarmAudio(record.soundId, record.soundPath)
-        if (record.vibrate) {
-            startAlarmVibration()
+        if (!alreadyRinging) {
+            startLoopingAlarmAudio(record.soundId, record.soundPath, record.fadeIn)
+            if (record.vibrate) {
+                startAlarmVibration()
+            }
         }
 
         AlarmEventBus.emit(record.toBridgeMap(isRinging = true, eventType = "ringing"))
@@ -181,7 +194,11 @@ class AlarmRingingService : Service() {
         return builder.build()
     }
 
-    private fun startLoopingAlarmAudio(soundId: String?, soundPath: String? = null) {
+    private fun startLoopingAlarmAudio(
+        soundId: String?,
+        soundPath: String? = null,
+        fadeIn: Boolean = false,
+    ) {
         stopAudioPlayer()
 
         // Custom ringtones are materialized to a stable file by the Dart side
@@ -193,9 +210,9 @@ class AlarmRingingService : Service() {
                     setDataSource(soundPath)
                     isLooping = true
                     prepare()
-                    start()
                 }
                 mediaPlayer = player
+                startPlayback(player, fadeIn)
                 return
             } catch (_: Exception) {
                 // Fall through to bundled asset resolution.
@@ -205,8 +222,12 @@ class AlarmRingingService : Service() {
         val flutterAssetKey = flutterAssetKeyForSound(soundId)
         val fallbackKey = flutterAssetKeyForSound(null)
 
-        if (tryStartMediaPlayerFromFlutterAsset(flutterAssetKey)) return
-        if (flutterAssetKey != fallbackKey && tryStartMediaPlayerFromFlutterAsset(fallbackKey)) return
+        if (tryStartMediaPlayerFromFlutterAsset(flutterAssetKey, fadeIn)) return
+        if (flutterAssetKey != fallbackKey &&
+            tryStartMediaPlayerFromFlutterAsset(fallbackKey, fadeIn)
+        ) {
+            return
+        }
 
         try {
             val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: return
@@ -215,14 +236,17 @@ class AlarmRingingService : Service() {
                 setDataSource(this@AlarmRingingService, alarmUri)
                 isLooping = true
                 prepare()
-                start()
             }
             mediaPlayer = player
+            startPlayback(player, fadeIn)
         } catch (_: Exception) {
         }
     }
 
-    private fun tryStartMediaPlayerFromFlutterAsset(assetKey: String): Boolean {
+    private fun tryStartMediaPlayerFromFlutterAsset(
+        assetKey: String,
+        fadeIn: Boolean,
+    ): Boolean {
         val attributes = alarmAudioAttributes()
         try {
             assets.openFd(assetKey).use { afd ->
@@ -231,9 +255,9 @@ class AlarmRingingService : Service() {
                     setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                     isLooping = true
                     prepare()
-                    start()
                 }
                 mediaPlayer = player
+                startPlayback(player, fadeIn)
                 return true
             }
         } catch (_: Exception) {
@@ -255,13 +279,39 @@ class AlarmRingingService : Service() {
                 setDataSource(cacheFile.absolutePath)
                 isLooping = true
                 prepare()
-                start()
             }
             mediaPlayer = player
+            startPlayback(player, fadeIn)
             true
         } catch (_: Exception) {
             false
         }
+    }
+
+    // Starts playback, optionally ramping volume from silence to full over
+    // FADE_IN_MS when [fadeIn] is set.
+    private fun startPlayback(player: MediaPlayer, fadeIn: Boolean) {
+        if (!fadeIn) {
+            player.start()
+            return
+        }
+        player.setVolume(0f, 0f)
+        player.start()
+        fadeInRunnable?.let { fadeInHandler.removeCallbacks(it) }
+        val startTime = SystemClock.uptimeMillis()
+        val runnable = object : Runnable {
+            override fun run() {
+                val progress =
+                    ((SystemClock.uptimeMillis() - startTime).toFloat() / FADE_IN_MS)
+                        .coerceIn(0f, 1f)
+                player.setVolume(progress, progress)
+                if (progress < 1f) {
+                    fadeInHandler.postDelayed(this, 50L)
+                }
+            }
+        }
+        fadeInRunnable = runnable
+        fadeInHandler.post(runnable)
     }
 
     private fun alarmAudioAttributes(): AudioAttributes {
@@ -276,7 +326,7 @@ class AlarmRingingService : Service() {
         val fileName = if (soundId != null && soundId.startsWith("builtin_")) {
             "${soundId.removePrefix("builtin_")}.mp3"
         } else {
-            "loud_alarm.mp3"
+            "miku_alarm.mp3"
         }
         return "flutter_assets/assets/ringtones/$fileName"
     }
@@ -319,6 +369,8 @@ class AlarmRingingService : Service() {
     }
 
     private fun stopAudioPlayer() {
+        fadeInRunnable?.let { fadeInHandler.removeCallbacks(it) }
+        fadeInRunnable = null
         try {
             mediaPlayer?.apply {
                 if (isPlaying) stop()
@@ -358,6 +410,9 @@ class AlarmRingingService : Service() {
         stopAlarmVibration()
         releaseWakeLock()
         val id = alarmId ?: activeRecord?.alarmId
+        if (id != null) {
+            AlarmSchedulerNative.cancelRingingWatchdog(this, id)
+        }
         if (clearActiveStore && id != null) {
             AlarmNativeStore.clearActiveRingingAlarm(this, id)
         }
