@@ -106,7 +106,9 @@ class AlarmConfig extends Equatable {
     for (final item in value) {
       if (item is! Map) continue;
       try {
-        challenges.add(AlarmChallenge.fromJson(Map<String, Object?>.from(item)));
+        challenges.add(
+          AlarmChallenge.fromJson(Map<String, Object?>.from(item)),
+        );
       } on FormatException {
         continue;
       } on TypeError {

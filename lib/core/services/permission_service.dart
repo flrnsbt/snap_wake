@@ -1,7 +1,8 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/services.dart' show MethodChannel, MissingPluginException;
+import 'package:flutter/services.dart'
+    show MethodChannel, MissingPluginException;
 import 'package:permission_handler/permission_handler.dart' as ph;
 
 /// Snapshot of system capabilities required for reliable alarms and scan tasks.
@@ -114,7 +115,8 @@ class PermissionService {
       return SystemCapabilities(
         notificationsGranted: nativeCaps['notifications'] as bool? ?? false,
         exactAlarmGranted: nativeCaps['exactAlarm'] as bool? ?? true,
-        fullScreenIntentGranted: nativeCaps['fullScreenIntent'] as bool? ?? true,
+        fullScreenIntentGranted:
+            nativeCaps['fullScreenIntent'] as bool? ?? true,
         ignoreBatteryOptimizationsGranted:
             nativeCaps['ignoreBatteryOptimizations'] as bool? ?? true,
         cameraGranted: nativeCaps['camera'] as bool? ?? false,
@@ -229,8 +231,9 @@ class PermissionService {
     if (_isIOS) return true;
     if (!_isAndroid) return false;
 
-    final nativeValue =
-        (await _invokeMap('checkCapabilities'))['ignoreBatteryOptimizations'];
+    final nativeValue = (await _invokeMap(
+      'checkCapabilities',
+    ))['ignoreBatteryOptimizations'];
     if (nativeValue is bool) return nativeValue;
 
     try {

@@ -3,12 +3,7 @@ import 'package:ai_alarm/features/ringtone/data/models/ringtone.dart';
 import 'package:ai_alarm/features/ringtone/presentation/widgets/ringtone_preview_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart'
-    show
-        LucideIcons,
-        ShadBadge,
-        ShadIconButton,
-        ShadItem,
-        ShadTheme;
+    show LucideIcons, ShadBadge, ShadIconButton, ShadItem, ShadTheme;
 
 /// A ringtone row with preview controls, default badge, and optional
 /// management actions. Rebuilds when [preview] playback state changes.

@@ -1,8 +1,1 @@
-enum RingtoneAllowedFormat {
-  mp3,
-  wav,
-  aac,
-  flac,
-  ogg,
-  m4a
-}
+enum RingtoneAllowedFormat { mp3, wav, aac, flac, ogg, m4a }

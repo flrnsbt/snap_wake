@@ -1,5 +1,7 @@
 #if canImport(AlarmKit)
+import ActivityKit
 import AlarmKit
+import AppIntents
 import Foundation
 import SwiftUI
 
@@ -35,6 +37,25 @@ final class AlarmKitScheduler {
         var triggerAtMillis: Int64?
     }
 
+    /// Opens the app when the alert's "Open" button (or the system stop
+    /// control on challenge alarms) is tapped, so the in-app challenge flow
+    /// can take over. The actual handoff happens on app activation via
+    /// `restoreAlertingAlarmKitAlarms`, so `perform` stays a no-op.
+    struct SnapWakeOpenAppIntent: LiveActivityIntent {
+        static var title: LocalizedStringResource = "Open SnapWake"
+        static var supportedModes: IntentModes { .foreground(.immediate) }
+
+        @Parameter(title: "alarmID")
+        var alarmID: String
+
+        init() { alarmID = "" }
+        init(alarmID: String) { self.alarmID = alarmID }
+
+        func perform() async throws -> some IntentResult {
+            .result()
+        }
+    }
+
     // MARK: - Authorization
 
     private func ensureAuthorized() async -> Bool {
@@ -59,7 +80,8 @@ final class AlarmKitScheduler {
         hour: Int,
         minute: Int,
         repeatDays: [Int],
-        triggerAtMillis: Int64
+        triggerAtMillis: Int64,
+        soundName: String? = nil
     ) async -> Bool {
         guard await ensureAuthorized() else { return false }
 
@@ -75,8 +97,14 @@ final class AlarmKitScheduler {
         )
 
         // iOS 26.0 only has the deprecated Alert initializer (the
-        // stopButton-less variant requires iOS 26.1). The system renders
-        // whatever AlarmButton we provide for the stop control.
+        // stopButton-less variant requires iOS 26.1). The secondary "Open"
+        // button runs a custom intent that foregrounds the app so the
+        // in-app challenge flow can finish the alarm.
+        let openButton = AlarmButton(
+            text: "Open",
+            textColor: .white,
+            systemImageName: "arrow.right.circle.fill"
+        )
         let alert = AlarmPresentation.Alert(
             title: "\(title)",
             stopButton: AlarmButton(
@@ -84,8 +112,8 @@ final class AlarmKitScheduler {
                 textColor: .white,
                 systemImageName: "stop.fill"
             ),
-            secondaryButton: nil,
-            secondaryButtonBehavior: nil
+            secondaryButton: openButton,
+            secondaryButtonBehavior: .custom
         )
         let presentation = AlarmPresentation(alert: alert)
         let attributes = AlarmAttributes<SnapWakeMetadata>(
@@ -108,15 +136,20 @@ final class AlarmKitScheduler {
         let alarmIdKit = alarmKitId(for: alarmId)
         // Re-scheduling an existing id may throw; replace it explicitly.
         try? AlarmManager.shared.cancel(id: alarmIdKit)
+        let hasChallenge = challengeType == "scan" || challengeType == "math"
+        let openIntent = SnapWakeOpenAppIntent(alarmID: alarmId)
         // iOS 26.0 init — `appEntityIdentifier` and the `.alarm`/`.timer`
         // factories are iOS 27+. countdownDuration nil + schedule set.
+        // On challenge alarms the stop control also opens the app: the
+        // system stop re-arms the alarm (see handleAlarmKitSystemStop) so
+        // the challenge cannot be bypassed from the Lock Screen.
         let configuration = AlarmManager.AlarmConfiguration<SnapWakeMetadata>(
             countdownDuration: nil,
             schedule: schedule,
             attributes: attributes,
-            stopIntent: nil,
-            secondaryIntent: nil,
-            sound: .default
+            stopIntent: hasChallenge ? openIntent : nil,
+            secondaryIntent: openIntent,
+            sound: soundName != nil ? .named(soundName!) : .default
         )
 
         do {
@@ -188,7 +221,7 @@ final class AlarmKitScheduler {
     private func handOffFinished(id: Alarm.ID) -> Bool {
         if handedOffIds.remove(id) != nil { return true }
         if let snapId = snapWakeId(for: id) {
-            AlarmNativeManager.shared.emitAlarmKitStopped(snapId)
+            AlarmNativeManager.shared.handleAlarmKitSystemStop(snapId)
         }
         return false
     }

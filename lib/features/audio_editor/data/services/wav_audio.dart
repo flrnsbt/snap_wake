@@ -27,8 +27,7 @@ class WavInfo {
 
   int get frameCount => blockAlign == 0 ? 0 : dataLength ~/ blockAlign;
 
-  double get durationSeconds =>
-      sampleRate == 0 ? 0 : frameCount / sampleRate;
+  double get durationSeconds => sampleRate == 0 ? 0 : frameCount / sampleRate;
 
   bool get isSupported => audioFormat == 1 || audioFormat == 3;
 }
@@ -123,10 +122,7 @@ class WavAudio {
     for (var bucket = 0; bucket < buckets; bucket++) {
       final startFrame = bucket * framesPerBucket;
       if (startFrame >= info.frameCount) break;
-      final endFrame = (startFrame + framesPerBucket).clamp(
-        0,
-        info.frameCount,
-      );
+      final endFrame = (startFrame + framesPerBucket).clamp(0, info.frameCount);
 
       var max = 0.0;
       for (var frame = startFrame; frame < endFrame; frame++) {
@@ -161,12 +157,14 @@ class WavAudio {
       throw ArgumentError('Trim window is empty');
     }
 
-    final startFrame = (startSeconds * info.sampleRate)
-        .round()
-        .clamp(0, info.frameCount);
-    var endFrame = (endSeconds * info.sampleRate)
-        .round()
-        .clamp(0, info.frameCount);
+    final startFrame = (startSeconds * info.sampleRate).round().clamp(
+      0,
+      info.frameCount,
+    );
+    var endFrame = (endSeconds * info.sampleRate).round().clamp(
+      0,
+      info.frameCount,
+    );
     if (endFrame <= startFrame) endFrame = startFrame + 1;
     endFrame = endFrame.clamp(0, info.frameCount);
     if (endFrame <= startFrame) {

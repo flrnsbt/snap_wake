@@ -1,4 +1,3 @@
-
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
 /// Persists user-added ringtones (raw audio bytes + name) in a Hive box.

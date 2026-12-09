@@ -110,10 +110,7 @@ class _VibrationPatternEditScreenState
   List<VibrationSegment> get _validSegments => [
     for (final draft in _segments)
       if (draft.durationMs > 0)
-        VibrationSegment(
-          durationMs: draft.durationMs,
-          vibrate: draft.vibrate,
-        ),
+        VibrationSegment(durationMs: draft.durationMs, vibrate: draft.vibrate),
   ];
 
   bool get _hasValidBuzz => _validSegments.any((s) => s.vibrate);
@@ -126,7 +123,8 @@ class _VibrationPatternEditScreenState
     if (segments.isEmpty || segments.every((s) => !s.vibrate)) return null;
 
     return VibrationPattern(
-      id: widget.pattern?.id ??
+      id:
+          widget.pattern?.id ??
           'custom_${DateTime.now().microsecondsSinceEpoch}',
       name: name,
       isCustom: true,

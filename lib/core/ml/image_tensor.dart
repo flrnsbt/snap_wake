@@ -81,7 +81,8 @@ class CameraFrameSnapshot {
       if (p.bytes.length >= 2 && p.bytes[0] == 0xFF && p.bytes[1] == 0xD8) {
         return ImageFormatGroup.jpeg;
       }
-      if (p.bytesPerRow >= width * 4 && p.bytes.length >= p.bytesPerRow * height) {
+      if (p.bytesPerRow >= width * 4 &&
+          p.bytes.length >= p.bytesPerRow * height) {
         return ImageFormatGroup.bgra8888;
       }
       if (p.bytes.length >= (width * height * 3) ~/ 2) {
@@ -116,7 +117,10 @@ class CameraFrameSnapshot {
           rotation: normalizedRotation,
         );
         final (r, g, b) = _readSnapshotPixelRgb(this, sx, sy);
-        grid[y * gridSize + x] = ((r * 77 + g * 150 + b * 29) >> 8).clamp(0, 255);
+        grid[y * gridSize + x] = ((r * 77 + g * 150 + b * 29) >> 8).clamp(
+          0,
+          255,
+        );
       }
     }
     return grid;
@@ -202,9 +206,9 @@ Uint8List imageBytesToLumaGrid(Uint8List bytes, {int gridSize = 24}) {
   for (var y = 0; y < gridSize; y++) {
     for (var x = 0; x < gridSize; x++) {
       final p = resized.getPixel(x, y);
-      grid[y * gridSize + x] =
-          ((p.r.toInt() * 77 + p.g.toInt() * 150 + p.b.toInt() * 29) >> 8)
-              .clamp(0, 255);
+      grid[y * gridSize +
+          x] = ((p.r.toInt() * 77 + p.g.toInt() * 150 + p.b.toInt() * 29) >> 8)
+          .clamp(0, 255);
     }
   }
   return grid;
@@ -402,7 +406,8 @@ Float32List _sampleRotatedSquareToNchw({
     Float32List data,
     int offset,
     int planeSize,
-  ) writeRgb,
+  )
+  writeRgb,
 }) {
   final normalizedRotation = ((rotationDegrees % 360) + 360) % 360;
   final swapped = normalizedRotation == 90 || normalizedRotation == 270;

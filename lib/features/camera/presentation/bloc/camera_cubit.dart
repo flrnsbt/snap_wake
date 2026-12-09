@@ -265,12 +265,7 @@ class CameraCubit extends Bloc<CameraEvent, CameraState> {
       await _cameraService.switchCamera();
     } catch (_) {
       if (isClosed) return;
-      emit(
-        currentState.copyWith(
-          isSwitching: false,
-          error: 'capture_failed',
-        ),
-      );
+      emit(currentState.copyWith(isSwitching: false, error: 'capture_failed'));
       return;
     }
 
@@ -385,17 +380,11 @@ class CameraCubit extends Bloc<CameraEvent, CameraState> {
     final currentState = state;
     if (currentState is! CameraReady || !currentState.isLive) return;
     emit(
-      currentState.copyWith(
-        predictions: event.predictions,
-        clearError: true,
-      ),
+      currentState.copyWith(predictions: event.predictions, clearError: true),
     );
   }
 
-  void _onLiveFailed(
-    _CameraLiveFailed event,
-    Emitter<CameraState> emit,
-  ) {
+  void _onLiveFailed(_CameraLiveFailed event, Emitter<CameraState> emit) {
     final currentState = state;
     if (currentState is! CameraReady || !currentState.isLive) return;
     emit(currentState.copyWith(error: event.error));
@@ -436,10 +425,7 @@ class CameraCubit extends Bloc<CameraEvent, CameraState> {
 
     if (isClosed) return;
     emit(
-      (state as CameraReady).copyWith(
-        lastCapture: bytes,
-        isClassifying: true,
-      ),
+      (state as CameraReady).copyWith(lastCapture: bytes, isClassifying: true),
     );
 
     try {
@@ -459,10 +445,7 @@ class CameraCubit extends Bloc<CameraEvent, CameraState> {
       final latest = state;
       if (latest is CameraReady) {
         emit(
-          latest.copyWith(
-            isClassifying: false,
-            error: 'classification_failed',
-          ),
+          latest.copyWith(isClassifying: false, error: 'classification_failed'),
         );
       }
     }

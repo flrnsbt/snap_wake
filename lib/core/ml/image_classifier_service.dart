@@ -116,10 +116,12 @@ class ImageClassifierService {
       throw StateError('ImageClassifierService is not initialized.');
     }
 
-    final inputTensor = await OrtValue.fromList(
-      input,
-      [1, 3, _inputSize, _inputSize],
-    );
+    final inputTensor = await OrtValue.fromList(input, [
+      1,
+      3,
+      _inputSize,
+      _inputSize,
+    ]);
 
     final outputs = await session.run({_inputName: inputTensor});
     await inputTensor.dispose();

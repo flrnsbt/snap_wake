@@ -104,6 +104,63 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         }
     }
 
+    /// Called by `AlarmKitScheduler` when an alarm leaves `.alerting` without
+    /// our handoff — i.e. the user stopped it from the system UI. Alarms with
+    /// challenges re-arm a limited number of times so the challenge cannot be
+    /// bypassed from the Lock Screen; plain alarms report "stopped" to Dart.
+    func handleAlarmKitSystemStop(_ alarmId: String) {
+        guard let record = loadScheduledAlarm(alarmId: alarmId) else {
+            emitAlarmKitStopped(alarmId)
+            return
+        }
+        let parsed = parseScheduleArgs(record)
+        let hasChallenge =
+            parsed.challengeType == "scan" || parsed.challengeType == "math"
+        let rearmKey = "snapwake_alarmkit_rearm_\(alarmId)"
+        let rearmCount = UserDefaults.standard.integer(forKey: rearmKey)
+        guard hasChallenge, rearmCount < 12 else {
+            UserDefaults.standard.removeObject(forKey: rearmKey)
+            emitAlarmKitStopped(alarmId)
+            return
+        }
+        UserDefaults.standard.set(rearmCount + 1, forKey: rearmKey)
+
+        let soundPath = record["soundPath"] as? String
+        let soundName = alarmKitSoundName(
+            soundId: parsed.soundId,
+            soundPath: soundPath
+        )
+        let nowMillis = Int64(Date().timeIntervalSince1970 * 1000.0)
+        // One-shot alarms get a fresh near-future trigger; repeating alarms
+        // keep their weekly schedule (the relative schedule ignores this).
+        let triggerAt = parsed.repeatDays.isEmpty
+            ? nowMillis + 5000
+            : parsed.triggerAtMillis
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            Task { @MainActor in
+                _ = await AlarmKitScheduler.shared.scheduleAlarm(
+                    alarmId: alarmId,
+                    title: parsed.title,
+                    challengeType: parsed.challengeType,
+                    targetName: parsed.targetName,
+                    soundId: parsed.soundId,
+                    soundPath: soundPath,
+                    hour: parsed.hour,
+                    minute: parsed.minute,
+                    repeatDays: parsed.repeatDays,
+                    triggerAtMillis: triggerAt,
+                    soundName: soundName
+                )
+            }
+        } else {
+            emitAlarmKitStopped(alarmId)
+        }
+        #else
+        emitAlarmKitStopped(alarmId)
+        #endif
+    }
+
     /// If an AlarmKit alarm is currently firing (e.g. the user tapped its
     /// "Open" button or the app launched while it alerted), hand off to the
     /// in-app ringing flow: restore the record, take over audio, and stop the
@@ -283,6 +340,9 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         }
 
         saveScheduledAlarm(alarmId: alarmId, record: args)
+        UserDefaults.standard.removeObject(
+            forKey: "snapwake_alarmkit_rearm_\(alarmId)"
+        )
         clearPendingRequests(for: alarmId)
         let parsed = parseScheduleArgs(args)
 
@@ -295,17 +355,22 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
                     completion(false)
                     return
                 }
+                let soundPath = args["soundPath"] as? String
                 let scheduled = await AlarmKitScheduler.shared.scheduleAlarm(
                     alarmId: alarmId,
                     title: parsed.title,
                     challengeType: parsed.challengeType,
                     targetName: parsed.targetName,
                     soundId: parsed.soundId,
-                    soundPath: args["soundPath"] as? String,
+                    soundPath: soundPath,
                     hour: parsed.hour,
                     minute: parsed.minute,
                     repeatDays: parsed.repeatDays,
-                    triggerAtMillis: parsed.triggerAtMillis
+                    triggerAtMillis: parsed.triggerAtMillis,
+                    soundName: alarmKitSoundName(
+                        soundId: parsed.soundId,
+                        soundPath: soundPath
+                    )
                 )
                 if scheduled {
                     completion(true)
@@ -486,6 +551,9 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
 
     private func cancelAlarm(alarmId: String) {
         removeScheduledAlarm(alarmId: alarmId)
+        UserDefaults.standard.removeObject(
+            forKey: "snapwake_alarmkit_rearm_\(alarmId)"
+        )
         clearPendingRequests(for: alarmId)
         cancelFollowUpReminders(alarmId: alarmId)
         #if canImport(AlarmKit)
@@ -612,12 +680,35 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         return nil
     }
 
+    /// Resolves the AlarmKit alert sound to a file name inside
+    /// `Library/Sounds` (or nil for the system default). Custom ringtones are
+    /// copied from their app-support file; builtins come from the Flutter
+    /// asset bundle.
+    private func alarmKitSoundName(soundId: String?, soundPath: String?) -> String? {
+        if let soundPath, !soundPath.isEmpty {
+            let sourceUrl = URL(fileURLWithPath: soundPath)
+            let filename = sourceUrl.lastPathComponent
+            return ensureFileInLibrarySounds(sourceUrl: sourceUrl, filename: filename)
+                ? filename
+                : nil
+        }
+        let filename = bundledSoundFilename(for: soundId)
+        return ensureSoundInLibrarySounds(filename: filename) ? filename : nil
+    }
+
     /// Copies the requested Flutter audio asset into `Library/Sounds/` so iOS
     /// `UNNotificationSound` can play it directly from the single Flutter asset
     /// source without duplicating WAVs inside `Runner.app`.
     private func ensureSoundInLibrarySounds(filename: String) -> Bool {
-        guard let sourceUrl = flutterAssetUrl(for: filename),
-              let libraryDir = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first else {
+        guard let sourceUrl = flutterAssetUrl(for: filename) else { return false }
+        return ensureFileInLibrarySounds(sourceUrl: sourceUrl, filename: filename)
+    }
+
+    /// Copies [sourceUrl] into `Library/Sounds/[filename]`, returning whether
+    /// the file is (now) present there. Used by both UNNotification sounds
+    /// and AlarmKit `AlertSound.named`.
+    private func ensureFileInLibrarySounds(sourceUrl: URL, filename: String) -> Bool {
+        guard let libraryDir = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first else {
             return false
         }
         let soundsDir = libraryDir.appendingPathComponent("Sounds", isDirectory: true)

@@ -30,6 +30,7 @@ class AlarmOverviewScreen extends StatelessWidget {
 
     return MaxWidth(
       child: Scaffold(
+        extendBodyBehindAppBar: true,
         appBar: AppBar(
           actions: [
             if (kDebugMode)

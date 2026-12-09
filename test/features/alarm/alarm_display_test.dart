@@ -69,10 +69,7 @@ void main() {
     });
 
     test('formats days and hours', () {
-      expect(
-        formatAlarmCountdown(const Duration(days: 2, hours: 4)),
-        '2d 4h',
-      );
+      expect(formatAlarmCountdown(const Duration(days: 2, hours: 4)), '2d 4h');
     });
 
     test('returns empty for negative durations', () {

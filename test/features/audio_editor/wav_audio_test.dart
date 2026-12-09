@@ -19,12 +19,8 @@ Uint8List _buildWav({
   final out = BytesBuilder(copy: false);
   void ascii(String s) => out.add(s.codeUnits);
   void u16(int v) => out.add([v & 0xFF, (v >> 8) & 0xFF]);
-  void u32(int v) => out.add([
-    v & 0xFF,
-    (v >> 8) & 0xFF,
-    (v >> 16) & 0xFF,
-    (v >> 24) & 0xFF,
-  ]);
+  void u32(int v) =>
+      out.add([v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF]);
 
   ascii('RIFF');
   u32(36 + dataLength);
@@ -70,10 +66,7 @@ void main() {
 
     test('returns null for non-WAV bytes', () {
       expect(WavAudio.parse(Uint8List.fromList([1, 2, 3])), isNull);
-      expect(
-        WavAudio.parse(Uint8List.fromList('ID3'.codeUnits)),
-        isNull,
-      );
+      expect(WavAudio.parse(Uint8List.fromList('ID3'.codeUnits)), isNull);
     });
   });
 
@@ -107,9 +100,8 @@ void main() {
       expect(result.bytes.length, lessThan(bytes.length));
 
       // RIFF size = file size - 8
-      final riffSize = ByteData.sublistView(
-        result.bytes,
-      ).getUint32(4, Endian.little);
+      final riffSize = ByteData.sublistView(result.bytes)
+          .getUint32(4, Endian.little);
       expect(riffSize, result.bytes.length - 8);
     });
 
@@ -118,12 +110,7 @@ void main() {
       final info = WavAudio.parse(bytes)!;
 
       expect(
-        () => WavAudio.trim(
-          bytes,
-          info,
-          startSeconds: 0.5,
-          endSeconds: 0.5,
-        ),
+        () => WavAudio.trim(bytes, info, startSeconds: 0.5, endSeconds: 0.5),
         throwsArgumentError,
       );
     });

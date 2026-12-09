@@ -37,9 +37,7 @@ class RegisteredObjectRepository {
     required AlarmRepository alarmRepository,
     List<AlarmChallenge> draftChallenges = const [],
   }) async {
-    final collected = <AlarmScanChallenge>[
-      ...getSavedObjects(),
-    ];
+    final collected = <AlarmScanChallenge>[...getSavedObjects()];
 
     final alarms = await alarmRepository.getAlarms();
     for (final alarm in alarms) {
@@ -82,10 +80,9 @@ class RegisteredObjectRepository {
 
   Future<void> saveObject(AlarmScanChallenge object) async {
     final current = deduplicateObjects([...getSavedObjects(), object]);
-    await _storageService.setValue(
-      _storageKey,
-      [for (final item in current) item.toJson()],
-    );
+    await _storageService.setValue(_storageKey, [
+      for (final item in current) item.toJson(),
+    ]);
   }
 
   Future<void> deleteObject(AlarmScanChallenge object) async {
@@ -98,9 +95,8 @@ class RegisteredObjectRepository {
                     object.name.trim().toLowerCase() &&
                 item.primaryReferenceImageBase64 == primary),
       );
-    await _storageService.setValue(
-      _storageKey,
-      [for (final item in current) item.toJson()],
-    );
+    await _storageService.setValue(_storageKey, [
+      for (final item in current) item.toJson(),
+    ]);
   }
 }

@@ -106,12 +106,7 @@ final class RingtoneLoaded extends RingtoneState {
   }
 
   @override
-  List<Object?> get props => [
-    ringtones,
-    defaultRingtoneId,
-    isMutating,
-    error,
-  ];
+  List<Object?> get props => [ringtones, defaultRingtoneId, isMutating, error];
 }
 
 final class RingtoneFailure extends RingtoneState {
@@ -138,10 +133,7 @@ class RingtoneBloc extends Bloc<RingtoneEvent, RingtoneState> {
 
   final RingtoneRepository _repository;
 
-  Future<void> _onStarted(
-    RingtoneStarted event,
-    Emitter<RingtoneState> emit,
-  ) {
+  Future<void> _onStarted(RingtoneStarted event, Emitter<RingtoneState> emit) {
     return _load(emit);
   }
 
@@ -159,9 +151,7 @@ class RingtoneBloc extends Bloc<RingtoneEvent, RingtoneState> {
       final defaultId =
           storedDefault ?? (ringtones.isEmpty ? '' : ringtones.first.id);
       if (isClosed) return;
-      emit(
-        RingtoneLoaded(ringtones: ringtones, defaultRingtoneId: defaultId),
-      );
+      emit(RingtoneLoaded(ringtones: ringtones, defaultRingtoneId: defaultId));
     } catch (error) {
       if (isClosed) return;
       emit(RingtoneFailure(error));

@@ -97,8 +97,7 @@ void main() {
     bloc.add(const AlarmEditChallengesChanged([challenge]));
 
     final ready = await bloc.stream.firstWhere(
-      (state) =>
-          state is AlarmEditReady && state.alarm.challenges.length == 1,
+      (state) => state is AlarmEditReady && state.alarm.challenges.length == 1,
     ) as AlarmEditReady;
 
     expect(ready.alarm.challenges.single, challenge);

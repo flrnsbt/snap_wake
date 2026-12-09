@@ -63,42 +63,48 @@ void main() {
     expect(calls, contains('openFullScreenIntentSettings'));
   });
 
-  test('iOS checks notifications, timeSensitive, and camera natively', () async {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (MethodCall call) async {
-          return switch (call.method) {
-            'checkCapabilities' => <String, Object>{
-              'notifications': true,
-              'exactAlarm': true,
-              'fullScreenIntent': true,
-              'ignoreBatteryOptimizations': true,
-              'camera': false,
-              'timeSensitiveNotifications': true,
-            },
-            'requestNotifications' => true,
-            'requestCamera' => true,
-            _ => null,
-          };
-        });
+  test(
+    'iOS checks notifications, timeSensitive, and camera natively',
+    () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (MethodCall call) async {
+            return switch (call.method) {
+              'checkCapabilities' => <String, Object>{
+                'notifications': true,
+                'exactAlarm': true,
+                'fullScreenIntent': true,
+                'ignoreBatteryOptimizations': true,
+                'camera': false,
+                'timeSensitiveNotifications': true,
+              },
+              'requestNotifications' => true,
+              'requestCamera' => true,
+              _ => null,
+            };
+          });
 
-    final service = PermissionService(
-      platformOverride: TargetPlatform.iOS,
-      isWebOverride: false,
-    );
+      final service = PermissionService(
+        platformOverride: TargetPlatform.iOS,
+        isWebOverride: false,
+      );
 
-    final caps = await service.getCapabilities();
-    expect(caps.notificationsGranted, isTrue);
-    expect(caps.timeSensitiveNotificationsGranted, isTrue);
-    expect(caps.cameraGranted, isFalse);
-    expect(await service.requestNotificationPermission(), isTrue);
-    expect(await service.requestCameraPermission(), isTrue);
-  });
+      final caps = await service.getCapabilities();
+      expect(caps.notificationsGranted, isTrue);
+      expect(caps.timeSensitiveNotificationsGranted, isTrue);
+      expect(caps.cameraGranted, isFalse);
+      expect(await service.requestNotificationPermission(), isTrue);
+      expect(await service.requestCameraPermission(), isTrue);
+    },
+  );
 
-  test('Web returns unsupported capabilities without invoking channels', () async {
-    final service = PermissionService(isWebOverride: true);
-    final caps = await service.getCapabilities();
-    expect(caps, const SystemCapabilities.unsupported());
-    expect(await service.requestNotificationPermission(), isFalse);
-    expect(await service.canScheduleExactAlarms(), isFalse);
-  });
+  test(
+    'Web returns unsupported capabilities without invoking channels',
+    () async {
+      final service = PermissionService(isWebOverride: true);
+      final caps = await service.getCapabilities();
+      expect(caps, const SystemCapabilities.unsupported());
+      expect(await service.requestNotificationPermission(), isFalse);
+      expect(await service.canScheduleExactAlarms(), isFalse);
+    },
+  );
 }

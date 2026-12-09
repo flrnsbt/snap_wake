@@ -35,7 +35,7 @@ class SnapWake extends StatelessWidget {
     required this.permissionService,
     required this.alarmScheduler,
     required this.alarmAudioService,
-   required  this.alarmCoordinator,
+    required this.alarmCoordinator,
   });
 
   final GoRouter routerConfig;

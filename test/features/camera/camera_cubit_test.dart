@@ -181,9 +181,7 @@ void main() {
     buildBloc();
 
     bloc.add(const CameraStarted());
-    final state = await bloc.stream.firstWhere(
-      (s) => s is CameraReady,
-    );
+    final state = await bloc.stream.firstWhere((s) => s is CameraReady);
 
     expect(state, isA<CameraReady>());
     expect((state as CameraReady).isClassifying, isFalse);
@@ -196,9 +194,7 @@ void main() {
     cameraService.initializeShouldFail = true;
 
     bloc.add(const CameraStarted());
-    final state = await bloc.stream.firstWhere(
-      (s) => s is CameraFailure,
-    );
+    final state = await bloc.stream.firstWhere((s) => s is CameraFailure);
 
     expect(state, isA<CameraFailure>());
   });
@@ -208,9 +204,8 @@ void main() {
     classifier.initializeShouldFail = true;
 
     bloc.add(const CameraStarted());
-    final state = await bloc.stream.firstWhere(
-      (s) => s is CameraReady,
-    ) as CameraReady;
+    final state =
+        await bloc.stream.firstWhere((s) => s is CameraReady) as CameraReady;
 
     expect(state.classifierAvailable, isFalse);
     expect(state.isLive, isFalse);
@@ -264,23 +259,29 @@ void main() {
     expect(cameraService.streamListener, isNotNull);
   });
 
-  test('CameraSwitchRequested switches camera and restarts live stream', () async {
-    buildBloc();
-    cameraService.fakeIsInitialized = true;
-    cameraService.fakeSupportsStreaming = true;
-    cameraService.fakeHasMultipleCameras = true;
+  test(
+    'CameraSwitchRequested switches camera and restarts live stream',
+    () async {
+      buildBloc();
+      cameraService.fakeIsInitialized = true;
+      cameraService.fakeSupportsStreaming = true;
+      cameraService.fakeHasMultipleCameras = true;
 
-    bloc.add(const CameraStarted());
-    await bloc.stream.firstWhere((s) => s is CameraReady);
+      bloc.add(const CameraStarted());
+      await bloc.stream.firstWhere((s) => s is CameraReady);
 
-    bloc.add(const CameraSwitchRequested());
-    final switched = await bloc.stream.firstWhere(
-      (s) => s is CameraReady && !s.isSwitching && cameraService.switchCalls == 1,
-    ) as CameraReady;
+      bloc.add(const CameraSwitchRequested());
+      final switched = await bloc.stream.firstWhere(
+        (s) =>
+            s is CameraReady &&
+            !s.isSwitching &&
+            cameraService.switchCalls == 1,
+      ) as CameraReady;
 
-    expect(switched.isLive, isTrue);
-    expect(cameraService.streamListener, isNotNull);
-  });
+      expect(switched.isLive, isTrue);
+      expect(cameraService.streamListener, isNotNull);
+    },
+  );
 
   test('capture stores the photo and its predictions', () async {
     buildBloc();

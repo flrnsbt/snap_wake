@@ -74,11 +74,7 @@ void main() {
         referenceImageBase64: 'aGVsbG8=',
         detectedLabel: 'mug',
       );
-      const alarm = AlarmConfig(
-        hour: 7,
-        minute: 30,
-        challenges: [challenge],
-      );
+      const alarm = AlarmConfig(hour: 7, minute: 30, challenges: [challenge]);
 
       final restored = AlarmConfig.fromJson(alarm.toJson());
 
@@ -86,38 +82,37 @@ void main() {
       expect(restored, alarm);
     });
 
-    test('round-trips multi-shot scan challenge with embeddings through JSON', () {
-      const challenge = AlarmScanChallenge(
-        id: 'scan_multi',
-        name: 'Coffee mug',
-        referenceImageBase64: 'c2hvdDE=',
-        referenceImagesBase64: ['c2hvdDE=', 'c2hvdDI=', 'c2hvdDM='],
-        referenceEmbeddings: [
-          [0.1, 0.2],
-          [0.3, 0.4],
-          [0.5, 0.6],
-        ],
-        detectedLabel: 'mug',
-      );
-      const alarm = AlarmConfig(
-        hour: 8,
-        minute: 15,
-        challenges: [challenge],
-      );
+    test(
+      'round-trips multi-shot scan challenge with embeddings through JSON',
+      () {
+        const challenge = AlarmScanChallenge(
+          id: 'scan_multi',
+          name: 'Coffee mug',
+          referenceImageBase64: 'c2hvdDE=',
+          referenceImagesBase64: ['c2hvdDE=', 'c2hvdDI=', 'c2hvdDM='],
+          referenceEmbeddings: [
+            [0.1, 0.2],
+            [0.3, 0.4],
+            [0.5, 0.6],
+          ],
+          detectedLabel: 'mug',
+        );
+        const alarm = AlarmConfig(hour: 8, minute: 15, challenges: [challenge]);
 
-      final restored = AlarmConfig.fromJson(alarm.toJson());
-      final restoredChallenge =
-          restored.challenges.single as AlarmScanChallenge;
+        final restored = AlarmConfig.fromJson(alarm.toJson());
+        final restoredChallenge =
+            restored.challenges.single as AlarmScanChallenge;
 
-      expect(restoredChallenge.shotCount, 3);
-      expect(restoredChallenge.effectiveReferenceImagesBase64, [
-        'c2hvdDE=',
-        'c2hvdDI=',
-        'c2hvdDM=',
-      ]);
-      expect(restoredChallenge.referenceEmbeddings, hasLength(3));
-      expect(restored, alarm);
-    });
+        expect(restoredChallenge.shotCount, 3);
+        expect(restoredChallenge.effectiveReferenceImagesBase64, [
+          'c2hvdDE=',
+          'c2hvdDI=',
+          'c2hvdDM=',
+        ]);
+        expect(restoredChallenge.referenceEmbeddings, hasLength(3));
+        expect(restored, alarm);
+      },
+    );
 
     test('round-trips ringtone and vibration through JSON', () {
       const alarm = AlarmConfig(
@@ -168,11 +163,7 @@ void main() {
         'challenges': [
           {'type': 'unknown'},
           'not-a-map',
-          {
-            'type': 'scan',
-            'id': 'scan_1',
-            'referenceImageBase64': 'aGVsbG8=',
-          },
+          {'type': 'scan', 'id': 'scan_1', 'referenceImageBase64': 'aGVsbG8='},
           {'type': 'scan', 'id': 'missing-image'},
         ],
       });

@@ -125,9 +125,8 @@ class _ScanOverlayFrameState extends State<ScanOverlayFrame>
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(
-                                0xFF22C55E,
-                              ).withValues(alpha: 0.5),
+                              color: const Color(0xFF22C55E)
+                                  .withValues(alpha: 0.5),
                               blurRadius: 24,
                               spreadRadius: 4,
                             ),
@@ -209,11 +208,7 @@ class _ScanOverlayPainter extends CustomPainter {
 
     final accentColor = verified
         ? _matchGreen
-        : Color.lerp(
-            _scanCyan,
-            _matchGreen,
-            matchProgress.clamp(0.0, 1.0),
-          )!;
+        : Color.lerp(_scanCyan, _matchGreen, matchProgress.clamp(0.0, 1.0))!;
 
     // 2. Subtle inner hairline border & optional faint alignment cross.
     canvas.drawRRect(
@@ -231,9 +226,13 @@ class _ScanOverlayPainter extends CustomPainter {
       canvas.save();
       canvas.clipRRect(rRect);
 
-      final beamY = windowRect.top + 18 + (windowRect.height - 36) * scanProgress;
+      final beamY =
+          windowRect.top + 18 + (windowRect.height - 36) * scanProgress;
       const trailHeight = 44.0;
-      final trailTop = (beamY - trailHeight).clamp(windowRect.top, windowRect.bottom);
+      final trailTop = (beamY - trailHeight).clamp(
+        windowRect.top,
+        windowRect.bottom,
+      );
       final trailRect = Rect.fromLTRB(
         windowRect.left,
         trailTop,

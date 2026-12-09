@@ -101,14 +101,12 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: ShadButton.outline(
+                        expands: true,
                         onPressed: () => _answer(option),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: Text(
-                            '$option',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.h3,
-                          ),
+                        child: Text(
+                          '$option',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.h3,
                         ),
                       ),
                     ),

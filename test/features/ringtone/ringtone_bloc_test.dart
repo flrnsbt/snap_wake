@@ -66,19 +66,22 @@ void main() {
     return state as RingtoneLoaded;
   }
 
-  test('loads built-in ringtones and falls back to the first as default', () async {
-    repository = FakeRingtoneRepository();
-    bloc = RingtoneBloc(ringtoneRepository: repository)
-      ..add(const RingtoneStarted());
+  test(
+    'loads built-in ringtones and falls back to the first as default',
+    () async {
+      repository = FakeRingtoneRepository();
+      bloc = RingtoneBloc(ringtoneRepository: repository)
+        ..add(const RingtoneStarted());
 
-    final state = await bloc.stream.firstWhere(
-      (state) => state is RingtoneLoaded,
-    ) as RingtoneLoaded;
+      final state = await bloc.stream.firstWhere(
+        (state) => state is RingtoneLoaded,
+      ) as RingtoneLoaded;
 
-    expect(state.ringtones, hasLength(2));
-    expect(state.defaultRingtoneId, 'builtin_classic');
-    expect(state.defaultRingtone?.name, 'Classic');
-  });
+      expect(state.ringtones, hasLength(2));
+      expect(state.defaultRingtoneId, 'builtin_classic');
+      expect(state.defaultRingtone?.name, 'Classic');
+    },
+  );
 
   test('uses the stored default when set', () async {
     repository = FakeRingtoneRepository()..defaultID = 'builtin_chime';
@@ -128,9 +131,7 @@ void main() {
       ..add(const RingtoneStarted());
     await bloc.stream.firstWhere((state) => state is RingtoneLoaded);
 
-    bloc.add(
-      RingtoneCustomAdded(name: 'Temp', bytes: Uint8List.fromList([9])),
-    );
+    bloc.add(RingtoneCustomAdded(name: 'Temp', bytes: Uint8List.fromList([9])));
     await bloc.stream.firstWhere(
       (state) =>
           state is RingtoneLoaded &&

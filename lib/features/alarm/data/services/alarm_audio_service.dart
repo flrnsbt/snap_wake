@@ -7,10 +7,7 @@ class AlarmAudioService {
 
   final AlarmScheduler _scheduler;
 
-  Future<bool> startRingingAudio({
-    required String alarmId,
-    String? soundId,
-  }) {
+  Future<bool> startRingingAudio({required String alarmId, String? soundId}) {
     return _scheduler.startRingingAudio(alarmId: alarmId, soundId: soundId);
   }
 

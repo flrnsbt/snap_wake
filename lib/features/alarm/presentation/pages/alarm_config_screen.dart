@@ -137,14 +137,11 @@ class _AlarmConfigBody extends StatelessWidget {
                           ),
                         _ConfigSectionCard(
                           title: localizations.alarmTimeLabel,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 16,
-                            children: [
-                              _AlarmTimeButton(alarm: alarm),
-                              _AlarmLabelField(alarm: alarm),
-                            ],
-                          ),
+                          child: _AlarmTimeButton(alarm: alarm),
+                        ),
+                        _ConfigSectionCard(
+                          title: localizations.alarmLabel,
+                          child: _AlarmLabelField(alarm: alarm),
                         ),
                         _ConfigSectionCard(
                           title: localizations.alarmRepeatLabel,
@@ -156,6 +153,16 @@ class _AlarmConfigBody extends StatelessWidget {
                         ),
                         _ConfigSectionCard(
                           title: localizations.alarmChallengesLabel,
+                          titleTrailing: ShadButton.outline(
+                            size: ShadButtonSize.sm,
+                            onPressed: () =>
+                                _AlarmChallengesField._addChallenge(
+                                  context,
+                                  alarm,
+                                ),
+                            leading: const Icon(LucideIcons.plus),
+                            child: Text(localizations.alarmAddChallenge),
+                          ),
                           child: _AlarmChallengesField(alarm: alarm),
                         ),
                         _ConfigSectionCard(
@@ -200,22 +207,14 @@ class _AlarmLabelField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final localizations = context.tr;
-    final theme = ShadTheme.of(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 6,
-      children: [
-        Text(localizations.alarmLabel, style: theme.textTheme.small),
-        ShadInput(
-          key: ValueKey('alarm-label-${alarm.uID}'),
-          initialValue: alarm.label,
-          placeholder: Text(localizations.alarmLabelHint),
-          onChanged: (label) {
-            context.read<AlarmEditBloc>().add(AlarmEditLabelChanged(label));
-          },
-        ),
-      ],
+    return ShadInput(
+      key: ValueKey('alarm-label-${alarm.uID}'),
+      initialValue: alarm.label,
+      placeholder: Text(localizations.alarmLabelHint),
+      onChanged: (label) {
+        context.read<AlarmEditBloc>().add(AlarmEditLabelChanged(label));
+      },
     );
   }
 }
@@ -250,12 +249,42 @@ class _AlarmTimeButton extends StatelessWidget {
     return Column(
       spacing: 8,
       children: [
-        SizedBox(
-          width: double.infinity,
-          child: ShadButton.outline(
-            onPressed: () => _pickTime(context),
-            leading: const Icon(LucideIcons.clock),
-            child: Text(time, style: theme.textTheme.h2),
+        Material(
+          color: theme.colorScheme.card,
+          borderRadius: theme.radius,
+          child: InkWell(
+            onTap: () => _pickTime(context),
+            borderRadius: theme.radius,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+              decoration: BoxDecoration(
+                border: Border.all(color: theme.colorScheme.border),
+                borderRadius: theme.radius,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    LucideIcons.clock,
+                    size: 28,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      time,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.h2,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    color: theme.colorScheme.mutedForeground,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
         Center(
@@ -271,16 +300,29 @@ class _AlarmTimeButton extends StatelessWidget {
 
 /// Titled card used to group each alarm setting section.
 class _ConfigSectionCard extends StatelessWidget {
-  const _ConfigSectionCard({required this.title, required this.child});
+  const _ConfigSectionCard({
+    required this.title,
+    required this.child,
+    this.titleTrailing,
+  });
 
   final String title;
   final Widget child;
+  final Widget? titleTrailing;
 
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
+    final titleText = Text(title, style: theme.textTheme.large);
     return ShadCard(
-      title: Text(title, style: theme.textTheme.large),
+      title: titleTrailing == null
+          ? titleText
+          : Row(
+              children: [
+                Expanded(child: titleText),
+                titleTrailing!,
+              ],
+            ),
       child: Padding(padding: const EdgeInsets.only(top: 12), child: child),
     );
   }
@@ -772,15 +814,6 @@ class _AlarmChallengesField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 6,
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: ShadButton.outline(
-            size: ShadButtonSize.sm,
-            onPressed: () => _addChallenge(context, alarm),
-            leading: const Icon(LucideIcons.plus),
-            child: Text(localizations.alarmAddChallenge),
-          ),
-        ),
         if (alarm.challenges.isEmpty)
           Text(
             localizations.alarmChallengesEmpty,
@@ -811,14 +844,14 @@ class _AlarmChallengesField extends StatelessWidget {
     );
   }
 
-  void _updateChallenges(
+  static void _updateChallenges(
     BuildContext context,
     List<AlarmChallenge> challenges,
   ) {
     context.read<AlarmEditBloc>().add(AlarmEditChallengesChanged(challenges));
   }
 
-  Future<void> _testScanChallenge(
+  static Future<void> _testScanChallenge(
     BuildContext context,
     AlarmScanChallenge challenge,
   ) async {
@@ -831,7 +864,7 @@ class _AlarmChallengesField extends StatelessWidget {
     );
   }
 
-  Future<void> _testMathChallenge(
+  static Future<void> _testMathChallenge(
     BuildContext context,
     AlarmMathChallenge challenge,
   ) async {
@@ -844,8 +877,11 @@ class _AlarmChallengesField extends StatelessWidget {
     );
   }
 
-  Future<void> _addChallenge(BuildContext context, AlarmConfig alarm) async {
-    final type = await _showChallengePicker(context);
+  static Future<void> _addChallenge(
+    BuildContext context,
+    AlarmConfig alarm,
+  ) async {
+    final type = await _AlarmChallengesField._showChallengePicker(context);
     if (type == AlarmMathChallenge.typeValue) {
       if (!context.mounted) return;
       _updateChallenges(context, [
@@ -901,7 +937,9 @@ class _AlarmChallengesField extends StatelessWidget {
     _updateChallenges(context, [...alarm.challenges, selectedChallenge]);
   }
 
-  RegisteredObjectRepository? _optionalRegisteredRepo(BuildContext context) {
+  static RegisteredObjectRepository? _optionalRegisteredRepo(
+    BuildContext context,
+  ) {
     try {
       return context.read<RegisteredObjectRepository>();
     } catch (_) {
@@ -909,7 +947,7 @@ class _AlarmChallengesField extends StatelessWidget {
     }
   }
 
-  Future<List<AlarmScanChallenge>> _loadRegisteredObjects(
+  static Future<List<AlarmScanChallenge>> _loadRegisteredObjects(
     BuildContext context,
     AlarmConfig alarm,
     RegisteredObjectRepository? registeredRepo,
@@ -939,7 +977,7 @@ class _AlarmChallengesField extends StatelessWidget {
   /// Shows available registered objects or lets the user scan a new one.
   /// Returns `(true, null)` to scan a new object, or `(false, picked)` to reuse
   /// an existing registered item.
-  Future<(bool, AlarmScanChallenge?)?> _showRegisteredObjectPicker(
+  static Future<(bool, AlarmScanChallenge?)?> _showRegisteredObjectPicker(
     BuildContext context,
     List<AlarmScanChallenge> objects,
     RegisteredObjectRepository? registeredRepo,
@@ -960,7 +998,7 @@ class _AlarmChallengesField extends StatelessWidget {
 
   /// Shows the challenge type picker as a centered dialog on wide screens
   /// (desktop/web) and a bottom sheet everywhere else.
-  Future<String?> _showChallengePicker(BuildContext context) {
+  static Future<String?> _showChallengePicker(BuildContext context) {
     return showAppAdaptiveDialog<String>(
       context: context,
       contentBuilder: (_) => const _ChallengePickerContent(),

@@ -323,9 +323,7 @@ class AlarmEditBloc extends Bloc<AlarmEditEvent, AlarmEditState> {
 
     emit(
       currentState.copyWith(
-        alarm: currentState.alarm.copyWith(
-          vibrationPatternId: event.patternId,
-        ),
+        alarm: currentState.alarm.copyWith(vibrationPatternId: event.patternId),
       ),
     );
   }

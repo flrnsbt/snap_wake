@@ -5,7 +5,8 @@ import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/utils/app_dialogs.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shadcn_ui/shadcn_ui.dart' show ShadApp, ShadButton, ShadDialog, ShadSheet;
+import 'package:shadcn_ui/shadcn_ui.dart'
+    show ShadApp, ShadButton, ShadDialog, ShadSheet;
 
 Widget _wrapWithApp(Widget child) {
   return ShadApp(
@@ -57,48 +58,49 @@ void main() {
     );
   });
 
-  testWidgets('showAppConfirmDialog returns true on confirm and false on cancel', (
-    tester,
-  ) async {
-    bool? result;
+  testWidgets(
+    'showAppConfirmDialog returns true on confirm and false on cancel',
+    (tester) async {
+      bool? result;
 
-    await tester.pumpWidget(
-      _wrapWithApp(
-        Scaffold(
-          body: Builder(
-            builder: (context) => Center(
-              child: ShadButton(
-                onPressed: () async {
-                  result = await showAppConfirmDialog(
-                    context: context,
-                    title: 'Delete item',
-                    description: 'Are you sure?',
-                    confirmLabel: 'Confirm',
-                    destructive: true,
-                  );
-                },
-                child: const Text('Prompt'),
+      await tester.pumpWidget(
+        _wrapWithApp(
+          Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: ShadButton(
+                  onPressed: () async {
+                    result = await showAppConfirmDialog(
+                      context: context,
+                      title: 'Delete item',
+                      description: 'Are you sure?',
+                      confirmLabel: 'Confirm',
+                      destructive: true,
+                    );
+                  },
+                  child: const Text('Prompt'),
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('Prompt'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Prompt'));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(BackdropFilter), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(result, isFalse);
+      expect(find.byType(BackdropFilter), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(result, isFalse);
 
-    await tester.tap(find.text('Prompt'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Confirm'));
-    await tester.pumpAndSettle();
-    expect(result, isTrue);
-  });
+      await tester.tap(find.text('Prompt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(result, isTrue);
+    },
+  );
 
   testWidgets('showAppAdaptiveDialog adapts between dialog and bottom sheet', (
     tester,

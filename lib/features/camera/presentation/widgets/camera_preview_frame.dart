@@ -31,10 +31,9 @@ class CameraPreviewFrame extends StatelessWidget {
     final isDevicePortrait =
         MediaQuery.orientationOf(context) == Orientation.portrait;
     final sensorRatio = active.value.aspectRatio;
-    final displayRatio =
-        isMobile && isDevicePortrait && sensorRatio > 1
-            ? 1 / sensorRatio
-            : sensorRatio;
+    final displayRatio = isMobile && isDevicePortrait && sensorRatio > 1
+        ? 1 / sensorRatio
+        : sensorRatio;
 
     const previewHeight = 1000.0;
     final previewWidth = previewHeight * displayRatio;

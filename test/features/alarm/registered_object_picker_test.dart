@@ -44,8 +44,7 @@ class _FakeRingtoneRepository implements RingtoneRepository {
     required Uint8List bytes,
     int? trimStartMs,
     int? trimEndMs,
-  }) async =>
-      Ringtone(id: 'custom_$name', name: name, isCustom: true);
+  }) async => Ringtone(id: 'custom_$name', name: name, isCustom: true);
 
   @override
   Future<Uint8List> audioBytes(Ringtone ringtone) async => Uint8List(0);
@@ -58,8 +57,8 @@ class _FakeRingtoneRepository implements RingtoneRepository {
 
   @override
   Future<List<Ringtone>> getRingtones() async => const [
-        Ringtone(id: 'builtin_classic', name: 'Classic'),
-      ];
+    Ringtone(id: 'builtin_classic', name: 'Classic'),
+  ];
 
   @override
   Future<void> setDefaultRingtone(String? id) async {}
@@ -69,43 +68,40 @@ void main() {
   String sampleBase64() =>
       base64Encode(img.encodeJpg(img.Image(width: 4, height: 4)));
 
-  test(
-    'RegisteredObjectRepository collects and deduplicates objects across saved items and alarms',
-    () async {
-      final imgA = sampleBase64();
-      final storage = _InMemoryStorageService();
-      final registeredRepo = RegisteredObjectRepository(storage);
+  test('RegisteredObjectRepository collects and deduplicates objects across saved items and alarms', () async {
+    final imgA = sampleBase64();
+    final storage = _InMemoryStorageService();
+    final registeredRepo = RegisteredObjectRepository(storage);
 
-      final savedSingle = AlarmScanChallenge(
-        id: 'saved_1',
-        name: 'Coffee mug',
-        referenceImageBase64: imgA,
-      );
-      await registeredRepo.saveObject(savedSingle);
+    final savedSingle = AlarmScanChallenge(
+      id: 'saved_1',
+      name: 'Coffee mug',
+      referenceImageBase64: imgA,
+    );
+    await registeredRepo.saveObject(savedSingle);
 
-      final alarmMulti = AlarmScanChallenge(
-        id: 'alarm_1',
-        name: 'Coffee mug',
-        referenceImageBase64: imgA,
-        referenceImagesBase64: [imgA, imgA, imgA],
-        detectedLabel: 'mug',
-      );
-      final alarmRepo = FakeAlarmRepository([
-        AlarmConfig(hour: 7, minute: 30, challenges: [alarmMulti]),
-      ]);
+    final alarmMulti = AlarmScanChallenge(
+      id: 'alarm_1',
+      name: 'Coffee mug',
+      referenceImageBase64: imgA,
+      referenceImagesBase64: [imgA, imgA, imgA],
+      detectedLabel: 'mug',
+    );
+    final alarmRepo = FakeAlarmRepository([
+      AlarmConfig(hour: 7, minute: 30, challenges: [alarmMulti]),
+    ]);
 
-      final available = await registeredRepo.getAvailableObjects(
-        alarmRepository: alarmRepo,
-      );
+    final available = await registeredRepo.getAvailableObjects(
+      alarmRepository: alarmRepo,
+    );
 
-      expect(available, hasLength(1));
-      expect(available.single.shotCount, 3);
-      expect(available.single.detectedLabel, 'mug');
+    expect(available, hasLength(1));
+    expect(available.single.shotCount, 3);
+    expect(available.single.detectedLabel, 'mug');
 
-      await registeredRepo.deleteObject(savedSingle);
-      expect(registeredRepo.getSavedObjects(), isEmpty);
-    },
-  );
+    await registeredRepo.deleteObject(savedSingle);
+    expect(registeredRepo.getSavedObjects(), isEmpty);
+  });
 
   testWidgets(
     'AlarmConfigScreen allows picking a registered object for a challenge',

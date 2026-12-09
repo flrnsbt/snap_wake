@@ -140,10 +140,12 @@ class ObjectEmbeddingService {
       throw StateError('ObjectEmbeddingService is not initialized.');
     }
 
-    final inputTensor = await OrtValue.fromList(
-      input,
-      [1, 3, inputSize, inputSize],
-    );
+    final inputTensor = await OrtValue.fromList(input, [
+      1,
+      3,
+      inputSize,
+      inputSize,
+    ]);
 
     Map<String, OrtValue> outputs;
     try {
