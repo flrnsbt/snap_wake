@@ -521,7 +521,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanMultiAngleHintStart =>
-      'Center the object inside the frame, then start.';
+      'Center your item inside the frame, then start. Capture as many angles as possible for best recognition.';
 
   @override
   String get scanMultiAngleHintMove =>
@@ -529,7 +529,107 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanMultiAngleHintComplete =>
-      'All angles captured! Name this object to save.';
+      'Review angles & test virtual lighting before saving.';
+
+  @override
+  String scanAngleCoverageMin(int count, int min) {
+    return '$count/$min min';
+  }
+
+  @override
+  String scanAngleCoverageGood(int count) {
+    return 'Good ($count)';
+  }
+
+  @override
+  String scanAngleCoverageGreat(int count) {
+    return 'Great ($count)';
+  }
+
+  @override
+  String scanAngleCoverageMax(int count) {
+    return 'Max ($count)';
+  }
+
+  @override
+  String scanDoneAction(int count) {
+    return 'Done ($count)';
+  }
+
+  @override
+  String get scanAddMoreAngles => 'Add angles';
+
+  @override
+  String get scanSaveObject => 'Save object';
+
+  @override
+  String get scanSavingEmbeddings => 'Generating virtual lighting & angles…';
+
+  @override
+  String get scanGuidanceMoveToNewAngle =>
+      'Rotate or move around to a new angle';
+
+  @override
+  String scanEncourageMoreAngles(int current, int max) {
+    return 'Nice! Keep turning for more angles ($current/$max) or tap Done.';
+  }
+
+  @override
+  String get scanDefaultObjectName => 'My object';
+
+  @override
+  String get scanVirtualLabTitle => 'Virtual light & environment';
+
+  @override
+  String scanVirtualLabSubtitle(int count) {
+    return '$count virtual lighting & background variations will be trained';
+  }
+
+  @override
+  String get scanVirtualPresetOriginal => 'Original';
+
+  @override
+  String get scanVirtualPresetDim => 'Dim room';
+
+  @override
+  String get scanVirtualPresetLowLight => 'Low light';
+
+  @override
+  String get scanVirtualPresetBright => 'Bright';
+
+  @override
+  String get scanVirtualPresetWarm => 'Warm lamp';
+
+  @override
+  String get scanVirtualPresetCool => 'Cool light';
+
+  @override
+  String get scanVirtualPresetShadow => 'Side shadow';
+
+  @override
+  String get scanVirtualPresetIsolated => 'New background';
+
+  @override
+  String get scanVirtualBrightness => 'Brightness';
+
+  @override
+  String get scanVirtualColorTemp => 'Color temp';
+
+  @override
+  String get scanVirtualDirectional => 'Side light';
+
+  @override
+  String get scanVirtualBgIsolation => 'Background isolation';
+
+  @override
+  String get scanVirtualZoom => 'Distance / zoom';
+
+  @override
+  String get scanVirtualReset => 'Reset';
+
+  @override
+  String get scanVerifyDarkHint =>
+      'Too dark — point toward a little more light';
 
   @override
   String get scanAngleFront => 'Front view';

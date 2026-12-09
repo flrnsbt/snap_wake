@@ -1,3 +1,4 @@
+import 'package:ai_alarm/core/ml/virtual_environment_augmenter.dart';
 import 'package:equatable/equatable.dart';
 
 /// A task the user must complete to snooze the alarm.
@@ -30,9 +31,9 @@ abstract class AlarmChallenge extends Equatable {
 ///
 /// Stores one or more downscaled JPEG shots ([referenceImagesBase64]) taken
 /// from multiple angles when setting up the alarm, along with their optional
-/// pre-computed 576-dim embeddings ([referenceEmbeddings]). At runtime live
-/// camera frames are matched against these references to verify the object.
-/// [detectedLabel] is the ImageNet label suggested by the classifier.
+/// pre-computed 576-dim window embeddings ([referenceEmbeddings]), tight
+/// center-core embeddings ([centerEmbeddings]), and virtual lighting /
+/// environment augmented embeddings ([augmentedEmbeddings]).
 class AlarmScanChallenge extends AlarmChallenge {
   const AlarmScanChallenge({
     required this.id,
@@ -40,6 +41,9 @@ class AlarmScanChallenge extends AlarmChallenge {
     this.referenceImageBase64 = '',
     this.referenceImagesBase64 = const [],
     this.referenceEmbeddings = const [],
+    this.centerEmbeddings = const [],
+    this.augmentedEmbeddings = const [],
+    this.virtualEnvConfig,
     this.detectedLabel,
     this.cameraLens,
   });
@@ -51,6 +55,9 @@ class AlarmScanChallenge extends AlarmChallenge {
   final String referenceImageBase64;
   final List<String> referenceImagesBase64;
   final List<List<double>> referenceEmbeddings;
+  final List<List<double>> centerEmbeddings;
+  final List<List<double>> augmentedEmbeddings;
+  final VirtualEnvironmentConfig? virtualEnvConfig;
   final String? detectedLabel;
 
   /// Lens direction (`front`/`back`) used when the reference shots were
@@ -78,6 +85,13 @@ class AlarmScanChallenge extends AlarmChallenge {
 
   int get shotCount => effectiveReferenceImagesBase64.length;
 
+  /// Total embedding vectors stored across original angles, center cores,
+  /// and virtual lighting/environment variants.
+  int get totalEmbeddingCount =>
+      referenceEmbeddings.length +
+      centerEmbeddings.length +
+      augmentedEmbeddings.length;
+
   @override
   String get type => typeValue;
 
@@ -86,6 +100,9 @@ class AlarmScanChallenge extends AlarmChallenge {
     String? detectedLabel,
     List<String>? referenceImagesBase64,
     List<List<double>>? referenceEmbeddings,
+    List<List<double>>? centerEmbeddings,
+    List<List<double>>? augmentedEmbeddings,
+    VirtualEnvironmentConfig? virtualEnvConfig,
     String? cameraLens,
   }) {
     final nextImages = referenceImagesBase64 ?? this.referenceImagesBase64;
@@ -97,6 +114,9 @@ class AlarmScanChallenge extends AlarmChallenge {
           : referenceImageBase64,
       referenceImagesBase64: nextImages,
       referenceEmbeddings: referenceEmbeddings ?? this.referenceEmbeddings,
+      centerEmbeddings: centerEmbeddings ?? this.centerEmbeddings,
+      augmentedEmbeddings: augmentedEmbeddings ?? this.augmentedEmbeddings,
+      virtualEnvConfig: virtualEnvConfig ?? this.virtualEnvConfig,
       detectedLabel: detectedLabel ?? this.detectedLabel,
       cameraLens: cameraLens ?? this.cameraLens,
     );
@@ -113,9 +133,26 @@ class AlarmScanChallenge extends AlarmChallenge {
       if (images.isNotEmpty) 'referenceImagesBase64': images,
       if (referenceEmbeddings.isNotEmpty)
         'referenceEmbeddings': referenceEmbeddings,
+      if (centerEmbeddings.isNotEmpty) 'centerEmbeddings': centerEmbeddings,
+      if (augmentedEmbeddings.isNotEmpty)
+        'augmentedEmbeddings': augmentedEmbeddings,
+      if (virtualEnvConfig != null)
+        'virtualEnvConfig': virtualEnvConfig!.toJson(),
       'detectedLabel': detectedLabel,
       if (cameraLens != null) 'cameraLens': cameraLens,
     };
+  }
+
+  static List<List<double>> _parseEmbeddingList(Object? raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final row in raw)
+        if (row is List)
+          [
+            for (final value in row)
+              if (value is num) value.toDouble(),
+          ],
+    ];
   }
 
   factory AlarmScanChallenge.fromJson(Map<String, Object?> json) {
@@ -140,24 +177,19 @@ class AlarmScanChallenge extends AlarmChallenge {
     }
 
     final effectiveMulti = multi.isNotEmpty ? multi : [primary];
-
-    final embeddingsRaw = json['referenceEmbeddings'];
-    final embeddings = <List<double>>[
-      if (embeddingsRaw is List)
-        for (final row in embeddingsRaw)
-          if (row is List)
-            [
-              for (final value in row)
-                if (value is num) value.toDouble(),
-            ],
-    ];
+    final envRaw = json['virtualEnvConfig'];
 
     return AlarmScanChallenge(
       id: id,
       name: json['name'] is String ? json['name']! as String : '',
       referenceImageBase64: primary,
       referenceImagesBase64: effectiveMulti,
-      referenceEmbeddings: embeddings,
+      referenceEmbeddings: _parseEmbeddingList(json['referenceEmbeddings']),
+      centerEmbeddings: _parseEmbeddingList(json['centerEmbeddings']),
+      augmentedEmbeddings: _parseEmbeddingList(json['augmentedEmbeddings']),
+      virtualEnvConfig: envRaw is Map
+          ? VirtualEnvironmentConfig.fromJson(Map<String, Object?>.from(envRaw))
+          : null,
       detectedLabel: json['detectedLabel'] is String
           ? json['detectedLabel']! as String
           : null,
@@ -174,6 +206,9 @@ class AlarmScanChallenge extends AlarmChallenge {
     primaryReferenceImageBase64,
     effectiveReferenceImagesBase64,
     referenceEmbeddings,
+    centerEmbeddings,
+    augmentedEmbeddings,
+    virtualEnvConfig,
     detectedLabel,
     cameraLens,
   ];

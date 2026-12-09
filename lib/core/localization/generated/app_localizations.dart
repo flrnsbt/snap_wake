@@ -1016,7 +1016,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanMultiAngleHintStart.
   ///
   /// In en, this message translates to:
-  /// **'Center the object inside the frame, then start.'**
+  /// **'Center your item inside the frame, then start. Capture as many angles as possible for best recognition.'**
   String get scanMultiAngleHintStart;
 
   /// No description provided for @scanMultiAngleHintMove.
@@ -1028,8 +1028,176 @@ abstract class AppLocalizations {
   /// No description provided for @scanMultiAngleHintComplete.
   ///
   /// In en, this message translates to:
-  /// **'All angles captured! Name this object to save.'**
+  /// **'Review angles & test virtual lighting before saving.'**
   String get scanMultiAngleHintComplete;
+
+  /// No description provided for @scanAngleCoverageMin.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}/{min} min'**
+  String scanAngleCoverageMin(int count, int min);
+
+  /// No description provided for @scanAngleCoverageGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Good ({count})'**
+  String scanAngleCoverageGood(int count);
+
+  /// No description provided for @scanAngleCoverageGreat.
+  ///
+  /// In en, this message translates to:
+  /// **'Great ({count})'**
+  String scanAngleCoverageGreat(int count);
+
+  /// No description provided for @scanAngleCoverageMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Max ({count})'**
+  String scanAngleCoverageMax(int count);
+
+  /// No description provided for @scanDoneAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Done ({count})'**
+  String scanDoneAction(int count);
+
+  /// No description provided for @scanAddMoreAngles.
+  ///
+  /// In en, this message translates to:
+  /// **'Add angles'**
+  String get scanAddMoreAngles;
+
+  /// No description provided for @scanSaveObject.
+  ///
+  /// In en, this message translates to:
+  /// **'Save object'**
+  String get scanSaveObject;
+
+  /// No description provided for @scanSavingEmbeddings.
+  ///
+  /// In en, this message translates to:
+  /// **'Generating virtual lighting & angles…'**
+  String get scanSavingEmbeddings;
+
+  /// No description provided for @scanGuidanceMoveToNewAngle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate or move around to a new angle'**
+  String get scanGuidanceMoveToNewAngle;
+
+  /// No description provided for @scanEncourageMoreAngles.
+  ///
+  /// In en, this message translates to:
+  /// **'Nice! Keep turning for more angles ({current}/{max}) or tap Done.'**
+  String scanEncourageMoreAngles(int current, int max);
+
+  /// No description provided for @scanDefaultObjectName.
+  ///
+  /// In en, this message translates to:
+  /// **'My object'**
+  String get scanDefaultObjectName;
+
+  /// No description provided for @scanVirtualLabTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual light & environment'**
+  String get scanVirtualLabTitle;
+
+  /// No description provided for @scanVirtualLabSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} virtual lighting & background variations will be trained'**
+  String scanVirtualLabSubtitle(int count);
+
+  /// No description provided for @scanVirtualPresetOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get scanVirtualPresetOriginal;
+
+  /// No description provided for @scanVirtualPresetDim.
+  ///
+  /// In en, this message translates to:
+  /// **'Dim room'**
+  String get scanVirtualPresetDim;
+
+  /// No description provided for @scanVirtualPresetLowLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Low light'**
+  String get scanVirtualPresetLowLight;
+
+  /// No description provided for @scanVirtualPresetBright.
+  ///
+  /// In en, this message translates to:
+  /// **'Bright'**
+  String get scanVirtualPresetBright;
+
+  /// No description provided for @scanVirtualPresetWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm lamp'**
+  String get scanVirtualPresetWarm;
+
+  /// No description provided for @scanVirtualPresetCool.
+  ///
+  /// In en, this message translates to:
+  /// **'Cool light'**
+  String get scanVirtualPresetCool;
+
+  /// No description provided for @scanVirtualPresetShadow.
+  ///
+  /// In en, this message translates to:
+  /// **'Side shadow'**
+  String get scanVirtualPresetShadow;
+
+  /// No description provided for @scanVirtualPresetIsolated.
+  ///
+  /// In en, this message translates to:
+  /// **'New background'**
+  String get scanVirtualPresetIsolated;
+
+  /// No description provided for @scanVirtualBrightness.
+  ///
+  /// In en, this message translates to:
+  /// **'Brightness'**
+  String get scanVirtualBrightness;
+
+  /// No description provided for @scanVirtualColorTemp.
+  ///
+  /// In en, this message translates to:
+  /// **'Color temp'**
+  String get scanVirtualColorTemp;
+
+  /// No description provided for @scanVirtualDirectional.
+  ///
+  /// In en, this message translates to:
+  /// **'Side light'**
+  String get scanVirtualDirectional;
+
+  /// No description provided for @scanVirtualBgIsolation.
+  ///
+  /// In en, this message translates to:
+  /// **'Background isolation'**
+  String get scanVirtualBgIsolation;
+
+  /// No description provided for @scanVirtualZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance / zoom'**
+  String get scanVirtualZoom;
+
+  /// No description provided for @scanVirtualReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get scanVirtualReset;
+
+  /// No description provided for @scanVerifyDarkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Too dark — point toward a little more light'**
+  String get scanVerifyDarkHint;
 
   /// No description provided for @scanAngleFront.
   ///

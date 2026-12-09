@@ -205,9 +205,92 @@
       }
     }
   },
-  "scanMultiAngleHintStart": "Center the object inside the frame, then start.",
+  "scanMultiAngleHintStart": "Center your item inside the frame, then start. Capture as many angles as possible for best recognition.",
   "scanMultiAngleHintMove": "Slowly turn or tilt the object for the next angle…",
-  "scanMultiAngleHintComplete": "All angles captured! Name this object to save.",
+  "scanMultiAngleHintComplete": "Review angles & test virtual lighting before saving.",
+  "scanAngleCoverageMin": "{count}/{min} min",
+  "@scanAngleCoverageMin": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "scanAngleCoverageGood": "Good ({count})",
+  "@scanAngleCoverageGood": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanAngleCoverageGreat": "Great ({count})",
+  "@scanAngleCoverageGreat": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanAngleCoverageMax": "Max ({count})",
+  "@scanAngleCoverageMax": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanDoneAction": "Done ({count})",
+  "@scanDoneAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanAddMoreAngles": "Add angles",
+  "scanSaveObject": "Save object",
+  "scanSavingEmbeddings": "Generating virtual lighting & angles…",
+  "scanGuidanceMoveToNewAngle": "Rotate or move around to a new angle",
+  "scanEncourageMoreAngles": "Nice! Keep turning for more angles ({current}/{max}) or tap Done.",
+  "@scanEncourageMoreAngles": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "scanDefaultObjectName": "My object",
+  "scanVirtualLabTitle": "Virtual light & environment",
+  "scanVirtualLabSubtitle": "{count} virtual lighting & background variations will be trained",
+  "@scanVirtualLabSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanVirtualPresetOriginal": "Original",
+  "scanVirtualPresetDim": "Dim room",
+  "scanVirtualPresetLowLight": "Low light",
+  "scanVirtualPresetBright": "Bright",
+  "scanVirtualPresetWarm": "Warm lamp",
+  "scanVirtualPresetCool": "Cool light",
+  "scanVirtualPresetShadow": "Side shadow",
+  "scanVirtualPresetIsolated": "New background",
+  "scanVirtualBrightness": "Brightness",
+  "scanVirtualColorTemp": "Color temp",
+  "scanVirtualDirectional": "Side light",
+  "scanVirtualBgIsolation": "Background isolation",
+  "scanVirtualZoom": "Distance / zoom",
+  "scanVirtualReset": "Reset",
+  "scanVerifyDarkHint": "Too dark — point toward a little more light",
   "scanAngleFront": "Front view",
   "scanAngleLeft": "Turn slightly left",
   "scanAngleRight": "Turn slightly right",

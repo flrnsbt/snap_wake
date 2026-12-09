@@ -1,3 +1,4 @@
+import 'package:ai_alarm/core/ml/virtual_environment_augmenter.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,6 +96,14 @@ void main() {
             [0.3, 0.4],
             [0.5, 0.6],
           ],
+          centerEmbeddings: [
+            [0.7, 0.8],
+            [0.9, 1.0],
+          ],
+          augmentedEmbeddings: [
+            [0.11, 0.22],
+          ],
+          virtualEnvConfig: VirtualEnvironmentConfig.dimMorning,
           detectedLabel: 'mug',
         );
         const alarm = AlarmConfig(hour: 8, minute: 15, challenges: [challenge]);

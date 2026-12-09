@@ -3,8 +3,8 @@ import 'dart:convert';
 
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
-import 'package:ai_alarm/core/ml/classification_result.dart';
 import 'package:ai_alarm/core/ml/image_classifier_service.dart';
+import 'package:ai_alarm/core/ml/image_tensor.dart';
 import 'package:ai_alarm/core/ml/object_embedding_service.dart';
 import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
@@ -12,7 +12,8 @@ import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/presentation/widgets/scan_overlay_frame.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
 import 'package:ai_alarm/features/camera/presentation/widgets/camera_preview_frame.dart';
-import 'package:camera/camera.dart' show CameraImage, CameraLensDirection;
+import 'package:camera/camera.dart'
+    show CameraImage, CameraLensDirection, ImageFormatGroup;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, Uint8List, defaultTargetPlatform;
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -22,8 +23,10 @@ import 'package:shadcn_ui/shadcn_ui.dart'
 
 /// Live hands-free verification screen for an [AlarmScanChallenge].
 ///
-/// Continuously inspects live camera frames against the registered multi-angle
-/// embeddings and pops with `true` automatically once the object matches.
+/// Continuously inspects live camera frames using multi-crop embeddings
+/// (scan window + tight foreground center + exposure-normalized view) against
+/// the object's registered multi-angle and virtual lighting/environment bank,
+/// popping with `true` automatically once the object matches.
 class ScanVerificationScreen extends StatefulWidget {
   const ScanVerificationScreen({
     super.key,
@@ -31,25 +34,24 @@ class ScanVerificationScreen extends StatefulWidget {
     this.cameraService,
     this.embeddingService,
     this.classifierService,
-    this.matchThreshold = 0.70,
+    this.matchThreshold = 0.72,
+    this.minCenterFloor = 0.50,
     this.requiredConsecutiveMatches = 2,
     this.now,
     this.blockDismiss = false,
   });
 
-  static const Duration _frameThrottle = Duration(milliseconds: 320);
-
-  /// Similarity at or above this verifies on embedding evidence alone.
-  /// Whole-image embeddings are dominated by the surrounding scene, so
-  /// mid-range scores are only trusted when the classifier agrees with the
-  /// label recorded at capture time.
-  static const double strictSimilarity = 0.90;
+  static const Duration _frameThrottle = Duration(milliseconds: 300);
 
   final AlarmScanChallenge challenge;
   final CameraService? cameraService;
   final ObjectEmbeddingService? embeddingService;
+
+  /// Optional legacy parameter (verification is label-free).
   final ImageClassifierService? classifierService;
+
   final double matchThreshold;
+  final double minCenterFloor;
   final int requiredConsecutiveMatches;
   final DateTime Function()? now;
 
@@ -65,18 +67,17 @@ class ScanVerificationScreen extends StatefulWidget {
 class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
   late final CameraService _cameraService;
   late final ObjectEmbeddingService _embeddingService;
-  late final ImageClassifierService? _classifierService;
   late final bool _ownsCamera;
   late final bool _ownsEmbedding;
-  late final bool _ownsClassifier;
-  bool _classifierReady = false;
-  Set<String> _liveLabels = const {};
 
   Uint8List? _thumbnailBytes;
-  List<List<double>> _referenceEmbeddings = const [];
+  List<List<double>> _windowEmbeddings = const [];
+  List<List<double>> _centerEmbeddings = const [];
+  List<List<double>> _augmentedEmbeddings = const [];
   bool _cameraReady = false;
   bool _embeddingReady = false;
   bool _isFrameBusy = false;
+  bool _isDarkFrame = false;
   bool _verified = false;
   double _similarity = 0.0;
   int _consecutiveMatches = 0;
@@ -96,15 +97,8 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
     super.initState();
     _ownsCamera = widget.cameraService == null;
     _ownsEmbedding = widget.embeddingService == null;
-    _ownsClassifier = widget.classifierService == null;
     _cameraService = widget.cameraService ?? CameraService();
     _embeddingService = widget.embeddingService ?? ObjectEmbeddingService();
-    final needsClassifier =
-        widget.classifierService != null ||
-        (widget.challenge.detectedLabel ?? '').trim().isNotEmpty;
-    _classifierService =
-        widget.classifierService ??
-        (needsClassifier ? ImageClassifierService() : null);
 
     final primaryB64 = widget.challenge.primaryReferenceImageBase64;
     if (primaryB64.isNotEmpty) {
@@ -127,9 +121,6 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
     }
     if (_ownsEmbedding) {
       _embeddingService.dispose();
-    }
-    if (_ownsClassifier) {
-      _classifierService?.dispose();
     }
     super.dispose();
   }
@@ -154,14 +145,15 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
 
     try {
       await _embeddingService.initialize();
-      final embeddings = await _resolveReferenceEmbeddings();
+      final (windows, centers, augmented) = await _resolveReferenceBanks();
       if (!mounted) return;
       setState(() {
-        _referenceEmbeddings = embeddings;
-        _embeddingReady = embeddings.isNotEmpty;
+        _windowEmbeddings = windows;
+        _centerEmbeddings = centers;
+        _augmentedEmbeddings = augmented;
+        _embeddingReady = windows.isNotEmpty || augmented.isNotEmpty;
       });
       if (_embeddingReady) {
-        await _startClassifier();
         await _startLiveVerification();
       }
     } catch (_) {
@@ -169,29 +161,33 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
     }
   }
 
-  Future<void> _startClassifier() async {
-    final classifier = _classifierService;
-    if (classifier == null || _classifierReady) return;
-    try {
-      await classifier.initialize();
-      if (mounted) setState(() => _classifierReady = true);
-    } catch (_) {}
-  }
-
-  Future<List<List<double>>> _resolveReferenceEmbeddings() async {
+  Future<(List<List<double>>, List<List<double>>, List<List<double>>)>
+  _resolveReferenceBanks() async {
     if (widget.challenge.referenceEmbeddings.isNotEmpty) {
-      return widget.challenge.referenceEmbeddings;
+      return (
+        widget.challenge.referenceEmbeddings,
+        widget.challenge.centerEmbeddings,
+        widget.challenge.augmentedEmbeddings,
+      );
     }
 
-    final computed = <List<double>>[];
+    final windows = <List<double>>[];
+    final centers = <List<double>>[];
     for (final b64 in widget.challenge.effectiveReferenceImagesBase64) {
       try {
         final bytes = base64Decode(b64);
-        final emb = await _embeddingService.extractEmbedding(bytes);
-        computed.add(emb);
+        final multi = await _embeddingService.extractImageMultiCropEmbeddings(
+          bytes,
+          windowCropFraction:
+              ObjectEmbeddingService.referenceWindowInSavedCrop,
+          centerCropFraction:
+              ObjectEmbeddingService.referenceCenterInSavedCrop,
+        );
+        windows.add(multi.window);
+        centers.add(multi.center);
       } catch (_) {}
     }
-    return computed;
+    return (windows, centers, widget.challenge.augmentedEmbeddings);
   }
 
   Future<void> _startLiveVerification() async {
@@ -238,54 +234,50 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
         ? _cameraService.sensorOrientation
         : 0;
 
+    final snapshot = CameraFrameSnapshot.fromCameraImage(
+      image,
+      rotationDegrees: rotation,
+    );
+
     unawaited(
-      Future.wait<Object?>([
-            _embeddingService
-                .maxSimilarityForCameraImage(
-                  image,
-                  _referenceEmbeddings,
-                  rotationDegrees: rotation,
-                )
-                .then<Object?>((value) => value)
-                .catchError((_) => null),
-            _classifyCameraFrame(image, rotation),
-          ])
-          .then((results) {
-            final similarity = results[0];
-            if (similarity is! double || !mounted) return;
-            _liveLabels = results[1] as Set<String>;
-            _handleSimilarity(similarity);
-          })
-          .whenComplete(() {
-            _isFrameBusy = false;
-          }),
+      _evaluateSnapshot(snapshot).whenComplete(() {
+        _isFrameBusy = false;
+      }),
     );
   }
 
-  Future<Set<String>> _classifyCameraFrame(CameraImage image, int rotation) {
-    final classifier = _classifierService;
-    if (classifier == null || !_classifierReady) {
-      return Future.value(const <String>{});
-    }
-    return classifier
-        .classifyCameraImage(image, topK: 5, rotationDegrees: rotation)
-        .then((results) => _labelsOf(results))
-        .catchError((_) => const <String>{});
-  }
+  Future<void> _evaluateSnapshot(CameraFrameSnapshot snapshot) async {
+    if (snapshot.resolvedFormat == ImageFormatGroup.unknown) return;
 
-  Future<Set<String>> _classifyPhoto(Uint8List bytes) {
-    final classifier = _classifierService;
-    if (classifier == null || !_classifierReady) {
-      return Future.value(const <String>{});
+    final lumaGrid = snapshot.toLumaGrid(
+      gridSize: 24,
+      cropFraction: ObjectEmbeddingService.liveWindowCropFraction,
+    );
+    final quality = analyzeLumaGrid(lumaGrid, gridSize: 24);
+    if (quality.isTooDark) {
+      if (!mounted || _verified) return;
+      setState(() {
+        _isDarkFrame = true;
+        _similarity = 0.0;
+        _consecutiveMatches = 0;
+      });
+      return;
     }
-    return classifier
-        .classify(bytes, topK: 5)
-        .then((results) => _labelsOf(results))
-        .catchError((_) => const <String>{});
-  }
 
-  static Set<String> _labelsOf(List<ClassificationResult> results) {
-    return {for (final result in results) result.label.toLowerCase()};
+    final liveEmb = await _embeddingService.extractSnapshotMultiCropEmbeddings(
+      snapshot,
+      includeNormalized: quality.isDim || quality.contrastSpread < 95,
+    );
+    if (!mounted || _verified) return;
+
+    final match = ObjectEmbeddingService.scoreMatch(
+      live: liveEmb,
+      windowBank: _windowEmbeddings,
+      centerBank: _centerEmbeddings,
+      augmentedBank: _augmentedEmbeddings,
+      minCenterFloor: widget.minCenterFloor,
+    );
+    _handleMatchScore(match.score, isDark: false);
   }
 
   Future<void> _pollFrame() async {
@@ -300,41 +292,54 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
     try {
       final bytes = await _cameraService.capturePhoto();
       if (!mounted || _verified) return;
-      final results = await Future.wait<Object>([
-        _embeddingService.maxSimilarity(bytes, _referenceEmbeddings),
-        _classifyPhoto(bytes),
-      ]);
+
+      final lumaGrid = imageBytesToLumaGrid(
+        bytes,
+        gridSize: 24,
+        cropFraction: ObjectEmbeddingService.liveWindowCropFraction,
+      );
+      final quality = analyzeLumaGrid(lumaGrid, gridSize: 24);
+      if (quality.isTooDark) {
+        if (mounted && !_verified) {
+          setState(() {
+            _isDarkFrame = true;
+            _similarity = 0.0;
+            _consecutiveMatches = 0;
+          });
+        }
+        return;
+      }
+
+      final liveEmb = await _embeddingService.extractImageMultiCropEmbeddings(
+        bytes,
+        includeNormalized: quality.isDim || quality.contrastSpread < 95,
+      );
       if (!mounted || _verified) return;
-      _liveLabels = results[1] as Set<String>;
-      _handleSimilarity(results[0] as double);
+
+      final match = ObjectEmbeddingService.scoreMatch(
+        live: liveEmb,
+        windowBank: _windowEmbeddings,
+        centerBank: _centerEmbeddings,
+        augmentedBank: _augmentedEmbeddings,
+        minCenterFloor: widget.minCenterFloor,
+      );
+      _handleMatchScore(match.score, isDark: false);
     } catch (_) {
     } finally {
       _isFrameBusy = false;
     }
   }
 
-  /// A frame counts as a match when the embedding similarity is very high,
-  /// or when it clears [ScanVerificationScreen.matchThreshold] AND the live
-  /// classifier top-k contains the label recorded at capture time. The
-  /// classifier gate is what rejects different objects held in front of a
-  /// similar background, which whole-image embeddings cannot distinguish.
-  bool _frameMatches(double similarity) {
-    if (similarity >= ScanVerificationScreen.strictSimilarity) return true;
-    if (similarity < widget.matchThreshold) return false;
-    final label = widget.challenge.detectedLabel?.trim().toLowerCase();
-    if (label == null || label.isEmpty) return false;
-    return _liveLabels.contains(label);
-  }
-
-  void _handleSimilarity(double similarity) {
+  void _handleMatchScore(double score, {required bool isDark}) {
     if (!mounted || _verified) return;
 
-    final matchedFrame = _frameMatches(similarity);
+    final matchedFrame = score >= widget.matchThreshold;
     final nextConsecutive = matchedFrame ? _consecutiveMatches + 1 : 0;
     final achieved = nextConsecutive >= widget.requiredConsecutiveMatches;
 
     setState(() {
-      _similarity = similarity;
+      _isDarkFrame = isDark;
+      _similarity = score;
       _consecutiveMatches = nextConsecutive;
       _verified = achieved;
     });
@@ -458,6 +463,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
         _VerificationStatusCard(
           verified: _verified,
           embeddingReady: _embeddingReady,
+          isDarkFrame: _isDarkFrame,
           almostThere:
               !_verified && (_consecutiveMatches > 0 || _matchProgress >= 0.65),
           matchProgress: _matchProgress,
@@ -555,12 +561,14 @@ class _VerificationStatusCard extends StatelessWidget {
   const _VerificationStatusCard({
     required this.verified,
     required this.embeddingReady,
+    required this.isDarkFrame,
     required this.almostThere,
     required this.matchProgress,
   });
 
   final bool verified;
   final bool embeddingReady;
+  final bool isDarkFrame;
   final bool almostThere;
   final double matchProgress;
 
@@ -571,12 +579,16 @@ class _VerificationStatusCard extends StatelessWidget {
         ? l10n.scanVerifyEmbeddingUnavailable
         : verified
         ? l10n.scanVerifyMatched
+        : isDarkFrame
+        ? l10n.scanVerifyDarkHint
         : almostThere
         ? l10n.scanVerifyAlmostThere
         : l10n.scanVerifyPositionHint;
 
     final barColor = verified
         ? const Color(0xFF22C55E)
+        : isDarkFrame
+        ? const Color(0xFFFBBF24)
         : almostThere
         ? const Color(0xFF34D399)
         : const Color(0xFF38BDF8);
@@ -601,7 +613,11 @@ class _VerificationStatusCard extends StatelessWidget {
             spacing: 8,
             children: [
               Icon(
-                verified ? LucideIcons.circleCheck : LucideIcons.scanEye,
+                verified
+                    ? LucideIcons.circleCheck
+                    : isDarkFrame
+                    ? LucideIcons.sun
+                    : LucideIcons.scanEye,
                 size: 18,
                 color: barColor,
               ),

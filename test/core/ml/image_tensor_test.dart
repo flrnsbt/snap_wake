@@ -155,4 +155,46 @@ void main() {
     expect(pixel.r, greaterThan(200));
     expect(pixel.b, lessThan(60));
   });
+
+  test('cropFraction focuses on center square and autoNormalizeNchwTensor lifts dim frames', () {
+    // 8x8 image: outer border black (0), inner 4x4 bright green (0, 200, 0).
+    final src = img.Image(width: 8, height: 8);
+    for (var y = 0; y < 8; y++) {
+      for (var x = 0; x < 8; x++) {
+        final inner = x >= 2 && x < 6 && y >= 2 && y < 6;
+        src.setPixelRgb(x, y, 0, inner ? 200 : 0, 0);
+      }
+    }
+    final pngBytes = Uint8List.fromList(img.encodePng(src));
+    final cropped = imageToNchwTensor(pngBytes, size: 2, cropFraction: 0.5);
+    // All 4 pixels of 2x2 center crop should come from green inner box!
+    expect(cropped[4], greaterThan(0.7));
+    expect(cropped[7], greaterThan(0.7));
+
+    // Very dim tensor gets lifted cleanly by autoNormalizeNchwTensor.
+    final dimTensor = Float32List(3 * 4);
+    for (var i = 0; i < 4; i++) {
+      dimTensor[i] = 0.08 + i * 0.02;
+      dimTensor[4 + i] = 0.06 + i * 0.02;
+      dimTensor[8 + i] = 0.05 + i * 0.02;
+    }
+    final lifted = autoNormalizeNchwTensor(dimTensor, size: 2);
+    expect(lifted[3], greaterThan(dimTensor[3] * 2));
+  });
+
+  test('analyzeLumaGrid detects dark frames and textured frames', () {
+    final dark = Uint8List(24 * 24)..fillRange(0, 24 * 24, 4);
+    expect(analyzeLumaGrid(dark).isTooDark, isTrue);
+
+    final textured = Uint8List(24 * 24);
+    for (var y = 0; y < 24; y++) {
+      for (var x = 0; x < 24; x++) {
+        textured[y * 24 + x] = ((x + y) % 2 == 0) ? 180 : 60;
+      }
+    }
+    final metrics = analyzeLumaGrid(textured);
+    expect(metrics.isTooDark, isFalse);
+    expect(metrics.isLowDetail, isFalse);
+    expect(metrics.centerEdgeEnergy, greaterThan(50.0));
+  });
 }

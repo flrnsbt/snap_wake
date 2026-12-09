@@ -527,7 +527,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get scanMultiAngleHintStart =>
-      'Centrez l\'objet dans le cadre, puis démarrez.';
+      'Centrez l\'objet dans le cadre puis démarrez. Capturez un maximum d\'angles pour une reconnaissance parfaite.';
 
   @override
   String get scanMultiAngleHintMove =>
@@ -535,7 +535,106 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get scanMultiAngleHintComplete =>
-      'Tous les angles capturés ! Nommez cet objet pour enregistrer.';
+      'Vérifiez les angles et testez l\'éclairage virtuel avant d\'enregistrer.';
+
+  @override
+  String scanAngleCoverageMin(int count, int min) {
+    return '$count/$min min';
+  }
+
+  @override
+  String scanAngleCoverageGood(int count) {
+    return 'Bien ($count)';
+  }
+
+  @override
+  String scanAngleCoverageGreat(int count) {
+    return 'Super ($count)';
+  }
+
+  @override
+  String scanAngleCoverageMax(int count) {
+    return 'Max ($count)';
+  }
+
+  @override
+  String scanDoneAction(int count) {
+    return 'Terminer ($count)';
+  }
+
+  @override
+  String get scanAddMoreAngles => 'Ajouter';
+
+  @override
+  String get scanSaveObject => 'Enregistrer l\'objet';
+
+  @override
+  String get scanSavingEmbeddings => 'Génération des variantes virtuelles…';
+
+  @override
+  String get scanGuidanceMoveToNewAngle =>
+      'Tournez ou déplacez vers un nouvel angle';
+
+  @override
+  String scanEncourageMoreAngles(int current, int max) {
+    return 'Parfait ! Continuez sous d\'autres angles ($current/$max) ou validez.';
+  }
+
+  @override
+  String get scanDefaultObjectName => 'Mon objet';
+
+  @override
+  String get scanVirtualLabTitle => 'Éclairage & environnement virtuels';
+
+  @override
+  String scanVirtualLabSubtitle(int count) {
+    return '$count variations virtuelles d\'éclairage et de décor seront générées';
+  }
+
+  @override
+  String get scanVirtualPresetOriginal => 'Original';
+
+  @override
+  String get scanVirtualPresetDim => 'Pièce sombre';
+
+  @override
+  String get scanVirtualPresetLowLight => 'Faible lumière';
+
+  @override
+  String get scanVirtualPresetBright => 'Lumineux';
+
+  @override
+  String get scanVirtualPresetWarm => 'Lampe chaude';
+
+  @override
+  String get scanVirtualPresetCool => 'Lumière froide';
+
+  @override
+  String get scanVirtualPresetShadow => 'Ombre latérale';
+
+  @override
+  String get scanVirtualPresetIsolated => 'Fond isolé';
+
+  @override
+  String get scanVirtualBrightness => 'Luminosité';
+
+  @override
+  String get scanVirtualColorTemp => 'Température';
+
+  @override
+  String get scanVirtualDirectional => 'Éclairage latéral';
+
+  @override
+  String get scanVirtualBgIsolation => 'Isolation du fond';
+
+  @override
+  String get scanVirtualZoom => 'Distance / zoom';
+
+  @override
+  String get scanVirtualReset => 'Réinitialiser';
+
+  @override
+  String get scanVerifyDarkHint => 'Trop sombre — éclairez légèrement l\'objet';
 
   @override
   String get scanAngleFront => 'Vue de face';

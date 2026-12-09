@@ -205,9 +205,92 @@
       }
     }
   },
-  "scanMultiAngleHintStart": "Centrez l'objet dans le cadre, puis démarrez.",
+  "scanMultiAngleHintStart": "Centrez l'objet dans le cadre puis démarrez. Capturez un maximum d'angles pour une reconnaissance parfaite.",
   "scanMultiAngleHintMove": "Tournez ou inclinez lentement l'objet pour l'angle suivant…",
-  "scanMultiAngleHintComplete": "Tous les angles capturés ! Nommez cet objet pour enregistrer.",
+  "scanMultiAngleHintComplete": "Vérifiez les angles et testez l'éclairage virtuel avant d'enregistrer.",
+  "scanAngleCoverageMin": "{count}/{min} min",
+  "@scanAngleCoverageMin": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "scanAngleCoverageGood": "Bien ({count})",
+  "@scanAngleCoverageGood": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanAngleCoverageGreat": "Super ({count})",
+  "@scanAngleCoverageGreat": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanAngleCoverageMax": "Max ({count})",
+  "@scanAngleCoverageMax": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanDoneAction": "Terminer ({count})",
+  "@scanDoneAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanAddMoreAngles": "Ajouter",
+  "scanSaveObject": "Enregistrer l'objet",
+  "scanSavingEmbeddings": "Génération des variantes virtuelles…",
+  "scanGuidanceMoveToNewAngle": "Tournez ou déplacez vers un nouvel angle",
+  "scanEncourageMoreAngles": "Parfait ! Continuez sous d'autres angles ({current}/{max}) ou validez.",
+  "@scanEncourageMoreAngles": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "scanDefaultObjectName": "Mon objet",
+  "scanVirtualLabTitle": "Éclairage & environnement virtuels",
+  "scanVirtualLabSubtitle": "{count} variations virtuelles d'éclairage et de décor seront générées",
+  "@scanVirtualLabSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanVirtualPresetOriginal": "Original",
+  "scanVirtualPresetDim": "Pièce sombre",
+  "scanVirtualPresetLowLight": "Faible lumière",
+  "scanVirtualPresetBright": "Lumineux",
+  "scanVirtualPresetWarm": "Lampe chaude",
+  "scanVirtualPresetCool": "Lumière froide",
+  "scanVirtualPresetShadow": "Ombre latérale",
+  "scanVirtualPresetIsolated": "Fond isolé",
+  "scanVirtualBrightness": "Luminosité",
+  "scanVirtualColorTemp": "Température",
+  "scanVirtualDirectional": "Éclairage latéral",
+  "scanVirtualBgIsolation": "Isolation du fond",
+  "scanVirtualZoom": "Distance / zoom",
+  "scanVirtualReset": "Réinitialiser",
+  "scanVerifyDarkHint": "Trop sombre — éclairez légèrement l'objet",
   "scanAngleFront": "Vue de face",
   "scanAngleLeft": "Tournez légèrement à gauche",
   "scanAngleRight": "Tournez légèrement à droite",

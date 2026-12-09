@@ -74,8 +74,7 @@ class RegisteredObjectRepository {
       final existing = byKey[key];
       if (existing == null ||
           item.shotCount > existing.shotCount ||
-          (item.referenceEmbeddings.isNotEmpty &&
-              existing.referenceEmbeddings.isEmpty)) {
+          item.totalEmbeddingCount > existing.totalEmbeddingCount) {
         byKey[key] = item;
       }
     }

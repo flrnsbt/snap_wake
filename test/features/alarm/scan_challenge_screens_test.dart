@@ -2,10 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
-import 'package:ai_alarm/core/ml/classification_result.dart';
-import 'package:ai_alarm/core/ml/image_classifier_service.dart';
 import 'package:ai_alarm/core/ml/image_tensor.dart';
 import 'package:ai_alarm/core/ml/object_embedding_service.dart';
+import 'package:ai_alarm/core/ml/virtual_environment_augmenter.dart';
 import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/scan_reference_capture_screen.dart';
@@ -60,8 +59,9 @@ class _FakeCameraService extends CameraService {
 
 class _FakeEmbeddingService extends ObjectEmbeddingService {
   bool initialized = false;
-  final List<List<double>> nextEmbeddings = [];
-  double nextSimilarity = 0.2;
+  final List<MultiCropEmbeddings> nextMultiEmbeddings = [];
+  MultiCropEmbeddings? liveMultiEmbedding;
+  int tensorEmbeddingsComputed = 0;
 
   @override
   bool get isInitialized => initialized;
@@ -72,70 +72,29 @@ class _FakeEmbeddingService extends ObjectEmbeddingService {
   }
 
   @override
-  Future<List<double>> extractSnapshotEmbedding(
-    CameraFrameSnapshot snapshot,
-  ) async {
-    if (nextEmbeddings.isNotEmpty) {
-      return nextEmbeddings.removeAt(0);
+  Future<MultiCropEmbeddings> extractSnapshotMultiCropEmbeddings(
+    CameraFrameSnapshot snapshot, {
+    double windowCropFraction = ObjectEmbeddingService.liveWindowCropFraction,
+    double centerCropFraction = ObjectEmbeddingService.liveCenterCropFraction,
+    bool includeNormalized = false,
+  }) async {
+    if (nextMultiEmbeddings.isNotEmpty) {
+      return nextMultiEmbeddings.removeAt(0);
     }
-    return List<double>.filled(ObjectEmbeddingService.embeddingSize, 0.01);
-  }
-
-  @override
-  Future<List<double>> extractCameraImageEmbedding(
-    CameraImage image, {
-    int rotationDegrees = 0,
-  }) async {
-    if (nextEmbeddings.isNotEmpty) {
-      return nextEmbeddings.removeAt(0);
+    if (liveMultiEmbedding != null) {
+      return liveMultiEmbedding!;
     }
-    return List<double>.filled(ObjectEmbeddingService.embeddingSize, 0.01);
+    final fallback = List<double>.filled(
+      ObjectEmbeddingService.embeddingSize,
+      0.01,
+    );
+    return MultiCropEmbeddings(window: fallback, center: fallback);
   }
 
   @override
-  Future<double> maxSimilarityForCameraImage(
-    CameraImage image,
-    List<List<double>> referenceEmbeddings, {
-    int rotationDegrees = 0,
-  }) async {
-    return nextSimilarity;
-  }
-
-  @override
-  Future<void> dispose() async {}
-}
-
-class _FakeClassifierService extends ImageClassifierService {
-  @override
-  List<String> labels = const ['coffee mug'];
-
-  @override
-  Future<void> initialize({CameraLensDirection? preferredLens}) async {}
-
-  List<ClassificationResult> _results() => [
-    for (var i = 0; i < labels.length; i++)
-      ClassificationResult(
-        index: i,
-        label: labels[i],
-        confidence: (0.95 - i * 0.1).clamp(0.0, 1.0),
-      ),
-  ];
-
-  @override
-  Future<List<ClassificationResult>> classify(
-    Uint8List imageBytes, {
-    int topK = 5,
-  }) async {
-    return _results();
-  }
-
-  @override
-  Future<List<ClassificationResult>> classifyCameraImage(
-    CameraImage image, {
-    int topK = 5,
-    int rotationDegrees = 0,
-  }) async {
-    return _results();
+  Future<List<double>> extractTensorEmbedding(Float32List tensor) async {
+    tensorEmbeddingsComputed++;
+    return _unitBasis(0, 5, 0.7, 0.7141);
   }
 
   @override
@@ -221,24 +180,32 @@ List<double> _unitBasis(int idxA, int idxB, double weightA, double weightB) {
 
 void main() {
   testWidgets(
-    'ScanReferenceCaptureScreen captures only on expected moves and outputs non-black JPEGs',
+    'ScanReferenceCaptureScreen encourages multi-angle capture, lets user play with virtual lighting, and trains augmented embeddings',
     (tester) async {
       final camera = _FakeCameraService();
       final embeddings = _FakeEmbeddingService();
-      final classifier = _FakeClassifierService();
 
-      final emb1 = _unitBasis(0, 1, 1.0, 0.0);
-      final emb2 = _unitBasis(0, 2, 0.6, 0.8);
-      final emb3 = _unitBasis(0, 3, 0.5, 0.866);
-      embeddings.nextEmbeddings.addAll([
+      final emb1 = MultiCropEmbeddings(
+        window: _unitBasis(0, 1, 1.0, 0.0),
+        center: _unitBasis(10, 11, 1.0, 0.0),
+      );
+      final emb2 = MultiCropEmbeddings(
+        window: _unitBasis(0, 2, 0.6, 0.8),
+        center: _unitBasis(10, 12, 0.6, 0.8),
+      );
+      final emb3 = MultiCropEmbeddings(
+        window: _unitBasis(0, 3, 0.5, 0.866),
+        center: _unitBasis(10, 13, 0.5, 0.866),
+      );
+      embeddings.nextMultiEmbeddings.addAll([
         emb1, // front frame 1
         emb1, // front frame 2
         emb1, // front frame 3 (captures Shot 1)
         emb1, // static check on step 2 (must NOT advance)
-        emb2, // horizontal move on step 2 (waits for steady)
-        emb2, // steady frame on step 2 (captures Shot 2)
-        emb3, // opposite horizontal move on step 3 (waits for steady)
-        emb3, // steady frame on step 3 (captures Shot 3)
+        emb2, // distinct angle 2 (waits for steady)
+        emb2, // steady frame 2 (captures Shot 2)
+        emb3, // distinct angle 3 (waits for steady)
+        emb3, // steady frame 3 (captures Shot 3)
       ]);
 
       AlarmScanChallenge? result;
@@ -260,7 +227,6 @@ void main() {
                             builder: (_) => ScanReferenceCaptureScreen(
                               cameraService: camera,
                               embeddingService: embeddings,
-                              classifierService: classifier,
                               targetShots: 3,
                               now: () => fakeNow,
                             ),
@@ -295,15 +261,14 @@ void main() {
       }
       expect(find.text('1/3'), findsOneWidget);
 
-      // Step 2 (Side 1): static frame after 2s MUST NOT advance!
+      // Static frame after 2s MUST NOT advance!
       fakeNow = fakeNow.add(const Duration(seconds: 2));
       camera.onFrame!(_FakeCameraImage(boxCx: 12, boxCy: 12));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 80));
       expect(find.text('1/3'), findsOneWidget);
 
-      // Step 2 (Side 1): horizontal move waits for a steady frame, then
-      // Shot 2 is captured.
+      // Angle 2: move + settle -> Shot 2 captured.
       fakeNow = fakeNow.add(const Duration(milliseconds: 400));
       camera.onFrame!(_FakeCameraImage(boxCx: 16, boxCy: 12));
       await tester.pump();
@@ -316,31 +281,40 @@ void main() {
       await tester.pump(const Duration(milliseconds: 80));
       expect(find.text('2/3'), findsOneWidget);
 
-      // Step 3 (Side 2): opposite horizontal move + steady frame ->
-      // Shot 3 captured & complete!
+      // Angle 3: move + settle -> Shot 3 captured & enters Review!
       fakeNow = fakeNow.add(const Duration(milliseconds: 900));
-      camera.onFrame!(_FakeCameraImage(boxCx: 11, boxCy: 12));
+      camera.onFrame!(_FakeCameraImage(boxCx: 11, boxCy: 9));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 80));
 
       fakeNow = fakeNow.add(const Duration(milliseconds: 400));
-      camera.onFrame!(_FakeCameraImage(boxCx: 11, boxCy: 12));
+      camera.onFrame!(_FakeCameraImage(boxCx: 11, boxCy: 9));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
 
       expect(find.text('3/3'), findsOneWidget);
       expect(camera.onFrame, isNull);
+      expect(find.text('Virtual light & environment'), findsOneWidget);
       expect(find.text('Use photo'), findsOneWidget);
-      expect(find.text('Looks like: coffee mug'), findsOneWidget);
 
+      // Interact with virtual lighting preset!
+      await tester.tap(find.text('Dim room'));
+      await tester.pump();
+
+      // Enter custom item name (no ImageNet label dependency).
+      await tester.enterText(find.byType(EditableText), 'Desk mug');
       await tester.tap(find.text('Use photo'));
-      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
 
       expect(result, isNotNull);
       expect(result!.shotCount, 3);
       expect(result!.referenceImagesBase64, hasLength(3));
       expect(result!.referenceEmbeddings, hasLength(3));
-      expect(result!.name, 'coffee mug');
+      expect(result!.centerEmbeddings, hasLength(3));
+      expect(result!.augmentedEmbeddings, isNotEmpty);
+      expect(result!.virtualEnvConfig, VirtualEnvironmentConfig.dimMorning);
+      expect(result!.name, 'Desk mug');
+      expect(embeddings.tensorEmbeddingsComputed, greaterThan(0));
 
       // Verify all saved JPEGs decode to real non-black images.
       for (final b64 in result!.referenceImagesBase64) {
@@ -356,13 +330,125 @@ void main() {
   );
 
   testWidgets(
-    'ScanVerificationScreen shows fancy overlay and verifies live without pressing any button',
+    'ScanReferenceCaptureScreen defaults to encouraging up to 12 angles while allowing Done at 4',
     (tester) async {
       final camera = _FakeCameraService();
       final embeddings = _FakeEmbeddingService();
-      final classifier = _FakeClassifierService();
+
+      for (var i = 0; i < 12; i++) {
+        embeddings.nextMultiEmbeddings.add(
+          MultiCropEmbeddings(
+            window: _unitBasis(0, (i % 10) + 1, 0.5, 0.866),
+            center: _unitBasis(10, (i % 10) + 11, 0.5, 0.866),
+          ),
+        );
+      }
+      // Extra front steady frames
+      embeddings.nextMultiEmbeddings.insert(
+        0,
+        MultiCropEmbeddings(
+          window: _unitBasis(0, 1, 1.0, 0.0),
+          center: _unitBasis(10, 11, 1.0, 0.0),
+        ),
+      );
+      embeddings.nextMultiEmbeddings.insert(
+        0,
+        MultiCropEmbeddings(
+          window: _unitBasis(0, 1, 1.0, 0.0),
+          center: _unitBasis(10, 11, 1.0, 0.0),
+        ),
+      );
+
+      AlarmScanChallenge? result;
+      var fakeNow = DateTime(2026, 12, 9, 10, 0, 0);
+
+      await tester.pumpWidget(
+        ShadApp(
+          theme: AppTheme.light,
+          localizationsDelegates: const [AppLocalizations.delegate],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    result = await Navigator.of(context)
+                        .push<AlarmScanChallenge>(
+                          MaterialPageRoute(
+                            builder: (_) => ScanReferenceCaptureScreen(
+                              cameraService: camera,
+                              embeddingService: embeddings,
+                              now: () => fakeNow,
+                            ),
+                          ),
+                        );
+                  },
+                  child: const Text('Start'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Start'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.text('0/12'), findsOneWidget);
+      await tester.tap(find.text('Start multi-angle scan'));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Front shot
+      for (var i = 0; i < 3; i++) {
+        fakeNow = fakeNow.add(const Duration(milliseconds: 350));
+        camera.onFrame!(_FakeCameraImage(boxCx: 12, boxCy: 12));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      expect(find.text('1/12'), findsOneWidget);
+
+      // 3 more distinct angles -> Done (4) appears while scan encourages more.
+      const positions = [(16, 12), (8, 12), (12, 16)];
+      for (final (cx, cy) in positions) {
+        fakeNow = fakeNow.add(const Duration(milliseconds: 700));
+        camera.onFrame!(_FakeCameraImage(boxCx: cx, boxCy: cy));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+
+        fakeNow = fakeNow.add(const Duration(milliseconds: 350));
+        camera.onFrame!(_FakeCameraImage(boxCx: cx, boxCy: cy));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+
+      expect(find.text('4/12'), findsOneWidget);
+      expect(find.text('Done (4)'), findsOneWidget);
+
+      await tester.tap(find.text('Done (4)'));
+      await tester.pumpAndSettle();
+
+      // Expand virtual sliders and save
+      await tester.tap(find.text('Virtual light & environment'));
+      await tester.pump();
+      expect(find.text('Brightness'), findsOneWidget);
+
+      await tester.tap(find.text('Save object'));
+      await tester.pumpAndSettle();
+
+      expect(result, isNotNull);
+      expect(result!.shotCount, 4);
+      expect(result!.augmentedEmbeddings, isNotEmpty);
+    },
+  );
+
+  testWidgets(
+    'ScanVerificationScreen verifies label-free across multi-crop and virtual environment embeddings',
+    (tester) async {
+      final camera = _FakeCameraService();
+      final embeddings = _FakeEmbeddingService();
       final dummyJpg = base64Encode(
-        img.encodeJpg(img.Image(width: 4, height: 4)),
+        img.encodeJpg(img.Image(width: 8, height: 8)),
       );
       final challenge = AlarmScanChallenge(
         id: 'scan_1',
@@ -373,7 +459,13 @@ void main() {
           _unitBasis(0, 1, 1.0, 0.0),
           _unitBasis(0, 2, 0.6, 0.8),
         ],
-        detectedLabel: 'coffee mug',
+        centerEmbeddings: [
+          _unitBasis(10, 11, 1.0, 0.0),
+          _unitBasis(10, 12, 0.6, 0.8),
+        ],
+        augmentedEmbeddings: [
+          _unitBasis(0, 3, 0.8, 0.6),
+        ],
       );
 
       bool? verified;
@@ -395,8 +487,7 @@ void main() {
                           challenge: challenge,
                           cameraService: camera,
                           embeddingService: embeddings,
-                          classifierService: classifier,
-                          matchThreshold: 0.70,
+                          matchThreshold: 0.72,
                           requiredConsecutiveMatches: 2,
                           now: () => fakeNow,
                         ),
@@ -417,34 +508,26 @@ void main() {
 
       expect(find.byType(ScanOverlayFrame), findsOneWidget);
       expect(find.text('Show: Coffee mug'), findsOneWidget);
-      expect(
-        find.text('Align the object inside the frame — checking automatically'),
-        findsOneWidget,
-      );
       expect(camera.onFrame, isNotNull);
 
-      // Non-matching frame keeps scanning.
-      embeddings.nextSimilarity = 0.45;
+      // Background matches slightly, but center foreground object is completely
+      // different -> MUST NOT verify!
+      embeddings.liveMultiEmbedding = MultiCropEmbeddings(
+        window: _unitBasis(0, 4, 0.78, 0.6258),
+        center: _unitBasis(20, 21, 1.0, 0.0),
+      );
       camera.onFrame!(_FakeCameraImage());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(verified, isNull);
 
-      // High similarity but a different detected label must NOT match:
-      // whole-image embeddings alone cannot tell objects apart on a
-      // similar background.
+      // First matching frame (matches augmented virtual condition + center core)
+      // -> "Hold steady… matching".
       fakeNow = fakeNow.add(const Duration(milliseconds: 400));
-      embeddings.nextSimilarity = 0.86;
-      classifier.labels = const ['computer keyboard', 'desk', 'office'];
-      camera.onFrame!(_FakeCameraImage());
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(verified, isNull);
-
-      // First matching frame -> "Hold steady… matching".
-      fakeNow = fakeNow.add(const Duration(milliseconds: 400));
-      embeddings.nextSimilarity = 0.84;
-      classifier.labels = const ['coffee mug', 'cup', 'tableware'];
+      embeddings.liveMultiEmbedding = MultiCropEmbeddings(
+        window: _unitBasis(0, 3, 0.8, 0.6),
+        center: _unitBasis(10, 11, 0.92, 0.3919),
+      );
       camera.onFrame!(_FakeCameraImage());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
@@ -453,7 +536,6 @@ void main() {
 
       // Second consecutive matching frame -> verified and auto-pops true!
       fakeNow = fakeNow.add(const Duration(milliseconds: 400));
-      embeddings.nextSimilarity = 0.86;
       camera.onFrame!(_FakeCameraImage());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));

@@ -5,6 +5,71 @@ import 'package:camera/camera.dart' show CameraImage, ImageFormatGroup;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image/image.dart' as img;
 
+/// Lightweight visual quality stats computed from a grayscale luma grid.
+class FrameQualityMetrics {
+  const FrameQualityMetrics({
+    required this.meanLuma,
+    required this.maxLuma,
+    required this.minLuma,
+    required this.contrastSpread,
+    required this.centerEdgeEnergy,
+  });
+
+  final double meanLuma;
+  final int maxLuma;
+  final int minLuma;
+  final int contrastSpread;
+  final double centerEdgeEnergy;
+
+  bool get isTooDark => maxLuma < 24 || meanLuma < 12.0;
+  bool get isDim => meanLuma < 65.0;
+  bool get isLowDetail => centerEdgeEnergy < 2.0 && contrastSpread < 22;
+}
+
+/// Computes brightness, contrast, and center edge sharpness on a
+/// [gridSize]x[gridSize] grayscale luma grid (`0..255`).
+FrameQualityMetrics analyzeLumaGrid(Uint8List grid, {int gridSize = 24}) {
+  if (grid.isEmpty) {
+    return const FrameQualityMetrics(
+      meanLuma: 0,
+      maxLuma: 0,
+      minLuma: 0,
+      contrastSpread: 0,
+      centerEdgeEnergy: 0,
+    );
+  }
+
+  var sum = 0;
+  var maxVal = 0;
+  var minVal = 255;
+  for (final v in grid) {
+    sum += v;
+    if (v > maxVal) maxVal = v;
+    if (v < minVal) minVal = v;
+  }
+
+  final margin = math.max(1, gridSize ~/ 6);
+  var edgeSum = 0;
+  var edgeCount = 0;
+  for (var y = margin; y < gridSize - margin - 1; y++) {
+    for (var x = margin; x < gridSize - margin - 1; x++) {
+      final c = grid[y * gridSize + x];
+      final rx = grid[y * gridSize + x + 1];
+      final by = grid[(y + 1) * gridSize + x];
+      edgeSum += (c - rx).abs() + (c - by).abs();
+      edgeCount += 2;
+    }
+  }
+
+  return FrameQualityMetrics(
+    meanLuma: sum / grid.length,
+    maxLuma: maxVal,
+    minLuma: minVal,
+    contrastSpread: math.max(0, maxVal - minVal),
+    centerEdgeEnergy: edgeCount == 0 ? 0.0 : edgeSum / edgeCount,
+  );
+}
+
 /// Immutable, owned copy of a camera plane's bytes and stride metadata.
 class CameraPlaneData {
   const CameraPlaneData({
@@ -93,10 +158,14 @@ class CameraFrameSnapshot {
   }
 
   /// Extracts a [gridSize]x[gridSize] upright grayscale grid (`0..255`) for
-  /// fast motion and brightness analysis.
-  Uint8List toLumaGrid({int gridSize = 24}) {
+  /// fast motion and brightness analysis inside [cropFraction] of the frame.
+  Uint8List toLumaGrid({int gridSize = 24, double cropFraction = 1.0}) {
     if (resolvedFormat == ImageFormatGroup.jpeg && planes.isNotEmpty) {
-      return imageBytesToLumaGrid(planes.first.bytes, gridSize: gridSize);
+      return imageBytesToLumaGrid(
+        planes.first.bytes,
+        gridSize: gridSize,
+        cropFraction: cropFraction,
+      );
     }
 
     final normalizedRotation = ((rotationDegrees % 360) + 360) % 360;
@@ -104,11 +173,20 @@ class CameraFrameSnapshot {
     final uprightW = swapped ? height : width;
     final uprightH = swapped ? width : height;
 
+    final clampedFraction = cropFraction.clamp(0.1, 1.0);
+    final side = math.max(1, (math.min(uprightW, uprightH) * clampedFraction).round());
+    final cropLeft = (uprightW - side) ~/ 2;
+    final cropTop = (uprightH - side) ~/ 2;
+
     final grid = Uint8List(gridSize * gridSize);
     for (var y = 0; y < gridSize; y++) {
-      final uy = (y * uprightH) ~/ gridSize;
+      final uy = clampedFraction >= 0.999
+          ? (y * uprightH) ~/ gridSize
+          : cropTop + (y * side) ~/ gridSize;
       for (var x = 0; x < gridSize; x++) {
-        final ux = (x * uprightW) ~/ gridSize;
+        final ux = clampedFraction >= 0.999
+            ? (x * uprightW) ~/ gridSize
+            : cropLeft + (x * side) ~/ gridSize;
         final (sx, sy) = _mapUprightToSensor(
           ux,
           uy,
@@ -127,10 +205,24 @@ class CameraFrameSnapshot {
   }
 
   /// Converts this frame into an upright NCHW float32 tensor scaled to [0, 1].
-  Float32List toNchwTensor({required int size}) {
+  ///
+  /// [cropFraction] controls the square region centered on `(offsetX, offsetY)`
+  /// relative to the upright shortest side (`1.0` = full center square).
+  Float32List toNchwTensor({
+    required int size,
+    double cropFraction = 1.0,
+    double offsetX = 0.0,
+    double offsetY = 0.0,
+  }) {
     final format = resolvedFormat;
     if (format == ImageFormatGroup.jpeg) {
-      return imageToNchwTensor(planes.first.bytes, size: size);
+      return imageToNchwTensor(
+        planes.first.bytes,
+        size: size,
+        cropFraction: cropFraction,
+        offsetX: offsetX,
+        offsetY: offsetY,
+      );
     }
     if (format == ImageFormatGroup.unknown || planes.isEmpty) {
       throw UnsupportedError('Unsupported camera image format: $formatGroup');
@@ -141,6 +233,9 @@ class CameraFrameSnapshot {
       height: height,
       size: size,
       rotationDegrees: rotationDegrees,
+      cropFraction: cropFraction,
+      offsetX: offsetX,
+      offsetY: offsetY,
       writeRgb: (sx, sy, data, offset, planeSize) {
         final (r, g, b) = _readSnapshotPixelRgb(this, sx, sy);
         data[offset] = r / 255.0;
@@ -150,14 +245,20 @@ class CameraFrameSnapshot {
     );
   }
 
-  /// Encodes an upright downscaled JPEG thumbnail from this snapshot.
-  Uint8List toJpeg({int maxDimension = 640, int quality = 80}) {
+  /// Encodes an upright downscaled JPEG thumbnail from this snapshot,
+  /// optionally square-cropped to [cropFraction] of the shortest side.
+  Uint8List toJpeg({
+    int maxDimension = 640,
+    int quality = 80,
+    double cropFraction = 1.0,
+  }) {
     final format = resolvedFormat;
     if (format == ImageFormatGroup.jpeg) {
       return encodeReferenceJpeg(
         planes.first.bytes,
         maxDimension: maxDimension,
         quality: quality,
+        cropFraction: cropFraction,
       );
     }
     if (format == ImageFormatGroup.unknown || planes.isEmpty) {
@@ -169,16 +270,37 @@ class CameraFrameSnapshot {
     final uprightW = swapped ? height : width;
     final uprightH = swapped ? width : height;
 
-    final longest = math.max(uprightW, uprightH);
+    final clampedFraction = cropFraction.clamp(0.1, 1.0);
+    final int regionLeft;
+    final int regionTop;
+    final int regionW;
+    final int regionH;
+    if (clampedFraction < 0.999) {
+      final side = math.max(
+        1,
+        (math.min(uprightW, uprightH) * clampedFraction).round(),
+      );
+      regionLeft = (uprightW - side) ~/ 2;
+      regionTop = (uprightH - side) ~/ 2;
+      regionW = side;
+      regionH = side;
+    } else {
+      regionLeft = 0;
+      regionTop = 0;
+      regionW = uprightW;
+      regionH = uprightH;
+    }
+
+    final longest = math.max(regionW, regionH);
     final scale = longest > maxDimension ? maxDimension / longest : 1.0;
-    final outW = math.max(1, (uprightW * scale).round());
-    final outH = math.max(1, (uprightH * scale).round());
+    final outW = math.max(1, (regionW * scale).round());
+    final outH = math.max(1, (regionH * scale).round());
 
     final outImage = img.Image(width: outW, height: outH);
     for (var y = 0; y < outH; y++) {
-      final uy = (y * uprightH) ~/ outH;
+      final uy = regionTop + (y * regionH) ~/ outH;
       for (var x = 0; x < outW; x++) {
-        final ux = (x * uprightW) ~/ outW;
+        final ux = regionLeft + (x * regionW) ~/ outW;
         final (sx, sy) = _mapUprightToSensor(
           ux,
           uy,
@@ -195,13 +317,37 @@ class CameraFrameSnapshot {
   }
 }
 
-/// Decodes encoded image [bytes] into a [gridSize]x[gridSize] grayscale grid.
-Uint8List imageBytesToLumaGrid(Uint8List bytes, {int gridSize = 24}) {
+/// Decodes encoded image [bytes] (baking EXIF orientation) into a
+/// [gridSize]x[gridSize] grayscale grid.
+Uint8List imageBytesToLumaGrid(
+  Uint8List bytes, {
+  int gridSize = 24,
+  double cropFraction = 1.0,
+}) {
   final decoded = img.decodeImage(bytes);
   if (decoded == null) {
     throw ArgumentError('Could not decode image bytes.');
   }
-  final resized = img.copyResize(decoded, width: gridSize, height: gridSize);
+  final upright = img.bakeOrientation(decoded);
+  final clampedFraction = cropFraction.clamp(0.1, 1.0);
+  final img.Image source;
+  if (clampedFraction < 0.999) {
+    final side = math.max(
+      1,
+      (math.min(upright.width, upright.height) * clampedFraction).round(),
+    );
+    source = img.copyCrop(
+      upright,
+      x: (upright.width - side) ~/ 2,
+      y: (upright.height - side) ~/ 2,
+      width: side,
+      height: side,
+    );
+  } else {
+    source = upright;
+  }
+
+  final resized = img.copyResize(source, width: gridSize, height: gridSize);
   final grid = Uint8List(gridSize * gridSize);
   for (var y = 0; y < gridSize; y++) {
     for (var x = 0; x < gridSize; x++) {
@@ -214,26 +360,56 @@ Uint8List imageBytesToLumaGrid(Uint8List bytes, {int gridSize = 24}) {
   return grid;
 }
 
-/// Prepares encoded image bytes (PNG/JPEG/etc.) as an NCHW float32 tensor
-/// with RGB channels scaled to [0, 1]: center-crop to square, resize to
-/// [size]x[size], layout `[R plane, G plane, B plane]`.
-Float32List imageToNchwTensor(Uint8List imageBytes, {required int size}) {
+/// Prepares encoded image bytes (PNG/JPEG/etc., baking EXIF orientation) as an
+/// NCHW float32 tensor with RGB channels scaled to [0, 1].
+Float32List imageToNchwTensor(
+  Uint8List imageBytes, {
+  required int size,
+  double cropFraction = 1.0,
+  double offsetX = 0.0,
+  double offsetY = 0.0,
+}) {
   final decoded = img.decodeImage(imageBytes);
   if (decoded == null) {
     throw ArgumentError('Could not decode image bytes.');
   }
-
-  final side = math.min(decoded.width, decoded.height);
-  final left = (decoded.width - side) ~/ 2;
-  final top = (decoded.height - side) ~/ 2;
-  final square = img.copyCrop(
-    decoded,
-    x: left,
-    y: top,
-    width: side,
-    height: side,
+  final upright = img.bakeOrientation(decoded);
+  return rgbImageToNchwTensor(
+    upright,
+    size: size,
+    cropFraction: cropFraction,
+    offsetX: offsetX,
+    offsetY: offsetY,
   );
-  final resized = img.copyResize(square, width: size, height: size);
+}
+
+/// Converts an already-decoded upright [img.Image] into an NCHW float32 tensor
+/// scaled to [0, 1] using a centered square crop of [cropFraction].
+Float32List rgbImageToNchwTensor(
+  img.Image image, {
+  required int size,
+  double cropFraction = 1.0,
+  double offsetX = 0.0,
+  double offsetY = 0.0,
+}) {
+  final clampedFraction = cropFraction.clamp(0.1, 1.0);
+  final minSide = math.min(image.width, image.height);
+  final side = math.max(1, (minSide * clampedFraction).round());
+  final maxLeft = math.max(0, image.width - side);
+  final maxTop = math.max(0, image.height - side);
+  final left = ((image.width - side) / 2 + offsetX * (image.width - side) / 2)
+      .round()
+      .clamp(0, maxLeft);
+  final top = ((image.height - side) / 2 + offsetY * (image.height - side) / 2)
+      .round()
+      .clamp(0, maxTop);
+
+  final img.Image square = (left == 0 && top == 0 && side == image.width && side == image.height)
+      ? image
+      : img.copyCrop(image, x: left, y: top, width: side, height: side);
+  final img.Image resized = square.width == size && square.height == size
+      ? square
+      : img.copyResize(square, width: size, height: size);
 
   final planeSize = size * size;
   final data = Float32List(3 * planeSize);
@@ -249,17 +425,92 @@ Float32List imageToNchwTensor(Uint8List imageBytes, {required int size}) {
   return data;
 }
 
+/// Produces an exposure- and white-balance-normalized copy of an NCHW `[0, 1]`
+/// float32 tensor to help match objects in very dim, harsh, or color-tinted
+/// lighting.
+Float32List autoNormalizeNchwTensor(
+  Float32List tensor, {
+  required int size,
+}) {
+  final planeSize = size * size;
+  if (tensor.length < 3 * planeSize || planeSize == 0) {
+    return Float32List.fromList(tensor);
+  }
+
+  var sumR = 0.0;
+  var sumG = 0.0;
+  var sumB = 0.0;
+  var minLum = 1.0;
+  var maxLum = 0.0;
+
+  for (var i = 0; i < planeSize; i++) {
+    final r = tensor[i];
+    final g = tensor[planeSize + i];
+    final b = tensor[2 * planeSize + i];
+    sumR += r;
+    sumG += g;
+    sumB += b;
+    final lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (lum < minLum) minLum = lum;
+    if (lum > maxLum) maxLum = lum;
+  }
+
+  final meanR = math.max(0.02, sumR / planeSize);
+  final meanG = math.max(0.02, sumG / planeSize);
+  final meanB = math.max(0.02, sumB / planeSize);
+  final meanLum = (0.299 * meanR + 0.587 * meanG + 0.114 * meanB).clamp(
+    0.04,
+    0.96,
+  );
+
+  // Mild gray-world balance (50% strength so true object colors are preserved).
+  final wbR = 0.5 + 0.5 * (meanLum / meanR).clamp(0.7, 1.45);
+  final wbG = 0.5 + 0.5 * (meanLum / meanG).clamp(0.7, 1.45);
+  final wbB = 0.5 + 0.5 * (meanLum / meanB).clamp(0.7, 1.45);
+
+  final span = math.max(0.18, maxLum - minLum);
+  final contrastGain = (0.88 / span).clamp(0.85, 2.1);
+  // Lift dim frames toward ~0.46 mid-level via gamma.
+  final gamma = meanLum < 0.36
+      ? (math.log(0.46) / math.log(meanLum)).clamp(0.55, 1.0)
+      : (meanLum > 0.72
+            ? (math.log(0.55) / math.log(meanLum)).clamp(1.0, 1.45)
+            : 1.0);
+
+  final out = Float32List(3 * planeSize);
+  for (var i = 0; i < planeSize; i++) {
+    final r0 = ((tensor[i] - minLum) * contrastGain).clamp(0.0, 1.0) * wbR;
+    final g0 =
+        ((tensor[planeSize + i] - minLum) * contrastGain).clamp(0.0, 1.0) * wbG;
+    final b0 =
+        ((tensor[2 * planeSize + i] - minLum) * contrastGain).clamp(0.0, 1.0) *
+        wbB;
+
+    out[i] = gamma == 1.0
+        ? r0.clamp(0.0, 1.0)
+        : math.pow(r0.clamp(0.0, 1.0), gamma).toDouble();
+    out[planeSize + i] = gamma == 1.0
+        ? g0.clamp(0.0, 1.0)
+        : math.pow(g0.clamp(0.0, 1.0), gamma).toDouble();
+    out[2 * planeSize + i] = gamma == 1.0
+        ? b0.clamp(0.0, 1.0)
+        : math.pow(b0.clamp(0.0, 1.0), gamma).toDouble();
+  }
+  return out;
+}
+
 /// Converts a live [CameraImage] directly into an NCHW float32 tensor scaled
 /// to [0, 1] by center-cropping and sampling [size]x[size] pixels.
 Float32List cameraImageToNchwTensor(
   CameraImage image, {
   required int size,
   int rotationDegrees = 0,
+  double cropFraction = 1.0,
 }) {
   return CameraFrameSnapshot.fromCameraImage(
     image,
     rotationDegrees: rotationDegrees,
-  ).toNchwTensor(size: size);
+  ).toNchwTensor(size: size, cropFraction: cropFraction);
 }
 
 /// Converts a live [CameraImage] into a downscaled JPEG byte buffer, applying
@@ -269,11 +520,16 @@ Uint8List cameraImageToJpeg(
   int maxDimension = 640,
   int quality = 80,
   int rotationDegrees = 0,
+  double cropFraction = 1.0,
 }) {
   return CameraFrameSnapshot.fromCameraImage(
     image,
     rotationDegrees: rotationDegrees,
-  ).toJpeg(maxDimension: maxDimension, quality: quality);
+  ).toJpeg(
+    maxDimension: maxDimension,
+    quality: quality,
+    cropFraction: cropFraction,
+  );
 }
 
 /// Converts BGRA8888 bytes into an NCHW float32 tensor scaled to [0, 1].
@@ -284,6 +540,7 @@ Float32List bgra8888ToNchwTensor(
   required int bytesPerRow,
   required int size,
   int rotationDegrees = 0,
+  double cropFraction = 1.0,
 }) {
   return CameraFrameSnapshot(
     width: width,
@@ -293,7 +550,7 @@ Float32List bgra8888ToNchwTensor(
     planes: [
       CameraPlaneData(bytes: bytes, bytesPerRow: bytesPerRow, bytesPerPixel: 4),
     ],
-  ).toNchwTensor(size: size);
+  ).toNchwTensor(size: size, cropFraction: cropFraction);
 }
 
 /// Converts 3-plane YUV420 bytes into an NCHW float32 tensor scaled to [0, 1].
@@ -308,6 +565,7 @@ Float32List yuv420ToNchwTensor({
   required int uvPixelStride,
   required int size,
   int rotationDegrees = 0,
+  double cropFraction = 1.0,
 }) {
   return CameraFrameSnapshot(
     width: width,
@@ -327,7 +585,7 @@ Float32List yuv420ToNchwTensor({
         bytesPerPixel: uvPixelStride,
       ),
     ],
-  ).toNchwTensor(size: size);
+  ).toNchwTensor(size: size, cropFraction: cropFraction);
 }
 
 /// Converts NV21 bytes into an NCHW float32 tensor scaled to [0, 1].
@@ -340,6 +598,7 @@ Float32List nv21ToNchwTensor({
   required int uvRowStride,
   required int size,
   int rotationDegrees = 0,
+  double cropFraction = 1.0,
 }) {
   return CameraFrameSnapshot(
     width: width,
@@ -355,27 +614,48 @@ Float32List nv21ToNchwTensor({
           bytesPerPixel: 2,
         ),
     ],
-  ).toNchwTensor(size: size);
+  ).toNchwTensor(size: size, cropFraction: cropFraction);
 }
 
-/// Downscales encoded image [bytes] to at most [maxDimension] and encodes JPEG.
+/// Downscales encoded image [bytes] (baking EXIF orientation) to at most
+/// [maxDimension] and encodes JPEG.
 Uint8List encodeReferenceJpeg(
   Uint8List bytes, {
   int maxDimension = 640,
   int quality = 80,
+  double cropFraction = 1.0,
 }) {
   final decoded = img.decodeImage(bytes);
   if (decoded == null) {
     throw ArgumentError('Could not decode image bytes.');
   }
-  final longest = math.max(decoded.width, decoded.height);
+  final upright = img.bakeOrientation(decoded);
+  final clampedFraction = cropFraction.clamp(0.1, 1.0);
+  final img.Image source;
+  if (clampedFraction < 0.999) {
+    final side = math.max(
+      1,
+      (math.min(upright.width, upright.height) * clampedFraction).round(),
+    );
+    source = img.copyCrop(
+      upright,
+      x: (upright.width - side) ~/ 2,
+      y: (upright.height - side) ~/ 2,
+      width: side,
+      height: side,
+    );
+  } else {
+    source = upright;
+  }
+
+  final longest = math.max(source.width, source.height);
   final resized = longest > maxDimension
       ? img.copyResize(
-          decoded,
-          width: decoded.width >= decoded.height ? maxDimension : null,
-          height: decoded.height > decoded.width ? maxDimension : null,
+          source,
+          width: source.width >= source.height ? maxDimension : null,
+          height: source.height > source.width ? maxDimension : null,
         )
-      : decoded;
+      : source;
   return Uint8List.fromList(img.encodeJpg(resized, quality: quality));
 }
 
@@ -400,6 +680,9 @@ Float32List _sampleRotatedSquareToNchw({
   required int height,
   required int size,
   required int rotationDegrees,
+  double cropFraction = 1.0,
+  double offsetX = 0.0,
+  double offsetY = 0.0,
   required void Function(
     int sx,
     int sy,
@@ -414,9 +697,17 @@ Float32List _sampleRotatedSquareToNchw({
   final uprightW = swapped ? height : width;
   final uprightH = swapped ? width : height;
 
-  final side = math.min(uprightW, uprightH);
-  final cropLeft = (uprightW - side) ~/ 2;
-  final cropTop = (uprightH - side) ~/ 2;
+  final clampedFraction = cropFraction.clamp(0.1, 1.0);
+  final minDim = math.min(uprightW, uprightH);
+  final side = math.max(1, (minDim * clampedFraction).round());
+  final maxLeft = math.max(0, uprightW - side);
+  final maxTop = math.max(0, uprightH - side);
+  final cropLeft = ((uprightW - side) / 2 + offsetX * (uprightW - side) / 2)
+      .round()
+      .clamp(0, maxLeft);
+  final cropTop = ((uprightH - side) / 2 + offsetY * (uprightH - side) / 2)
+      .round()
+      .clamp(0, maxTop);
 
   final planeSize = size * size;
   final data = Float32List(3 * planeSize);
