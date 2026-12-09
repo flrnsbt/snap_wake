@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'AI Alarm';
+  String get appTitle => 'SnapWake';
 
   @override
   String get alarmsTitle => 'Alarms';

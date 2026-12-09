@@ -1,10 +1,10 @@
-# ai_alarm
+# SnapWake
 
-A new Flutter project.
+SnapWake is a Flutter alarm app with camera-based alarm challenges.
 
 ## Getting Started
 
-This project is a starting point for a Flutter application.
+Use the standard Flutter workflow to run and test the app.
 
 A few resources to get you started if this is your first Flutter project:
 

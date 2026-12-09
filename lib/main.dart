@@ -20,9 +20,7 @@ Future<void> main() async {
   final registeredObjectRepository = RegisteredObjectRepository(storageService);
   final localizationRepository = LocalizationRepository(storageService);
   final themeRepository = ThemeRepository(storageService);
-  final ringtoneRepository = RingtoneRepositoryImpl(
-    RingtoneLocalDataSource(),
-  );
+  final ringtoneRepository = RingtoneRepositoryImpl(RingtoneLocalDataSource());
   final vibrationRepository = VibrationRepository(storageService);
   final imageClassifierService = ImageClassifierService();
   final cameraService = CameraService();
@@ -33,7 +31,7 @@ Future<void> main() async {
     cameraService: cameraService,
   );
   runApp(
-    AIAlarm(
+    SnapWake(
       routerConfig: routerConfig,
       localizationRepository: localizationRepository,
       themeRepository: themeRepository,

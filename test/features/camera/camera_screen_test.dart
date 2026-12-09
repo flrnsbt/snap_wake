@@ -5,7 +5,6 @@ import 'package:ai_alarm/core/ml/classification_result.dart';
 import 'package:ai_alarm/core/ml/image_classifier_service.dart';
 import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
-import 'package:ai_alarm/features/camera/presentation/bloc/camera_cubit.dart';
 import 'package:ai_alarm/features/camera/presentation/pages/camera_screen.dart';
 import 'package:camera/camera.dart'
     show CameraImage, ImageFormat, ImageFormatGroup, Plane;
@@ -123,19 +122,15 @@ void main() {
           ClassificationResult(index: 1, label: 'coffee mug', confidence: 0.09),
         ];
 
-      final cubit = CameraCubit(
-        service: cameraService,
-        imageClassifier: classifier,
-        liveInterval: Duration.zero,
-      )..add(const CameraStarted());
-      addTearDown(cubit.close);
-
       await tester.pumpWidget(
         ShadApp(
           theme: AppTheme.light,
           localizationsDelegates: const [AppLocalizations.delegate],
           supportedLocales: AppLocalizations.supportedLocales,
-          home: CameraScreen(cubit: cubit),
+          home: CameraScreen(
+            cameraService: cameraService,
+            imageClassifierService: classifier,
+          ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 100));
@@ -169,27 +164,27 @@ void main() {
     },
   );
 
-  testWidgets('CameraScreen renders retry state when camera initialization fails', (
-    tester,
-  ) async {
-    final cameraService = _FakeCameraService()..shouldFailInit = true;
-    final cubit = CameraCubit(
-      service: cameraService,
-      imageClassifier: _FakeClassifier(),
-    )..add(const CameraStarted());
-    addTearDown(cubit.close);
+  testWidgets(
+    'CameraScreen renders retry state when camera initialization fails',
+    (tester) async {
+      final cameraService = _FakeCameraService()..shouldFailInit = true;
+      final classifier = _FakeClassifier();
 
-    await tester.pumpWidget(
-      ShadApp(
-        theme: AppTheme.light,
-        localizationsDelegates: const [AppLocalizations.delegate],
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: CameraScreen(cubit: cubit),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ShadApp(
+          theme: AppTheme.light,
+          localizationsDelegates: const [AppLocalizations.delegate],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: CameraScreen(
+            cameraService: cameraService,
+            imageClassifierService: classifier,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Camera is not available.'), findsOneWidget);
-    expect(find.text('Retry'), findsOneWidget);
-  });
+      expect(find.text('Camera is not available.'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+    },
+  );
 }

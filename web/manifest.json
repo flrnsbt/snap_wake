@@ -1,11 +1,11 @@
 {
-    "name": "ai_alarm",
-    "short_name": "ai_alarm",
+    "name": "SnapWake",
+    "short_name": "SnapWake",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "SnapWake alarm app.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

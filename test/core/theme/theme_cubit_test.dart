@@ -5,9 +5,9 @@ import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/theme/theme_cubit.dart';
 import 'package:ai_alarm/core/theme/theme_repository.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 void main() {
   late Directory testDirectory;

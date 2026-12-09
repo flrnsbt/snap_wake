@@ -1,4 +1,4 @@
-package com.example.ai_alarm
+package top.floriansabate.snapwake
 
 import io.flutter.embedding.android.FlutterActivity
 

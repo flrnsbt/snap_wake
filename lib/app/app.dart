@@ -10,15 +10,16 @@ import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repositor
 import 'package:ai_alarm/features/ringtone/domain/repositories/ringtone_repository.dart';
 import 'package:ai_alarm/features/ringtone/presentation/bloc/ringtone_bloc.dart';
 import 'package:ai_alarm/features/ringtone/presentation/bloc/vibration_cubit.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:shadcn_ui/shadcn_ui.dart' show ShadApp;
 
 import '../core/localization/localization_cubit.dart';
 
-class AIAlarm extends StatelessWidget {
-  const AIAlarm({
+class SnapWake extends StatelessWidget {
+  const SnapWake({
     super.key,
     required this.routerConfig,
     required this.localizationRepository,
@@ -73,6 +74,7 @@ class AIAlarm extends StatelessWidget {
           builder: (context, locale) => BlocBuilder<ThemeCubit, ThemeMode>(
             builder: (context, themeMode) {
               return ShadApp.router(
+                title: 'SnapWake',
                 theme: AppTheme.light,
                 darkTheme: AppTheme.dark,
                 themeMode: themeMode,
