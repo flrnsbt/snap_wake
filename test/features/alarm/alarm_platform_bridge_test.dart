@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
+import 'package:ai_alarm/core/services/storage_service.dart';
 import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
@@ -9,8 +10,11 @@ import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_platform_bridge.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/alarm_ringing_screen.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
+import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
+import 'package:ai_alarm/features/ringtone/presentation/bloc/vibration_cubit.dart';
 import 'package:flutter/services.dart'
     show EventChannel, MethodCall, MethodChannel;
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart' show ShadApp;
@@ -30,29 +34,26 @@ void main() {
         .setMockStreamHandler(eventChannel, null);
   });
 
-  test(
-    'computeNextTrigger calculates upcoming one-shot and weekly dates',
-    () {
-      final morning = DateTime(2026, 12, 9, 6, 30); // Wednesday (weekday 3)
-      const oneShotLater = AlarmConfig(hour: 7, minute: 15);
-      expect(
-        AlarmPlatformBridge.computeNextTrigger(oneShotLater, now: morning),
-        DateTime(2026, 12, 9, 7, 15),
-      );
+  test('computeNextTrigger calculates upcoming one-shot and weekly dates', () {
+    final morning = DateTime(2026, 12, 9, 6, 30); // Wednesday (weekday 3)
+    const oneShotLater = AlarmConfig(hour: 7, minute: 15);
+    expect(
+      AlarmPlatformBridge.computeNextTrigger(oneShotLater, now: morning),
+      DateTime(2026, 12, 9, 7, 15),
+    );
 
-      const oneShotEarlier = AlarmConfig(hour: 6, minute: 0);
-      expect(
-        AlarmPlatformBridge.computeNextTrigger(oneShotEarlier, now: morning),
-        DateTime(2026, 12, 10, 6, 0),
-      );
+    const oneShotEarlier = AlarmConfig(hour: 6, minute: 0);
+    expect(
+      AlarmPlatformBridge.computeNextTrigger(oneShotEarlier, now: morning),
+      DateTime(2026, 12, 10, 6, 0),
+    );
 
-      const fridayOnly = AlarmConfig(hour: 8, minute: 0, repeatDays: [5]);
-      expect(
-        AlarmPlatformBridge.computeNextTrigger(fridayOnly, now: morning),
-        DateTime(2026, 12, 11, 8, 0),
-      );
-    },
-  );
+    const fridayOnly = AlarmConfig(hour: 8, minute: 0, repeatDays: [5]);
+    expect(
+      AlarmPlatformBridge.computeNextTrigger(fridayOnly, now: morning),
+      DateTime(2026, 12, 11, 8, 0),
+    );
+  });
 
   test(
     'AlarmPlatformBridge serializes scan challenges, audio & active alarms',
@@ -203,18 +204,34 @@ void main() {
         onAlarmActivated: (_) {},
       );
 
+      final vibrationRepository = VibrationRepository(
+        _InMemoryStorageService(),
+      );
+      final vibrationCubit = VibrationCubit(vibrationRepository);
+      addTearDown(vibrationCubit.close);
+
       await tester.pumpWidget(
         ShadApp(
           theme: AppTheme.light,
           localizationsDelegates: const [AppLocalizations.delegate],
           supportedLocales: AppLocalizations.supportedLocales,
-          home: AlarmRingingScreen(
-            alarmId: scanAlarm.uID,
-            alarmRepository: repo,
-            audioService: AlarmAudioService(scheduler),
-            coordinator: coordinator,
-            cameraService: CameraService(),
-            initialChallengeType: 'scan',
+          home: MultiRepositoryProvider(
+            providers: [
+              RepositoryProvider<VibrationRepository>.value(
+                value: vibrationRepository,
+              ),
+            ],
+            child: BlocProvider<VibrationCubit>.value(
+              value: vibrationCubit,
+              child: AlarmRingingScreen(
+                alarmId: scanAlarm.uID,
+                alarmRepository: repo,
+                audioService: AlarmAudioService(scheduler),
+                coordinator: coordinator,
+                cameraService: CameraService(),
+                initialChallengeType: 'scan',
+              ),
+            ),
           ),
         ),
       );
@@ -230,6 +247,22 @@ void main() {
       await coordinator.dispose();
     },
   );
+}
+
+class _InMemoryStorageService implements StorageService {
+  final Map<String, Object?> _data = {};
+
+  @override
+  T? getValue<T>(String key) {
+    final value = _data[key];
+    return value is T ? value : null;
+  }
+
+  @override
+  Future<void> setValue(String key, Object? value) async => _data[key] = value;
+
+  @override
+  Future<void> removeValue(String key) async => _data.remove(key);
 }
 
 class _FakeAlarmScheduler implements AlarmScheduler {

@@ -21,6 +21,7 @@ dependencies:
   provider: ^6.1.5+1
   shadcn_ui: ^0.61.2
   material_ui: ^1.13.0
+  cupertino_ui: ^1.1.8
   flutter_onnxruntime: 1.9.1
   image: ^4.13.1
   camera: ^0.12.2

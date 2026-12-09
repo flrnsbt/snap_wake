@@ -307,20 +307,25 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
 
     private func scheduleFollowUpReminders(from userInfo: [AnyHashable: Any], immediateDelay: TimeInterval = 10) {
         guard let alarmId = userInfo["alarmId"] as? String, !alarmId.isEmpty else { return }
-        let challengeType = userInfo["challengeType"] as? String
-        guard challengeType == "scan" else { return }
 
         let center = UNUserNotificationCenter.current()
         cancelFollowUpReminders(alarmId: alarmId)
 
+        let challengeType = userInfo["challengeType"] as? String
+        let isScanChallenge = challengeType == "scan"
         let delays: [TimeInterval] = [immediateDelay, immediateDelay + 12, immediateDelay + 24]
         for (index, delay) in delays.enumerated() {
             let content = UNMutableNotificationContent()
             let label = (userInfo["label"] as? String)?.isEmpty == false ? (userInfo["label"] as! String) : "SnapWake Alarm"
-            let target = (userInfo["targetObjectName"] as? String)?.isEmpty == false ? (userInfo["targetObjectName"] as! String) : "registered object"
             content.title = label
-            content.body = "Challenge still active: scan \(target)"
-            content.categoryIdentifier = Self.categoryScan
+            if isScanChallenge {
+                let target = (userInfo["targetObjectName"] as? String)?.isEmpty == false ? (userInfo["targetObjectName"] as! String) : "registered object"
+                content.body = "Challenge still active: scan \(target)"
+                content.categoryIdentifier = Self.categoryScan
+            } else {
+                content.body = "Alarm still ringing"
+                content.categoryIdentifier = Self.categoryDefault
+            }
             content.sound = notificationSound(for: userInfo["soundId"] as? String)
             content.userInfo = userInfo
             if #available(iOS 15.0, *) {
@@ -382,10 +387,16 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         if let url = Bundle.main.url(forResource: key, withExtension: nil) {
             return url
         }
-        let fallbackPath = (Bundle.main.bundlePath as NSString)
-            .appendingPathComponent("Frameworks/App.framework/flutter_assets/\(assetPath)")
-        if FileManager.default.fileExists(atPath: fallbackPath) {
-            return URL(fileURLWithPath: fallbackPath)
+        let candidates = [
+            "Frameworks/App.framework/flutter_assets/\(key)",
+            "Frameworks/Flutter.framework/flutter_assets/\(key)",
+            "flutter_assets/\(key)",
+        ]
+        for relative in candidates {
+            let url = Bundle.main.bundleURL.appendingPathComponent(relative)
+            if FileManager.default.fileExists(atPath: url.path) {
+                return url
+            }
         }
         return nil
     }
@@ -524,9 +535,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             let record = recordFromUserInfo(userInfo)
             saveActiveRingingAlarm(record)
             _ = startLoopingAudio(alarmId: alarmId, soundId: userInfo["soundId"] as? String)
-            if (userInfo["challengeType"] as? String) == "scan" {
-                scheduleFollowUpReminders(from: userInfo, immediateDelay: 12)
-            }
+            scheduleFollowUpReminders(from: userInfo, immediateDelay: 12)
             var fired = bridgePayload(from: record, isRinging: true)
             fired["type"] = "fired"
             emitEvent(fired)
@@ -551,23 +560,18 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         }
 
         let record = recordFromUserInfo(userInfo)
-        let challengeType = userInfo["challengeType"] as? String
 
         if response.actionIdentifier == UNNotificationDismissActionIdentifier {
-            // Re-notify when dismissed without finishing a required scan challenge.
-            if challengeType == "scan" {
-                saveActiveRingingAlarm(record)
-                scheduleFollowUpReminders(from: userInfo, immediateDelay: 5)
-            }
+            // Re-notify when dismissed without finishing the alarm in-app.
+            saveActiveRingingAlarm(record)
+            scheduleFollowUpReminders(from: userInfo, immediateDelay: 5)
             completionHandler()
             return
         }
 
         saveActiveRingingAlarm(record)
         _ = startLoopingAudio(alarmId: alarmId, soundId: userInfo["soundId"] as? String)
-        if challengeType == "scan" {
-            scheduleFollowUpReminders(from: userInfo, immediateDelay: 15)
-        }
+        scheduleFollowUpReminders(from: userInfo, immediateDelay: 15)
 
         var opened = bridgePayload(from: record, isRinging: true)
         opened["type"] = "notification_opened"

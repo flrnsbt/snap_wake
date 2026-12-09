@@ -19,6 +19,7 @@ data class NativeAlarmRecord(
     val targetObjectName: String?,
     val soundId: String?,
     val vibrate: Boolean,
+    val vibrationPattern: List<Long>? = null,
     val triggerAtMillis: Long,
 ) {
     fun toJson(): JSONObject {
@@ -35,6 +36,13 @@ data class NativeAlarmRecord(
             put("targetObjectName", targetObjectName ?: JSONObject.NULL)
             put("soundId", soundId ?: JSONObject.NULL)
             put("vibrate", vibrate)
+            if (vibrationPattern != null) {
+                val arr = JSONArray()
+                vibrationPattern.forEach { arr.put(it) }
+                put("vibrationPattern", arr)
+            } else {
+                put("vibrationPattern", JSONObject.NULL)
+            }
             put("triggerAtMillis", triggerAtMillis)
         }
     }
@@ -84,6 +92,9 @@ data class NativeAlarmRecord(
                 targetObjectName = optNullableString("targetObjectName"),
                 soundId = optNullableString("soundId"),
                 vibrate = json.optBoolean("vibrate", true),
+                vibrationPattern = json.optJSONArray("vibrationPattern")?.let { arr ->
+                    (0 until arr.length()).map { arr.optLong(it) }
+                },
                 triggerAtMillis = json.optLong("triggerAtMillis", System.currentTimeMillis()),
             )
         }
@@ -106,6 +117,8 @@ data class NativeAlarmRecord(
                 targetObjectName = args["targetObjectName"] as? String,
                 soundId = args["soundId"] as? String,
                 vibrate = args["vibrate"] as? Boolean ?: true,
+                vibrationPattern = (args["vibrationPattern"] as? List<*>)
+                    ?.mapNotNull { (it as? Number)?.toLong() },
                 triggerAtMillis = (args["triggerAtMillis"] as? Number)?.toLong()
                     ?: System.currentTimeMillis(),
             )

@@ -58,6 +58,17 @@ class VibrationRepository {
     ),
   ];
 
+  /// Resolves [id] to a known pattern, falling back to the default
+  /// (first built-in) pattern when null or unknown.
+  VibrationPattern resolvePattern(String? id) {
+    if (id != null) {
+      for (final pattern in getPatterns()) {
+        if (pattern.id == id) return pattern;
+      }
+    }
+    return builtinPatterns.first;
+  }
+
   /// All available patterns: built-ins first, then user-created ones.
   List<VibrationPattern> getPatterns() {
     final stored = _storageService.getValue<List<dynamic>>(_patternsKey);
@@ -78,19 +89,17 @@ class VibrationRepository {
     final patterns = getPatterns().where((p) => p.isCustom).toList()
       ..removeWhere((p) => p.id == pattern.id);
     patterns.add(pattern);
-    await _storageService.setValue(
-      _patternsKey,
-      [for (final p in patterns) p.toJson()],
-    );
+    await _storageService.setValue(_patternsKey, [
+      for (final p in patterns) p.toJson(),
+    ]);
   }
 
   Future<void> deleteCustomPattern(String id) async {
     final patterns = getPatterns()
         .where((p) => p.isCustom && p.id != id)
         .toList();
-    await _storageService.setValue(
-      _patternsKey,
-      [for (final p in patterns) p.toJson()],
-    );
+    await _storageService.setValue(_patternsKey, [
+      for (final p in patterns) p.toJson(),
+    ]);
   }
 }

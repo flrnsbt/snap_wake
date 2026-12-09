@@ -1,4 +1,5 @@
 import 'package:ai_alarm/core/ml/image_classifier_service.dart';
+import 'package:ai_alarm/core/utils/app_page_route.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
@@ -27,26 +28,32 @@ GoRouter generateRouterConfig({
     routes: [
       GoRoute(
         path: '/settings',
-        builder: (context, state) => const SettingsScreen(),
+        pageBuilder: (context, state) =>
+            appPage(const SettingsScreen(), key: state.pageKey),
       ),
       GoRoute(
         path: '/ringtones',
-        builder: (context, state) => const RingtoneSettingsScreen(),
+        pageBuilder: (context, state) =>
+            appPage(const RingtoneSettingsScreen(), key: state.pageKey),
       ),
       GoRoute(
         path: '/vibrations',
-        builder: (context, state) => const VibrationSettingsScreen(),
+        pageBuilder: (context, state) =>
+            appPage(const VibrationSettingsScreen(), key: state.pageKey),
       ),
       GoRoute(
         path: '/camera',
-        builder: (context, state) => CameraScreen(
-          imageClassifierService: imageClassifierService,
-          cameraService: cameraService,
+        pageBuilder: (context, state) => appPage(
+          CameraScreen(
+            imageClassifierService: imageClassifierService,
+            cameraService: cameraService,
+          ),
+          key: state.pageKey,
         ),
       ),
       GoRoute(
         path: '/ringing/:alarmUID',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final alarmId = Uri.decodeComponent(
             state.pathParameters['alarmUID']!,
           );
@@ -55,42 +62,53 @@ GoRouter generateRouterConfig({
               coordinatorResolver?.call() ?? context.read<AlarmCoordinator>();
           final audioService =
               alarmAudioService ?? context.read<AlarmAudioService>();
-          return AlarmRingingScreen(
-            alarmId: alarmId,
-            alarmRepository: alarmRepository,
-            audioService: audioService,
-            coordinator: coordinator,
-            cameraService: cameraService,
-            initialChallengeType: challengeType,
+          return appPage(
+            AlarmRingingScreen(
+              alarmId: alarmId,
+              alarmRepository: alarmRepository,
+              audioService: audioService,
+              coordinator: coordinator,
+              cameraService: cameraService,
+              initialChallengeType: challengeType,
+              classifierService: imageClassifierService,
+            ),
+            key: state.pageKey,
           );
         },
       ),
       GoRoute(
         path: '/alarms',
-        builder: (context, state) => const AlarmOverviewScreen(),
+        pageBuilder: (context, state) =>
+            appPage(const AlarmOverviewScreen(), key: state.pageKey),
         routes: [
           GoRoute(
             path: 'new',
-            builder: (context, state) => BlocProvider(
-              create: (_) =>
-                  AlarmEditBloc(alarmRepository: alarmRepository)
-                    ..add(const AlarmEditStarted()),
-              child: const AlarmConfigScreen(),
+            pageBuilder: (context, state) => appPage(
+              BlocProvider(
+                create: (_) =>
+                    AlarmEditBloc(alarmRepository: alarmRepository)
+                      ..add(const AlarmEditStarted()),
+                child: const AlarmConfigScreen(),
+              ),
+              key: state.pageKey,
             ),
           ),
           GoRoute(
             path: ':alarmUID',
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final alarmUID = state.pathParameters['alarmUID']!;
               final initialConfig = state.extra as AlarmConfig?;
 
-              return BlocProvider(
-                create: (_) => AlarmEditBloc(
-                  alarmRepository: alarmRepository,
-                  alarmUID: alarmUID,
-                  initialConfig: initialConfig,
-                )..add(const AlarmEditStarted()),
-                child: const AlarmConfigScreen(),
+              return appPage(
+                BlocProvider(
+                  create: (_) => AlarmEditBloc(
+                    alarmRepository: alarmRepository,
+                    alarmUID: alarmUID,
+                    initialConfig: initialConfig,
+                  )..add(const AlarmEditStarted()),
+                  child: const AlarmConfigScreen(),
+                ),
+                key: state.pageKey,
               );
             },
           ),

@@ -1,17 +1,22 @@
 import 'dart:async';
 
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
+import 'package:ai_alarm/core/ml/image_classifier_service.dart';
+import 'package:ai_alarm/core/utils/app_page_route.dart';
 import 'package:ai_alarm/core/ml/object_embedding_service.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
+import 'package:ai_alarm/features/alarm/data/services/alarm_vibration_service.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/scan_verification_screen.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_display.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
+import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
+import 'package:ai_alarm/features/ringtone/presentation/bloc/vibration_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,6 +38,8 @@ class AlarmRingingScreen extends StatefulWidget {
     required this.cameraService,
     this.initialChallengeType,
     this.embeddingService,
+    this.classifierService,
+    this.vibrationService,
   });
 
   final String alarmId;
@@ -42,6 +49,8 @@ class AlarmRingingScreen extends StatefulWidget {
   final CameraService cameraService;
   final String? initialChallengeType;
   final ObjectEmbeddingService? embeddingService;
+  final ImageClassifierService? classifierService;
+  final AlarmVibrationService? vibrationService;
 
   @override
   State<AlarmRingingScreen> createState() => _AlarmRingingScreenState();
@@ -49,6 +58,7 @@ class AlarmRingingScreen extends StatefulWidget {
 
 class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
   AlarmConfig? _alarm;
+  late final AlarmVibrationService _vibrationService;
   bool _loading = true;
   bool _completing = false;
   int _completedScanCount = 0;
@@ -58,7 +68,8 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
       _alarm?.challenges.whereType<AlarmScanChallenge>().toList() ?? const [];
 
   bool get _hasPendingScanChallenge {
-    if (_loading && widget.initialChallengeType == AlarmScanChallenge.typeValue) {
+    if (_loading &&
+        widget.initialChallengeType == AlarmScanChallenge.typeValue) {
       return true;
     }
     return _completedScanCount < _scanChallenges.length;
@@ -67,7 +78,14 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
   @override
   void initState() {
     super.initState();
+    _vibrationService = widget.vibrationService ?? AlarmVibrationService();
     unawaited(_loadAlarm());
+  }
+
+  @override
+  void dispose() {
+    unawaited(_vibrationService.stopRinging());
+    super.dispose();
   }
 
   Future<void> _loadAlarm() async {
@@ -81,6 +99,17 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
       alarmId: widget.alarmId,
       soundId: loaded?.ringtoneId,
     );
+
+    if (mounted && loaded != null) {
+      final globallyEnabled = context.read<VibrationCubit>().state;
+      final pattern = context.read<VibrationRepository>().resolvePattern(
+        loaded.vibrationPatternId,
+      );
+      await _vibrationService.startRinging(
+        enabled: globallyEnabled && loaded.vibrate,
+        pattern: pattern.toVibrationPattern(),
+      );
+    }
 
     if (mounted && _scanChallenges.isNotEmpty && !_autoOpenedScanner) {
       _autoOpenedScanner = true;
@@ -99,11 +128,12 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
     while (mounted && _completedScanCount < challenges.length) {
       final challenge = challenges[_completedScanCount];
       final verified = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(
-          builder: (_) => ScanVerificationScreen(
+        appPageRoute<bool>(
+          (_) => ScanVerificationScreen(
             challenge: challenge,
             cameraService: widget.cameraService,
             embeddingService: widget.embeddingService,
+            classifierService: widget.classifierService,
           ),
         ),
       );
@@ -124,6 +154,7 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
   Future<void> _dismissAlarm() async {
     if (_completing || _hasPendingScanChallenge) return;
     setState(() => _completing = true);
+    await _vibrationService.stopRinging();
     await widget.coordinator.completeAlarm(widget.alarmId);
     if (!mounted) return;
     try {

@@ -1,5 +1,6 @@
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/utils/app_dialogs.dart';
+import 'package:ai_alarm/core/utils/app_page_route.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/features/audio_editor/data/services/audio_compressor.dart';
 import 'package:ai_alarm/features/audio_editor/presentation/pages/audio_trim_screen.dart';
@@ -147,9 +148,7 @@ class _RingtoneSettingsScreenState extends State<RingtoneSettingsScreen> {
 
     // Always run the trim editor so the user can cut the audio.
     final result = await Navigator.of(context).push<AudioTrimResult>(
-      MaterialPageRoute(
-        builder: (_) => AudioTrimScreen(name: name, bytes: bytes),
-      ),
+      appPageRoute((_) => AudioTrimScreen(name: name, bytes: bytes)),
     );
     if (result == null || !mounted) return;
 

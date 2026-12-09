@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/utils/app_dialogs.dart';
+import 'package:ai_alarm/core/utils/app_page_route.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/features/ringtone/data/models/vibration_pattern.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
@@ -127,7 +128,7 @@ class _VibrationSettingsScreenState extends State<VibrationSettingsScreen> {
 
   Future<void> _addPattern() async {
     final pattern = await Navigator.of(context).push<VibrationPattern>(
-      MaterialPageRoute(builder: (_) => const VibrationPatternEditScreen()),
+      appPageRoute((_) => const VibrationPatternEditScreen()),
     );
     if (pattern == null || !mounted) return;
     await _repository.saveCustomPattern(pattern);
@@ -136,9 +137,7 @@ class _VibrationSettingsScreenState extends State<VibrationSettingsScreen> {
 
   Future<void> _editPattern(VibrationPattern pattern) async {
     final updated = await Navigator.of(context).push<VibrationPattern>(
-      MaterialPageRoute(
-        builder: (_) => VibrationPatternEditScreen(pattern: pattern),
-      ),
+      appPageRoute((_) => VibrationPatternEditScreen(pattern: pattern)),
     );
     if (updated == null || !mounted) return;
     await _repository.saveCustomPattern(updated);
@@ -342,11 +341,7 @@ class _VibrationPatternTile extends StatelessWidget {
               : theme.colorScheme.foreground,
         ),
       ),
-      title: Text(
-        pattern.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      title: Text(pattern.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       description: Padding(
         padding: const EdgeInsets.only(top: 6),
         child: VibrationTimeline(

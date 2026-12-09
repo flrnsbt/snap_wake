@@ -23,7 +23,11 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final storageService = await StorageService.initialize();
   final permissionService = PermissionService();
-  final alarmBridge = AlarmPlatformBridge();
+  final vibrationRepository = VibrationRepository(storageService);
+  final alarmBridge = AlarmPlatformBridge(
+    permissionService: permissionService,
+    vibrationRepository: vibrationRepository,
+  );
   final alarmAudioService = AlarmAudioService(alarmBridge);
   final alarmRepository = AlarmRepositoryImpl(
     AlarmLocalDataSource(),
@@ -33,7 +37,6 @@ Future<void> main() async {
   final localizationRepository = LocalizationRepository(storageService);
   final themeRepository = ThemeRepository(storageService);
   final ringtoneRepository = RingtoneRepositoryImpl(RingtoneLocalDataSource());
-  final vibrationRepository = VibrationRepository(storageService);
   final imageClassifierService = ImageClassifierService();
   final cameraService = CameraService();
 

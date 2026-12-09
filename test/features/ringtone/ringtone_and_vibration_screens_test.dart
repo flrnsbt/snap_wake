@@ -37,8 +37,7 @@ class _FakeRingtoneRepository implements RingtoneRepository {
     required Uint8List bytes,
     int? trimStartMs,
     int? trimEndMs,
-  }) async =>
-      Ringtone(id: 'custom_$name', name: name, isCustom: true);
+  }) async => Ringtone(id: 'custom_$name', name: name, isCustom: true);
 
   @override
   Future<Uint8List> audioBytes(Ringtone ringtone) async => Uint8List(0);
@@ -66,7 +65,7 @@ class _FakeRingtoneRepository implements RingtoneRepository {
 
 class _FakeVibrationRepository implements VibrationRepository {
   _FakeVibrationRepository([List<VibrationPattern>? initialCustom])
-      : _custom = List.of(initialCustom ?? const []);
+    : _custom = List.of(initialCustom ?? const []);
 
   bool _enabled = true;
   final List<VibrationPattern> _custom;
@@ -81,9 +80,19 @@ class _FakeVibrationRepository implements VibrationRepository {
 
   @override
   List<VibrationPattern> getPatterns() => [
-        ...VibrationRepository.builtinPatterns,
-        ..._custom,
-      ];
+    ...VibrationRepository.builtinPatterns,
+    ..._custom,
+  ];
+
+  @override
+  VibrationPattern resolvePattern(String? id) {
+    if (id != null) {
+      for (final pattern in getPatterns()) {
+        if (pattern.id == id) return pattern;
+      }
+    }
+    return VibrationRepository.builtinPatterns.first;
+  }
 
   @override
   Future<void> saveCustomPattern(VibrationPattern pattern) async {
@@ -213,64 +222,63 @@ void main() {
     },
   );
 
-  testWidgets(
-    'VibrationPatternEditScreen validates and pops created pattern',
-    (tester) async {
-      VibrationPattern? saved;
+  testWidgets('VibrationPatternEditScreen validates and pops created pattern', (
+    tester,
+  ) async {
+    VibrationPattern? saved;
 
-      await tester.pumpWidget(
-        ShadApp(
-          theme: AppTheme.light,
-          localizationsDelegates: const [AppLocalizations.delegate],
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: ElevatedButton(
-                  onPressed: () async {
-                    saved = await Navigator.of(context).push<VibrationPattern>(
-                      MaterialPageRoute(
-                        builder: (_) => const VibrationPatternEditScreen(),
-                      ),
-                    );
-                  },
-                  child: const Text('New'),
-                ),
+    await tester.pumpWidget(
+      ShadApp(
+        theme: AppTheme.light,
+        localizationsDelegates: const [AppLocalizations.delegate],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async {
+                  saved = await Navigator.of(context).push<VibrationPattern>(
+                    MaterialPageRoute(
+                      builder: (_) => const VibrationPatternEditScreen(),
+                    ),
+                  );
+                },
+                child: const Text('New'),
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
 
-      await tester.tap(find.text('New'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
 
-      // Empty name validation.
-      await tester.drag(find.byType(ListView), const Offset(0, -400));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      await tester.drag(find.byType(ListView), const Offset(0, 400));
-      await tester.pumpAndSettle();
-      expect(find.text('Enter a name.'), findsOneWidget);
+    // Empty name validation.
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a name.'), findsOneWidget);
 
-      // Enter pattern name and add a pause step.
-      await tester.enterText(find.byType(ShadInput).first, 'Gentle Wake');
-      await tester.drag(find.byType(ListView), const Offset(0, -250));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add pause'));
-      await tester.pumpAndSettle();
+    // Enter pattern name and add a pause step.
+    await tester.enterText(find.byType(ShadInput).first, 'Gentle Wake');
+    await tester.drag(find.byType(ListView), const Offset(0, -250));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add pause'));
+    await tester.pumpAndSettle();
 
-      await tester.drag(find.byType(ListView), const Offset(0, -400));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
 
-      expect(saved, isNotNull);
-      expect(saved!.name, 'Gentle Wake');
-      expect(saved!.segments, hasLength(2));
-      expect(saved!.segments[0].vibrate, isTrue);
-      expect(saved!.segments[1].vibrate, isFalse);
-    },
-  );
+    expect(saved, isNotNull);
+    expect(saved!.name, 'Gentle Wake');
+    expect(saved!.segments, hasLength(2));
+    expect(saved!.segments[0].vibrate, isTrue);
+    expect(saved!.segments[1].vibrate, isFalse);
+  });
 }

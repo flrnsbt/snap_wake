@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/utils/app_dialogs.dart';
+import 'package:ai_alarm/core/utils/app_page_route.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repository.dart';
@@ -748,9 +749,7 @@ class _AlarmChallengesField extends StatelessWidget {
     AlarmScanChallenge challenge,
   ) async {
     final verified = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => ScanVerificationScreen(challenge: challenge),
-      ),
+      appPageRoute<bool>((_) => ScanVerificationScreen(challenge: challenge)),
     );
     if (verified != true || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -796,7 +795,7 @@ class _AlarmChallengesField extends StatelessWidget {
 
     if (shouldScanNew) {
       final captured = await Navigator.of(context).push<AlarmScanChallenge>(
-        MaterialPageRoute(builder: (_) => const ScanReferenceCaptureScreen()),
+        appPageRoute((_) => const ScanReferenceCaptureScreen()),
       );
       if (captured == null || !context.mounted) return;
       await registeredRepo?.saveObject(captured);
@@ -990,9 +989,8 @@ class _RegisteredObjectTile extends StatelessWidget {
             width: 40,
             height: 40,
             fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => const ShadItemMedia.icon(
-              child: Icon(LucideIcons.scanLine),
-            ),
+            errorBuilder: (_, _, _) =>
+                const ShadItemMedia.icon(child: Icon(LucideIcons.scanLine)),
           ),
         );
       } catch (_) {}

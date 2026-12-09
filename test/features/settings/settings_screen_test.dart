@@ -55,8 +55,7 @@ class _FakeAlarmRepository implements AlarmRepository {
   Future<AlarmConfig> saveAlarm(
     AlarmConfig alarm, {
     String? previousUID,
-  }) async =>
-      alarm;
+  }) async => alarm;
 }
 
 class _FakeRingtoneRepository implements RingtoneRepository {
@@ -66,8 +65,7 @@ class _FakeRingtoneRepository implements RingtoneRepository {
     required Uint8List bytes,
     int? trimStartMs,
     int? trimEndMs,
-  }) async =>
-      Ringtone(id: 'custom_$name', name: name, isCustom: true);
+  }) async => Ringtone(id: 'custom_$name', name: name, isCustom: true);
 
   @override
   Future<Uint8List> audioBytes(Ringtone ringtone) async => Uint8List(0);
@@ -80,9 +78,9 @@ class _FakeRingtoneRepository implements RingtoneRepository {
 
   @override
   Future<List<Ringtone>> getRingtones() async => const [
-        Ringtone(id: 'builtin_classic', name: 'Classic'),
-        Ringtone(id: 'builtin_chime', name: 'Chime'),
-      ];
+    Ringtone(id: 'builtin_classic', name: 'Classic'),
+    Ringtone(id: 'builtin_chime', name: 'Chime'),
+  ];
 
   @override
   Future<void> setDefaultRingtone(String? id) async {}
@@ -102,9 +100,19 @@ class _FakeVibrationRepository implements VibrationRepository {
 
   @override
   List<VibrationPattern> getPatterns() => [
-        ...VibrationRepository.builtinPatterns,
-        ..._custom,
-      ];
+    ...VibrationRepository.builtinPatterns,
+    ..._custom,
+  ];
+
+  @override
+  VibrationPattern resolvePattern(String? id) {
+    if (id != null) {
+      for (final pattern in getPatterns()) {
+        if (pattern.id == id) return pattern;
+      }
+    }
+    return VibrationRepository.builtinPatterns.first;
+  }
 
   @override
   Future<void> saveCustomPattern(VibrationPattern pattern) async {

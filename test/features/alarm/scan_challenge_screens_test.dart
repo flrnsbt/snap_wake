@@ -107,16 +107,35 @@ class _FakeEmbeddingService extends ObjectEmbeddingService {
 
 class _FakeClassifierService extends ImageClassifierService {
   @override
+  List<String> labels = const ['coffee mug'];
+
+  @override
   Future<void> initialize() async {}
+
+  List<ClassificationResult> _results() => [
+    for (var i = 0; i < labels.length; i++)
+      ClassificationResult(
+        index: i,
+        label: labels[i],
+        confidence: (0.95 - i * 0.1).clamp(0.0, 1.0),
+      ),
+  ];
 
   @override
   Future<List<ClassificationResult>> classify(
     Uint8List imageBytes, {
     int topK = 5,
   }) async {
-    return const [
-      ClassificationResult(index: 0, label: 'coffee mug', confidence: 0.91),
-    ];
+    return _results();
+  }
+
+  @override
+  Future<List<ClassificationResult>> classifyCameraImage(
+    CameraImage image, {
+    int topK = 5,
+    int rotationDegrees = 0,
+  }) async {
+    return _results();
   }
 
   @override
@@ -233,17 +252,18 @@ void main() {
               body: Center(
                 child: ElevatedButton(
                   onPressed: () async {
-                    result = await Navigator.of(context).push<AlarmScanChallenge>(
-                      MaterialPageRoute(
-                        builder: (_) => ScanReferenceCaptureScreen(
-                          cameraService: camera,
-                          embeddingService: embeddings,
-                          classifierService: classifier,
-                          targetShots: 3,
-                          now: () => fakeNow,
-                        ),
-                      ),
-                    );
+                    result = await Navigator.of(context)
+                        .push<AlarmScanChallenge>(
+                          MaterialPageRoute(
+                            builder: (_) => ScanReferenceCaptureScreen(
+                              cameraService: camera,
+                              embeddingService: embeddings,
+                              classifierService: classifier,
+                              targetShots: 3,
+                              now: () => fakeNow,
+                            ),
+                          ),
+                        );
                   },
                   child: const Text('Start'),
                 ),
@@ -325,7 +345,10 @@ void main() {
     (tester) async {
       final camera = _FakeCameraService();
       final embeddings = _FakeEmbeddingService();
-      final dummyJpg = base64Encode(img.encodeJpg(img.Image(width: 4, height: 4)));
+      final classifier = _FakeClassifierService();
+      final dummyJpg = base64Encode(
+        img.encodeJpg(img.Image(width: 4, height: 4)),
+      );
       final challenge = AlarmScanChallenge(
         id: 'scan_1',
         name: 'Coffee mug',
@@ -335,6 +358,7 @@ void main() {
           _unitBasis(0, 1, 1.0, 0.0),
           _unitBasis(0, 2, 0.6, 0.8),
         ],
+        detectedLabel: 'coffee mug',
       );
 
       bool? verified;
@@ -356,6 +380,7 @@ void main() {
                           challenge: challenge,
                           cameraService: camera,
                           embeddingService: embeddings,
+                          classifierService: classifier,
                           matchThreshold: 0.70,
                           requiredConsecutiveMatches: 2,
                           now: () => fakeNow,
@@ -390,9 +415,21 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(verified, isNull);
 
+      // High similarity but a different detected label must NOT match:
+      // whole-image embeddings alone cannot tell objects apart on a
+      // similar background.
+      fakeNow = fakeNow.add(const Duration(milliseconds: 400));
+      embeddings.nextSimilarity = 0.86;
+      classifier.labels = const ['computer keyboard', 'desk', 'office'];
+      camera.onFrame!(_FakeCameraImage());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(verified, isNull);
+
       // First matching frame -> "Hold steady… matching".
       fakeNow = fakeNow.add(const Duration(milliseconds: 400));
       embeddings.nextSimilarity = 0.84;
+      classifier.labels = const ['coffee mug', 'cup', 'tableware'];
       camera.onFrame!(_FakeCameraImage());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));

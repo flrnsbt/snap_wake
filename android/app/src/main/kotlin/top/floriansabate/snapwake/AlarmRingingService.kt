@@ -262,7 +262,10 @@ class AlarmRingingService : Service() {
     }
 
     private fun startAlarmVibration() {
-        val pattern = longArrayOf(0, 500, 350, 500, 700)
+        val pattern = activeRecord?.vibrationPattern
+            ?.takeIf { it.isNotEmpty() }
+            ?.toLongArray()
+            ?: longArrayOf(0, 500, 350, 500, 700)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager

@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:ai_alarm/core/services/permission_service.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
+import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
@@ -154,6 +156,8 @@ class AlarmPlatformBridge implements AlarmScheduler {
     MethodChannel? methodChannel,
     EventChannel? eventChannel,
     DateTime Function()? now,
+    this.permissionService,
+    this.vibrationRepository,
     this.platformOverride,
     this.isWebOverride,
   }) : _methodChannel =
@@ -167,6 +171,8 @@ class AlarmPlatformBridge implements AlarmScheduler {
   final MethodChannel _methodChannel;
   final EventChannel _eventChannel;
   final DateTime Function() _now;
+  final PermissionService? permissionService;
+  final VibrationRepository? vibrationRepository;
   final TargetPlatform? platformOverride;
   final bool? isWebOverride;
 
@@ -248,7 +254,10 @@ class AlarmPlatformBridge implements AlarmScheduler {
           ? primaryScan!.name
           : primaryScan?.detectedLabel,
       'soundId': alarm.ringtoneId,
-      'vibrate': alarm.vibrate,
+      'vibrate': alarm.vibrate && (vibrationRepository?.enabled ?? true),
+      'vibrationPattern': vibrationRepository
+          ?.resolvePattern(alarm.vibrationPatternId)
+          .toVibrationPattern(),
       'triggerAtMillis': triggerAt.millisecondsSinceEpoch,
     };
   }
@@ -259,8 +268,27 @@ class AlarmPlatformBridge implements AlarmScheduler {
       return cancelAlarm(alarm.uID);
     }
     if (!_supportsNative) return false;
+    await _ensureSchedulePermissions(alarm);
     return await _invokeBool('scheduleAlarm', buildSchedulePayload(alarm)) ??
         false;
+  }
+
+  /// Ensures OS permissions required for the alarm to actually fire are
+  /// granted before handing the schedule request to the native layer.
+  /// Without notification authorization `UNUserNotificationCenter.add` /
+  /// `AlarmManager` scheduling silently fails and the alarm never rings.
+  Future<void> _ensureSchedulePermissions(AlarmConfig alarm) async {
+    final permissions = permissionService;
+    if (permissions == null) return;
+    try {
+      await permissions.requestNotificationPermission();
+      final hasScanChallenge = alarm.challenges
+          .whereType<AlarmScanChallenge>()
+          .isNotEmpty;
+      if (hasScanChallenge) {
+        await permissions.requestCameraPermission();
+      }
+    } catch (_) {}
   }
 
   @override
