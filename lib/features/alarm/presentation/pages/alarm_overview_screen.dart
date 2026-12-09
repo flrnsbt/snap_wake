@@ -98,7 +98,8 @@ class _AlarmOverviewBody extends StatelessWidget {
       AlarmOverviewLoaded(:final alarms, :final error) =>
         alarms.isEmpty
             ? _AlarmEmptyState(localizations: localizations)
-            : Column(
+            : ListView(
+                padding:  EdgeInsets.only(top: MediaQuery.paddingOf(context).top + kToolbarHeight, bottom: 16),
                 children: [
                   if (error != null)
                     Padding(
@@ -110,8 +111,9 @@ class _AlarmOverviewBody extends StatelessWidget {
                         ),
                       ),
                     ),
-                  Expanded(
+                  Flexible(
                     child: ListView.separated(
+                      shrinkWrap: true,
                       padding: const EdgeInsets.all(16),
                       itemCount: alarms.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
