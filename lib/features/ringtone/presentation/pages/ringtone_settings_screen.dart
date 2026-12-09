@@ -55,11 +55,20 @@ class _RingtoneSettingsScreenState extends State<RingtoneSettingsScreen> {
     return MaxWidth(
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.ringtonesTitle)),
-        floatingActionButton: ShadButton(
-          enabled: !_isImporting,
-          onPressed: _pickRingtone,
-          leading: const Icon(LucideIcons.plus),
-          child: Text(l10n.ringtoneAdd),
+        floatingActionButton: BlocBuilder<RingtoneBloc, RingtoneState>(
+          builder: (context, state) {
+            // The empty state already offers an add button — only show the
+            // FAB once at least one custom ringtone exists.
+            final hasCustom = state is RingtoneLoaded &&
+                state.ringtones.any((r) => r.isCustom);
+            if (!hasCustom) return const SizedBox.shrink();
+            return ShadButton(
+              enabled: !_isImporting,
+              onPressed: _pickRingtone,
+              leading: const Icon(LucideIcons.plus),
+              child: Text(l10n.ringtoneAdd),
+            );
+          },
         ),
         body: SafeArea(
           child: BlocConsumer<RingtoneBloc, RingtoneState>(
