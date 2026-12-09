@@ -121,6 +121,7 @@ class MultiAngleTracker {
       _cumDy = totalDy;
       _anchorGrid = lumaGrid;
     }
+    final prevFrameGrid = _prevGrid;
     _prevGrid = lumaGrid;
 
     final visualDiff = _lastShotGrid == null
@@ -166,20 +167,10 @@ class MultiAngleTracker {
             );
           }
           _firstSideSign = totalDx >= 0 ? 1 : -1;
-          _commitShot(lumaGrid, now);
-          return const AngleEvaluation(
-            shouldCapture: true,
-            moveProgress: 1.0,
-            guidance: AngleGuidance.captured,
-          );
+          return _commitWhenSteady(lumaGrid, now, prevFrameGrid);
         }
         if (isRotatedView()) {
-          _commitShot(lumaGrid, now);
-          return const AngleEvaluation(
-            shouldCapture: true,
-            moveProgress: 1.0,
-            guidance: AngleGuidance.captured,
-          );
+          return _commitWhenSteady(lumaGrid, now, prevFrameGrid);
         }
         return AngleEvaluation(
           shouldCapture: false,
@@ -206,20 +197,10 @@ class MultiAngleTracker {
               guidance: AngleGuidance.angleTooSimilar,
             );
           }
-          _commitShot(lumaGrid, now);
-          return const AngleEvaluation(
-            shouldCapture: true,
-            moveProgress: 1.0,
-            guidance: AngleGuidance.captured,
-          );
+          return _commitWhenSteady(lumaGrid, now, prevFrameGrid);
         }
         if (isRotatedView()) {
-          _commitShot(lumaGrid, now);
-          return const AngleEvaluation(
-            shouldCapture: true,
-            moveProgress: 1.0,
-            guidance: AngleGuidance.captured,
-          );
+          return _commitWhenSteady(lumaGrid, now, prevFrameGrid);
         }
         return AngleEvaluation(
           shouldCapture: false,
@@ -245,20 +226,10 @@ class MultiAngleTracker {
               guidance: AngleGuidance.angleTooSimilar,
             );
           }
-          _commitShot(lumaGrid, now);
-          return const AngleEvaluation(
-            shouldCapture: true,
-            moveProgress: 1.0,
-            guidance: AngleGuidance.captured,
-          );
+          return _commitWhenSteady(lumaGrid, now, prevFrameGrid);
         }
         if (isRotatedView()) {
-          _commitShot(lumaGrid, now);
-          return const AngleEvaluation(
-            shouldCapture: true,
-            moveProgress: 1.0,
-            guidance: AngleGuidance.captured,
-          );
+          return _commitWhenSteady(lumaGrid, now, prevFrameGrid);
         }
         return AngleEvaluation(
           shouldCapture: false,
@@ -306,6 +277,33 @@ class MultiAngleTracker {
     return AngleEvaluation(
       shouldCapture: false,
       moveProgress: (_steadyFrames / 2.0).clamp(0.2, 0.9),
+      guidance: AngleGuidance.holdSteady,
+    );
+  }
+
+  /// Commits only once the camera has settled: the frame that first crosses
+  /// a movement threshold is still in motion and stores a blurred reference,
+  /// so capture waits for a steady frame while reporting `holdSteady`.
+  AngleEvaluation _commitWhenSteady(
+    Uint8List lumaGrid,
+    DateTime now,
+    Uint8List? prevFrameGrid,
+  ) {
+    if (prevFrameGrid != null) {
+      final (dx, dy) = _estimateShift(prevFrameGrid, lumaGrid);
+      final diff = _meanAbsDiff(prevFrameGrid, lumaGrid);
+      if (dx.abs() <= 1 && dy.abs() <= 1 && diff <= 14.0) {
+        _commitShot(lumaGrid, now);
+        return const AngleEvaluation(
+          shouldCapture: true,
+          moveProgress: 1.0,
+          guidance: AngleGuidance.captured,
+        );
+      }
+    }
+    return const AngleEvaluation(
+      shouldCapture: false,
+      moveProgress: 0.95,
       guidance: AngleGuidance.holdSteady,
     );
   }

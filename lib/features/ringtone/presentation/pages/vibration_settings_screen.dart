@@ -69,11 +69,13 @@ class _VibrationSettingsScreenState extends State<VibrationSettingsScreen> {
     return MaxWidth(
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.vibrationPatternsTitle)),
-        floatingActionButton: ShadButton(
-          onPressed: _addPattern,
-          leading: const Icon(LucideIcons.plus),
-          child: Text(l10n.vibrationPatternAdd),
-        ),
+        floatingActionButton: custom.isEmpty
+            ? null
+            : ShadButton(
+                onPressed: _addPattern,
+                leading: const Icon(LucideIcons.plus),
+                child: Text(l10n.vibrationPatternAdd),
+              ),
         body: SafeArea(
           child: BlocBuilder<VibrationCubit, bool>(
             builder: (context, vibrationEnabled) {

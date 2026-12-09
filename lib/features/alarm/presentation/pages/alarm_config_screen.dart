@@ -526,6 +526,13 @@ class _AlarmRingtoneField extends StatelessWidget {
                   leading: const Icon(LucideIcons.music),
                   child: Text(displayName),
                 ),
+                Tooltip(
+                  message: localizations.settingsRingtones,
+                  child: ShadIconButton.ghost(
+                    icon: const Icon(LucideIcons.settings2, size: 18),
+                    onPressed: () => context.push('/ringtones'),
+                  ),
+                ),
               ],
             ),
           ],
@@ -593,6 +600,13 @@ class _AlarmVibrateField extends StatelessWidget {
       children: [
         Expanded(child: Text(localizations.alarmVibrateLabel)),
         _AlarmVibrationPatternField(selectedId: alarm.vibrationPatternId),
+        Tooltip(
+          message: localizations.settingsVibrations,
+          child: ShadIconButton.ghost(
+            icon: const Icon(LucideIcons.settings2, size: 18),
+            onPressed: () => context.push('/vibrations'),
+          ),
+        ),
       ],
     );
   }

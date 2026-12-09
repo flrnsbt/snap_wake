@@ -59,7 +59,7 @@ DateTime? nextAlarmOccurrence(AlarmConfig alarm, {DateTime? now}) {
   return null;
 }
 
-/// Compact countdown like `45m`, `3h 12m` or `2d 4h`.
+/// Compact countdown like `45m`, `3h 12m`, `2d 4h` or `45s` under a minute.
 String formatAlarmCountdown(Duration until) {
   if (until.isNegative) return '';
   if (until.inDays >= 1) {
@@ -68,5 +68,8 @@ String formatAlarmCountdown(Duration until) {
   if (until.inHours >= 1) {
     return '${until.inHours}h ${until.inMinutes % 60}m';
   }
-  return '${until.inMinutes}m';
+  if (until.inMinutes >= 1) {
+    return '${until.inMinutes}m';
+  }
+  return '${until.inSeconds}s';
 }

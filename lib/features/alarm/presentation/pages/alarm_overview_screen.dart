@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
@@ -144,7 +146,7 @@ class _AlarmOverviewBody extends StatelessWidget {
   }
 }
 
-class _AlarmTile extends StatelessWidget {
+class _AlarmTile extends StatefulWidget {
   const _AlarmTile({
     required this.alarm,
     required this.onEdit,
@@ -158,7 +160,52 @@ class _AlarmTile extends StatelessWidget {
   final VoidCallback onDelete;
 
   @override
+  State<_AlarmTile> createState() => _AlarmTileState();
+}
+
+class _AlarmTileState extends State<_AlarmTile> {
+  Timer? _countdownTicker;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTicker();
+  }
+
+  @override
+  void didUpdateWidget(_AlarmTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.alarm != widget.alarm) _syncTicker();
+  }
+
+  @override
+  void dispose() {
+    _countdownTicker?.cancel();
+    super.dispose();
+  }
+
+  /// Rebuilds once per second while the alarm is enabled so the countdown
+  /// stays live — seconds precision matters in the final minute.
+  void _syncTicker() {
+    final shouldTick =
+        widget.alarm.isEnabled && nextAlarmOccurrence(widget.alarm) != null;
+    if (shouldTick && _countdownTicker == null) {
+      _countdownTicker = Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => setState(() {}),
+      );
+    } else if (!shouldTick) {
+      _countdownTicker?.cancel();
+      _countdownTicker = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final alarm = widget.alarm;
+    final onEdit = widget.onEdit;
+    final onToggle = widget.onToggle;
+    final onDelete = widget.onDelete;
     final theme = ShadTheme.of(context);
     final localizations = context.tr;
     final label = alarm.label.trim();

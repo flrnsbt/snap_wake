@@ -52,7 +52,7 @@ class CameraService {
 
     final controller = CameraController(
       camera,
-      ResolutionPreset.medium,
+      ResolutionPreset.high,
       enableAudio: false,
       imageFormatGroup: imageFormatGroup,
     );

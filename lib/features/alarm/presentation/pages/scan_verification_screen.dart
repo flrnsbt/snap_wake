@@ -6,6 +6,7 @@ import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/ml/classification_result.dart';
 import 'package:ai_alarm/core/ml/image_classifier_service.dart';
 import 'package:ai_alarm/core/ml/object_embedding_service.dart';
+import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/presentation/widgets/scan_overlay_frame.dart';
@@ -349,42 +350,44 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
     final l10n = context.tr;
     const canvasColor = Color(0xFF09090B);
 
-    return MaxWidth(
-      maxWidth: 720,
-      child: PopScope(
-        canPop: !widget.blockDismiss || _verified || _error != null,
-        child: Scaffold(
-          backgroundColor: canvasColor,
-          appBar: AppBar(
+    return AppDarkScope(
+      child: MaxWidth(
+        maxWidth: 720,
+        child: PopScope(
+          canPop: !widget.blockDismiss || _verified || _error != null,
+          child: Scaffold(
             backgroundColor: canvasColor,
-            foregroundColor: Colors.white,
-            surfaceTintColor: Colors.transparent,
-            title: Text(l10n.scanVerifyTitle),
-            actions: [
-              if (_cameraReady &&
-                  _cameraService.hasMultipleCameras &&
-                  !_verified)
-                Tooltip(
-                  message: l10n.cameraSwitch,
-                  child: ShadIconButton.ghost(
-                    foregroundColor: Colors.white,
-                    icon: const Icon(LucideIcons.switchCamera, size: 19),
-                    onPressed: () async {
-                      await _stopLiveVerification();
-                      await _cameraService.switchCamera();
-                      if (mounted) {
-                        setState(() {});
-                        await _startLiveVerification();
-                      }
-                    },
+            appBar: AppBar(
+              backgroundColor: canvasColor,
+              foregroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent,
+              title: Text(l10n.scanVerifyTitle),
+              actions: [
+                if (_cameraReady &&
+                    _cameraService.hasMultipleCameras &&
+                    !_verified)
+                  Tooltip(
+                    message: l10n.cameraSwitch,
+                    child: ShadIconButton.ghost(
+                      foregroundColor: Colors.white,
+                      icon: const Icon(LucideIcons.switchCamera, size: 19),
+                      onPressed: () async {
+                        await _stopLiveVerification();
+                        await _cameraService.switchCamera();
+                        if (mounted) {
+                          setState(() {});
+                          await _startLiveVerification();
+                        }
+                      },
+                    ),
                   ),
-                ),
-            ],
-          ),
-          body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: _buildBody(l10n),
+              ],
+            ),
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: _buildBody(l10n),
+              ),
             ),
           ),
         ),

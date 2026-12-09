@@ -58,7 +58,13 @@ void main() {
   group('formatAlarmCountdown', () {
     test('formats minutes', () {
       expect(formatAlarmCountdown(const Duration(minutes: 45)), '45m');
-      expect(formatAlarmCountdown(const Duration(minutes: 0)), '0m');
+      expect(formatAlarmCountdown(const Duration(minutes: 1)), '1m');
+    });
+
+    test('formats seconds under a minute', () {
+      expect(formatAlarmCountdown(const Duration(seconds: 45)), '45s');
+      expect(formatAlarmCountdown(const Duration(seconds: 1)), '1s');
+      expect(formatAlarmCountdown(Duration.zero), '0s');
     });
 
     test('formats hours and minutes', () {

@@ -235,8 +235,10 @@ void main() {
         emb1, // front frame 2
         emb1, // front frame 3 (captures Shot 1)
         emb1, // static check on step 2 (must NOT advance)
-        emb2, // horizontal shift on step 2 (captures Shot 2)
-        emb3, // opposite horizontal shift on step 3 (captures Shot 3)
+        emb2, // horizontal move on step 2 (waits for steady)
+        emb2, // steady frame on step 2 (captures Shot 2)
+        emb3, // opposite horizontal move on step 3 (waits for steady)
+        emb3, // steady frame on step 3 (captures Shot 3)
       ]);
 
       AlarmScanChallenge? result;
@@ -300,15 +302,28 @@ void main() {
       await tester.pump(const Duration(milliseconds: 80));
       expect(find.text('1/3'), findsOneWidget);
 
-      // Step 2 (Side 1): horizontal move -> Shot 2 captured.
+      // Step 2 (Side 1): horizontal move waits for a steady frame, then
+      // Shot 2 is captured.
+      fakeNow = fakeNow.add(const Duration(milliseconds: 400));
+      camera.onFrame!(_FakeCameraImage(boxCx: 16, boxCy: 12));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(find.text('1/3'), findsOneWidget);
+
       fakeNow = fakeNow.add(const Duration(milliseconds: 400));
       camera.onFrame!(_FakeCameraImage(boxCx: 16, boxCy: 12));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 80));
       expect(find.text('2/3'), findsOneWidget);
 
-      // Step 3 (Side 2): opposite horizontal move -> Shot 3 captured & complete!
+      // Step 3 (Side 2): opposite horizontal move + steady frame ->
+      // Shot 3 captured & complete!
       fakeNow = fakeNow.add(const Duration(milliseconds: 900));
+      camera.onFrame!(_FakeCameraImage(boxCx: 11, boxCy: 12));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+
+      fakeNow = fakeNow.add(const Duration(milliseconds: 400));
       camera.onFrame!(_FakeCameraImage(boxCx: 11, boxCy: 12));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));

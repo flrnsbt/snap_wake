@@ -6,6 +6,7 @@ import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/ml/image_classifier_service.dart';
 import 'package:ai_alarm/core/ml/image_tensor.dart';
 import 'package:ai_alarm/core/ml/object_embedding_service.dart';
+import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/services/multi_angle_tracker.dart';
@@ -60,7 +61,7 @@ class ScanReferenceCaptureScreen extends StatefulWidget {
   });
 
   static const int _referenceMaxDimension = 640;
-  static const int _jpegQuality = 80;
+  static const int _jpegQuality = 90;
   static const Duration _frameThrottle = Duration(milliseconds: 280);
 
   final CameraService? cameraService;
@@ -473,51 +474,53 @@ class _ScanReferenceCaptureScreenState
     final l10n = context.tr;
     const canvasColor = Color(0xFF09090B);
 
-    return MaxWidth(
-      maxWidth: 720,
-      child: Scaffold(
-        backgroundColor: canvasColor,
-        appBar: AppBar(
+    return AppDarkScope(
+      child: MaxWidth(
+        maxWidth: 720,
+        child: Scaffold(
           backgroundColor: canvasColor,
-          foregroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          title: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 10,
-            children: [
-              Text(l10n.scanChallengeTitle),
-              if (_cameraReady)
-                ShadBadge.secondary(
-                  child: Text('${_shots.length}/${widget.targetShots}'),
+          appBar: AppBar(
+            backgroundColor: canvasColor,
+            foregroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 10,
+              children: [
+                Text(l10n.scanChallengeTitle),
+                if (_cameraReady)
+                  ShadBadge.secondary(
+                    child: Text('${_shots.length}/${widget.targetShots}'),
+                  ),
+              ],
+            ),
+            actions: [
+              if (_cameraReady &&
+                  _cameraService.hasMultipleCameras &&
+                  !_isComplete)
+                Tooltip(
+                  message: l10n.cameraSwitch,
+                  child: ShadIconButton.ghost(
+                    foregroundColor: Colors.white,
+                    icon: const Icon(LucideIcons.switchCamera, size: 19),
+                    onPressed: () async {
+                      await _stopAutoScan();
+                      _tracker.reset();
+                      await _cameraService.switchCamera();
+                      if (mounted) setState(() {});
+                    },
+                  ),
                 ),
             ],
           ),
-          actions: [
-            if (_cameraReady &&
-                _cameraService.hasMultipleCameras &&
-                !_isComplete)
-              Tooltip(
-                message: l10n.cameraSwitch,
-                child: ShadIconButton.ghost(
-                  foregroundColor: Colors.white,
-                  icon: const Icon(LucideIcons.switchCamera, size: 19),
-                  onPressed: () async {
-                    await _stopAutoScan();
-                    _tracker.reset();
-                    await _cameraService.switchCamera();
-                    if (mounted) setState(() {});
-                  },
-                ),
-              ),
-          ],
-        ),
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: _buildStage(l10n)),
-              _buildBottomPanel(l10n),
-            ],
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _buildStage(l10n)),
+                _buildBottomPanel(l10n),
+              ],
+            ),
           ),
         ),
       ),

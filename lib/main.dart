@@ -16,11 +16,16 @@ import 'package:ai_alarm/features/ringtone/data/datasources/ringtone_local_data_
 import 'package:ai_alarm/features/ringtone/data/repositories/ringtone_repository.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
 import 'package:ai_alarm/features/ringtone/data/services/custom_sound_file_store.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final storageService = await StorageService.initialize();
+  late final StorageService storageService ;
+  await Future.wait([
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
+     StorageService.initialize().then((s) => storageService = s),
+  ]);
   final permissionService = PermissionService();
   final vibrationRepository = VibrationRepository(storageService);
   final ringtoneRepository = RingtoneRepositoryImpl(RingtoneLocalDataSource());

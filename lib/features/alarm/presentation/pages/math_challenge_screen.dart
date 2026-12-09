@@ -102,6 +102,7 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
                       padding: const EdgeInsets.only(bottom: 12),
                       child: ShadButton.outline(
                         expands: true,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
                         onPressed: () => _answer(option),
                         child: Text(
                           '$option',

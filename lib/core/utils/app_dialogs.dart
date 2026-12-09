@@ -321,6 +321,7 @@ Future<T?> showAppAdaptiveDialog<T>({
         actions: actions,
         constraints: BoxConstraints(maxWidth: maxDialogWidth),
         radius: const BorderRadius.all(Radius.circular(16)),
+        removeBorderRadiusWhenTiny: false,
         scrollable: true,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxDialogWidth),
@@ -342,6 +343,7 @@ Future<T?> showAppAdaptiveDialog<T>({
       isScrollControlled: true,
       scrollable: true,
       radius: const BorderRadius.vertical(top: Radius.circular(16)),
+      removeBorderRadiusWhenTiny: false,
       child: SafeArea(top: false, child: contentBuilder(sheetContext)),
     ),
   );
@@ -367,6 +369,7 @@ Future<bool> showAppConfirmDialog({
       child: ShadDialog.alert(
         constraints: const BoxConstraints(maxWidth: 420),
         radius: const BorderRadius.all(Radius.circular(16)),
+        removeBorderRadiusWhenTiny: false,
         title: Text(title),
         description: Text(description),
         actions: [

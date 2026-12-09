@@ -145,22 +145,39 @@ void main() {
         existingEmbeddings: [emb1, emb2],
       );
       final rightMoved = _gridWithBox(cx: 11, cy: 12);
-      final side2Eval = tracker.evaluate(
+      final side2Pending = tracker.evaluate(
         shotIndex: 2,
         lumaGrid: rightMoved,
         now: now.add(const Duration(milliseconds: 600)),
         embedding: emb3,
         existingEmbeddings: [emb1, emb2],
       );
+      expect(side2Pending.shouldCapture, isFalse);
+
+      // Capture only commits once the camera holds steady.
+      final side2Eval = tracker.evaluate(
+        shotIndex: 2,
+        lumaGrid: rightMoved,
+        now: now.add(const Duration(milliseconds: 900)),
+        embedding: emb3,
+        existingEmbeddings: [emb1, emb2],
+      );
       expect(side2Eval.shouldCapture, isTrue);
 
-      // Step 3 (topTilt): moving vertically PASSES!
+      // Step 3 (topTilt): moving vertically PASSES once steady!
       now = now.add(const Duration(seconds: 2));
       final topMoved = _gridWithBox(cx: 11, cy: 8);
-      final topEval = tracker.evaluate(
+      tracker.evaluate(
         shotIndex: 3,
         lumaGrid: topMoved,
         now: now,
+        embedding: emb4,
+        existingEmbeddings: [emb1, emb2, emb3],
+      );
+      final topEval = tracker.evaluate(
+        shotIndex: 3,
+        lumaGrid: topMoved,
+        now: now.add(const Duration(milliseconds: 300)),
         embedding: emb4,
         existingEmbeddings: [emb1, emb2, emb3],
       );

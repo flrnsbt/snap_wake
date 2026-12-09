@@ -4,6 +4,7 @@ import 'package:ai_alarm/core/localization/extensions/build_context_extension.da
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/ml/classification_result.dart';
 import 'package:ai_alarm/core/ml/image_classifier_service.dart';
+import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
 import 'package:ai_alarm/features/camera/presentation/bloc/camera_cubit.dart';
@@ -43,87 +44,95 @@ class _CameraView extends StatelessWidget {
   Widget build(BuildContext context) {
     final localizations = context.tr;
 
-    return MaxWidth(
-      child: Scaffold(
-        backgroundColor: _canvasColor,
-        appBar: AppBar(
+    return AppDarkScope(
+      child: MaxWidth(
+        child: Scaffold(
           backgroundColor: _canvasColor,
-          foregroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          title: BlocBuilder<CameraCubit, CameraState>(
-            buildWhen: (prev, curr) =>
-                (prev is CameraReady ? prev.isLive : null) !=
-                    (curr is CameraReady ? curr.isLive : null) ||
-                (prev is CameraReady ? prev.classifierAvailable : null) !=
-                    (curr is CameraReady ? curr.classifierAvailable : null),
-            builder: (context, state) {
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 10,
-                children: [
-                  Text(localizations.cameraTitle),
-                  if (state is CameraReady && state.classifierAvailable)
-                    _LiveStatusPill(isLive: state.isLive),
-                ],
-              );
-            },
-          ),
-          actions: [
-            BlocBuilder<CameraCubit, CameraState>(
+          appBar: AppBar(
+            backgroundColor: _canvasColor,
+            foregroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            title: BlocBuilder<CameraCubit, CameraState>(
+              buildWhen: (prev, curr) =>
+                  (prev is CameraReady ? prev.isLive : null) !=
+                      (curr is CameraReady ? curr.isLive : null) ||
+                  (prev is CameraReady ? prev.classifierAvailable : null) !=
+                      (curr is CameraReady ? curr.classifierAvailable : null),
               builder: (context, state) {
-                if (state is! CameraReady) return const SizedBox.shrink();
-                final cubit = context.read<CameraCubit>();
                 return Row(
                   mainAxisSize: MainAxisSize.min,
+                  spacing: 10,
                   children: [
-                    if (state.hasMultipleCameras)
-                      Tooltip(
-                        message: localizations.cameraSwitch,
-                        child: ShadIconButton.ghost(
-                          foregroundColor: Colors.white,
-                          enabled: !state.isSwitching,
-                          icon: const Icon(LucideIcons.switchCamera, size: 19),
-                          onPressed: () =>
-                              cubit.add(const CameraSwitchRequested()),
-                        ),
-                      ),
-                    if (state.classifierAvailable)
-                      Tooltip(
-                        message: state.isLive
-                            ? localizations.cameraPauseDetection
-                            : localizations.cameraResumeDetection,
-                        child: ShadIconButton.ghost(
-                          foregroundColor: Colors.white,
-                          icon: Icon(
-                            state.isLive ? LucideIcons.pause : LucideIcons.play,
-                            size: 19,
-                          ),
-                          onPressed: () => cubit.add(const CameraLiveToggled()),
-                        ),
-                      ),
-                    const SizedBox(width: 4),
+                    Text(localizations.cameraTitle),
+                    if (state is CameraReady && state.classifierAvailable)
+                      _LiveStatusPill(isLive: state.isLive),
                   ],
                 );
               },
             ),
-          ],
-        ),
-        body: SafeArea(
-          child: BlocBuilder<CameraCubit, CameraState>(
-            builder: (context, state) {
-              return switch (state) {
-                CameraInitial() || CameraLoading() => _CameraLoadingView(
-                  label: localizations.cameraStarting,
-                ),
-                CameraFailure(:final message) => _CameraError(
-                  message: _errorMessage(localizations, message),
-                  onRetry: () =>
-                      context.read<CameraCubit>().add(const CameraStarted()),
-                ),
-                CameraReady() => _CameraReadyView(state: state),
-                _ => const SizedBox.shrink(),
-              };
-            },
+            actions: [
+              BlocBuilder<CameraCubit, CameraState>(
+                builder: (context, state) {
+                  if (state is! CameraReady) return const SizedBox.shrink();
+                  final cubit = context.read<CameraCubit>();
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (state.hasMultipleCameras)
+                        Tooltip(
+                          message: localizations.cameraSwitch,
+                          child: ShadIconButton.ghost(
+                            foregroundColor: Colors.white,
+                            enabled: !state.isSwitching,
+                            icon: const Icon(
+                              LucideIcons.switchCamera,
+                              size: 19,
+                            ),
+                            onPressed: () =>
+                                cubit.add(const CameraSwitchRequested()),
+                          ),
+                        ),
+                      if (state.classifierAvailable)
+                        Tooltip(
+                          message: state.isLive
+                              ? localizations.cameraPauseDetection
+                              : localizations.cameraResumeDetection,
+                          child: ShadIconButton.ghost(
+                            foregroundColor: Colors.white,
+                            icon: Icon(
+                              state.isLive
+                                  ? LucideIcons.pause
+                                  : LucideIcons.play,
+                              size: 19,
+                            ),
+                            onPressed: () =>
+                                cubit.add(const CameraLiveToggled()),
+                          ),
+                        ),
+                      const SizedBox(width: 4),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+          body: SafeArea(
+            child: BlocBuilder<CameraCubit, CameraState>(
+              builder: (context, state) {
+                return switch (state) {
+                  CameraInitial() || CameraLoading() => _CameraLoadingView(
+                    label: localizations.cameraStarting,
+                  ),
+                  CameraFailure(:final message) => _CameraError(
+                    message: _errorMessage(localizations, message),
+                    onRetry: () =>
+                        context.read<CameraCubit>().add(const CameraStarted()),
+                  ),
+                  CameraReady() => _CameraReadyView(state: state),
+                  _ => const SizedBox.shrink(),
+                };
+              },
+            ),
           ),
         ),
       ),
