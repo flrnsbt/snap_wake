@@ -174,7 +174,10 @@ class CameraFrameSnapshot {
     final uprightH = swapped ? width : height;
 
     final clampedFraction = cropFraction.clamp(0.1, 1.0);
-    final side = math.max(1, (math.min(uprightW, uprightH) * clampedFraction).round());
+    final side = math.max(
+      1,
+      (math.min(uprightW, uprightH) * clampedFraction).round(),
+    );
     final cropLeft = (uprightW - side) ~/ 2;
     final cropTop = (uprightH - side) ~/ 2;
 
@@ -415,7 +418,8 @@ Float32List rgbImageToNchwTensor(
       .round()
       .clamp(0, maxTop);
 
-  final img.Image square = (left == 0 && top == 0 && side == image.width && side == image.height)
+  final img.Image square =
+      (left == 0 && top == 0 && side == image.width && side == image.height)
       ? image
       : img.copyCrop(image, x: left, y: top, width: side, height: side);
   final img.Image resized = square.width == size && square.height == size
@@ -464,10 +468,7 @@ Float32List applyImageNetNormalization(
 /// Produces an exposure- and white-balance-normalized copy of an NCHW `[0, 1]`
 /// float32 tensor to help match objects in very dim, harsh, or color-tinted
 /// lighting.
-Float32List autoNormalizeNchwTensor(
-  Float32List tensor, {
-  required int size,
-}) {
+Float32List autoNormalizeNchwTensor(Float32List tensor, {required int size}) {
   final planeSize = size * size;
   if (tensor.length < 3 * planeSize || planeSize == 0) {
     return Float32List.fromList(tensor);

@@ -20,6 +20,7 @@ import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repositor
 import 'package:ai_alarm/features/ringtone/data/services/custom_sound_file_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:go_router/go_router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,23 +48,8 @@ Future<void> main() async {
   final registeredObjectRepository = RegisteredObjectRepository(storageService);
   final localizationRepository = LocalizationRepository(storageService);
   final themeRepository = ThemeRepository(storageService);
-
-  late final AlarmCoordinator alarmCoordinator;
-  final rootNavigatorKey = GlobalKey<NavigatorState>();
-  final routerConfig = generateRouterConfig(
-    alarmRepository: alarmRepository,
-    alarmAudioService: alarmAudioService,
-    coordinatorResolver: () => alarmCoordinator,
-    navigatorKey: rootNavigatorKey,
-  );
-
-  final permissionsMonitor = PermissionsMonitor(
-    permissionService: permissionService,
-    alarmRepository: alarmRepository,
-    navigatorKey: rootNavigatorKey,
-  );
-
-  alarmCoordinator = AlarmCoordinator(
+  GoRouter? routerConfig;
+  final AlarmCoordinator alarmCoordinator = AlarmCoordinator(
     scheduler: alarmBridge,
     alarmRepository: alarmRepository,
     onAlarmActivated: (active) {
@@ -71,8 +57,21 @@ Future<void> main() async {
       final challengeQuery = active.challengeType != null
           ? '?challengeType=${Uri.encodeComponent(active.challengeType!)}'
           : '';
-      routerConfig.go('/ringing/$encodedId$challengeQuery');
+      routerConfig?.go('/ringing/$encodedId$challengeQuery');
     },
+  );
+  final rootNavigatorKey = GlobalKey<NavigatorState>();
+  routerConfig = generateRouterConfig(
+    alarmRepository: alarmRepository,
+    alarmAudioService: alarmAudioService,
+    alarmCoordinator: alarmCoordinator,
+    navigatorKey: rootNavigatorKey,
+  );
+
+  final permissionsMonitor = PermissionsMonitor(
+    permissionService: permissionService,
+    alarmRepository: alarmRepository,
+    navigatorKey: rootNavigatorKey,
   );
 
   final alarms = await alarmRepository.getAlarms();

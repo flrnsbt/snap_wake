@@ -198,8 +198,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
         final bytes = base64Decode(b64);
         final multi = await _embeddingService.extractImageMultiCropEmbeddings(
           bytes,
-          windowCropFraction:
-              ObjectEmbeddingService.referenceWindowInSavedCrop,
+          windowCropFraction: ObjectEmbeddingService.referenceWindowInSavedCrop,
         );
         windows.add(multi.window);
         centers.add(multi.center);

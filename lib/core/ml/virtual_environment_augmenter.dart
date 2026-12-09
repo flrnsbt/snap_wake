@@ -204,10 +204,7 @@ class VirtualEnvironmentConfig extends Equatable {
 
 /// Pair associating a captured shot index with a virtual transform to render.
 class VirtualSimulationTask {
-  const VirtualSimulationTask({
-    required this.shotIndex,
-    required this.config,
-  });
+  const VirtualSimulationTask({required this.shotIndex, required this.config});
 
   final int shotIndex;
   final VirtualEnvironmentConfig config;

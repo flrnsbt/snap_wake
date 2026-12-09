@@ -17,8 +17,8 @@ import 'package:go_router/go_router.dart';
 
 GoRouter generateRouterConfig({
   required AlarmRepository alarmRepository,
-  AlarmAudioService? alarmAudioService,
-  AlarmCoordinator? Function()? coordinatorResolver,
+  required AlarmAudioService alarmAudioService,
+  required AlarmCoordinator alarmCoordinator,
   GlobalKey<NavigatorState>? navigatorKey,
 }) {
   return GoRouter(
@@ -47,18 +47,14 @@ GoRouter generateRouterConfig({
             state.pathParameters['alarmUID']!,
           );
           final challengeType = state.uri.queryParameters['challengeType'];
-          final coordinator =
-              coordinatorResolver?.call() ?? context.read<AlarmCoordinator>();
-          final audioService =
-              alarmAudioService ?? context.read<AlarmAudioService>();
           return appPage(
             DeferredWidget(
               loader: alarm_feature.loadLibrary,
               builder: (_) => alarm_feature.AlarmRingingScreen(
                 alarmId: alarmId,
                 alarmRepository: alarmRepository,
-                audioService: audioService,
-                coordinator: coordinator,
+                audioService: alarmAudioService,
+                coordinator: alarmCoordinator,
                 initialChallengeType: challengeType,
               ),
             ),

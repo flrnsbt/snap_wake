@@ -338,7 +338,9 @@ Future<T?> showAppAdaptiveDialog<T>({
     builder: (sheetContext) => SafeArea(
       child: ShadSheet(
         title: title,
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(sheetContext).width * 0.9),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(sheetContext).width * 0.9,
+        ),
         description: description,
         actions: actions,
         draggable: true,

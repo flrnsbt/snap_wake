@@ -164,7 +164,8 @@ class MultiAngleTracker {
       return AngleEvaluation(
         shouldCapture: false,
         moveProgress: progress,
-        guidance: (hasEmbeddings && maxSim >= maxNoveltySimilarity) ||
+        guidance:
+            (hasEmbeddings && maxSim >= maxNoveltySimilarity) ||
                 minGridDiff < minVisualDiff * 0.7
             ? AngleGuidance.angleTooSimilar
             : _coachingGuidanceForShot(shotIndex),

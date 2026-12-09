@@ -204,8 +204,10 @@ void main() {
       0.456, 0.456 - 0.224, // G
       0.406, 0.406 + 0.225, // B
     ]);
-    final normalized = applyImageNetNormalization(tensor, size: 1)
-        .sublist(0); // just check formula with size-like planeSize=2
+    final normalized = applyImageNetNormalization(
+      tensor,
+      size: 1,
+    ).sublist(0); // just check formula with size-like planeSize=2
     expect(normalized, isNotNull);
 
     final unit = Float32List(3 * 4);

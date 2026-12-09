@@ -179,7 +179,11 @@ List<double> _unitBasis(int idxA, int idxB, double weightA, double weightB) {
 
 List<double> _spatialGridWithBasis(int baseIdx) {
   return [
-    for (var cell = 0; cell < ObjectEmbeddingService.spatialGridCellCount; cell++)
+    for (
+      var cell = 0;
+      cell < ObjectEmbeddingService.spatialGridCellCount;
+      cell++
+    )
       ..._unitBasis(baseIdx + cell, baseIdx + cell + 1, 1.0, 0.0),
   ];
 }
@@ -466,9 +470,7 @@ void main() {
           _spatialGridWithBasis(20),
           _spatialGridWithBasis(30),
         ],
-        augmentedEmbeddings: [
-          _unitBasis(0, 3, 0.8, 0.6),
-        ],
+        augmentedEmbeddings: [_unitBasis(0, 3, 0.8, 0.6)],
       );
 
       bool? verified;

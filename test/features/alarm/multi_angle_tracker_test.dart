@@ -55,122 +55,119 @@ void main() {
     },
   );
 
-  test(
-    'MultiAngleTracker accepts any distinct angle once steady and rejects duplicates',
-    () {
-      final tracker = MultiAngleTracker();
-      var now = DateTime(2026, 12, 9, 10);
+  test('MultiAngleTracker accepts any distinct angle once steady and rejects duplicates', () {
+    final tracker = MultiAngleTracker();
+    var now = DateTime(2026, 12, 9, 10);
 
-      final front = _gridWithBox(cx: 12, cy: 12);
-      final emb1 = _unitEmb(0, 1, 1.0, 0.0);
-      final emb2 = _unitEmb(0, 2, 0.6, 0.8);
-      final emb3 = _unitEmb(0, 3, 0.5, 0.866);
-      final emb4 = _unitEmb(0, 4, 0.4, 0.916);
+    final front = _gridWithBox(cx: 12, cy: 12);
+    final emb1 = _unitEmb(0, 1, 1.0, 0.0);
+    final emb2 = _unitEmb(0, 2, 0.6, 0.8);
+    final emb3 = _unitEmb(0, 3, 0.5, 0.866);
+    final emb4 = _unitEmb(0, 4, 0.4, 0.916);
 
-      // Complete step 0 (front).
-      for (var i = 0; i < 3; i++) {
-        tracker.evaluate(
-          shotIndex: 0,
-          lumaGrid: front,
-          now: now,
-          embedding: emb1,
-        );
-        now = now.add(const Duration(milliseconds: 300));
-      }
-
-      // Holding still for 10 seconds MUST NOT advance.
-      now = now.add(const Duration(seconds: 10));
-      final staticEval = tracker.evaluate(
-        shotIndex: 1,
+    // Complete step 0 (front).
+    for (var i = 0; i < 3; i++) {
+      tracker.evaluate(
+        shotIndex: 0,
         lumaGrid: front,
         now: now,
-        embedding: emb2,
-        existingEmbeddings: [emb1],
-      );
-      expect(staticEval.shouldCapture, isFalse);
-
-      // Moving to a distinct view WITH too-similar embedding MUST NOT advance.
-      final sideA = _gridWithBox(cx: 16, cy: 12);
-      final tooSimilarEval = tracker.evaluate(
-        shotIndex: 1,
-        lumaGrid: sideA,
-        now: now.add(const Duration(milliseconds: 300)),
         embedding: emb1,
-        existingEmbeddings: [emb1],
       );
-      expect(tooSimilarEval.shouldCapture, isFalse);
-      expect(tooSimilarEval.guidance, AngleGuidance.angleTooSimilar);
+      now = now.add(const Duration(milliseconds: 300));
+    }
 
-      // Moving to a fresh distinct angle WITH novel embedding waits for steady frame then captures!
-      final sideB = _gridWithBox(cx: 17, cy: 12);
-      final sideBPending = tracker.evaluate(
-        shotIndex: 1,
-        lumaGrid: sideB,
-        now: now.add(const Duration(milliseconds: 600)),
-        embedding: emb2,
-        existingEmbeddings: [emb1],
-      );
-      expect(sideBPending.shouldCapture, isFalse);
-      expect(sideBPending.guidance, AngleGuidance.holdSteady);
+    // Holding still for 10 seconds MUST NOT advance.
+    now = now.add(const Duration(seconds: 10));
+    final staticEval = tracker.evaluate(
+      shotIndex: 1,
+      lumaGrid: front,
+      now: now,
+      embedding: emb2,
+      existingEmbeddings: [emb1],
+    );
+    expect(staticEval.shouldCapture, isFalse);
 
-      final sideBEval = tracker.evaluate(
-        shotIndex: 1,
-        lumaGrid: sideB,
-        now: now.add(const Duration(milliseconds: 900)),
-        embedding: emb2,
-        existingEmbeddings: [emb1],
-      );
-      expect(sideBEval.shouldCapture, isTrue);
+    // Moving to a distinct view WITH too-similar embedding MUST NOT advance.
+    final sideA = _gridWithBox(cx: 16, cy: 12);
+    final tooSimilarEval = tracker.evaluate(
+      shotIndex: 1,
+      lumaGrid: sideA,
+      now: now.add(const Duration(milliseconds: 300)),
+      embedding: emb1,
+      existingEmbeddings: [emb1],
+    );
+    expect(tooSimilarEval.shouldCapture, isFalse);
+    expect(tooSimilarEval.guidance, AngleGuidance.angleTooSimilar);
 
-      // Returning to front (already captured!) MUST NOT re-capture even if
-      // embeddings are distinct from last shot!
-      now = now.add(const Duration(seconds: 1));
-      final backToFrontEval = tracker.evaluate(
-        shotIndex: 2,
-        lumaGrid: front,
-        now: now,
-        embedding: emb3,
-        existingEmbeddings: [emb1, emb2],
-      );
-      expect(backToFrontEval.shouldCapture, isFalse);
+    // Moving to a fresh distinct angle WITH novel embedding waits for steady frame then captures!
+    final sideB = _gridWithBox(cx: 17, cy: 12);
+    final sideBPending = tracker.evaluate(
+      shotIndex: 1,
+      lumaGrid: sideB,
+      now: now.add(const Duration(milliseconds: 600)),
+      embedding: emb2,
+      existingEmbeddings: [emb1],
+    );
+    expect(sideBPending.shouldCapture, isFalse);
+    expect(sideBPending.guidance, AngleGuidance.holdSteady);
 
-      // Moving vertically/diagonally in any direction works immediately without
-      // rigid directional lock!
-      final topTilt = _gridWithBox(cx: 10, cy: 7);
-      tracker.evaluate(
-        shotIndex: 2,
-        lumaGrid: topTilt,
-        now: now.add(const Duration(milliseconds: 300)),
-        embedding: emb3,
-        existingEmbeddings: [emb1, emb2],
-      );
-      final topEval = tracker.evaluate(
-        shotIndex: 2,
-        lumaGrid: topTilt,
-        now: now.add(const Duration(milliseconds: 600)),
-        embedding: emb3,
-        existingEmbeddings: [emb1, emb2],
-      );
-      expect(topEval.shouldCapture, isTrue);
+    final sideBEval = tracker.evaluate(
+      shotIndex: 1,
+      lumaGrid: sideB,
+      now: now.add(const Duration(milliseconds: 900)),
+      embedding: emb2,
+      existingEmbeddings: [emb1],
+    );
+    expect(sideBEval.shouldCapture, isTrue);
 
-      // Syncing grids after removing shot 2 allows re-capturing topTilt later.
-      tracker.syncCapturedGrids([front, sideB]);
-      now = now.add(const Duration(seconds: 1));
-      tracker.evaluate(
-        shotIndex: 2,
-        lumaGrid: topTilt,
-        now: now,
-        embedding: emb4,
-        existingEmbeddings: [emb1, emb2],
-      );
-      final recaptured = tracker.evaluate(
-        shotIndex: 2,
-        lumaGrid: topTilt,
-        now: now.add(const Duration(milliseconds: 300)),
-        embedding: emb4,
-        existingEmbeddings: [emb1, emb2],
-      );
-      expect(recaptured.shouldCapture, isTrue);
-    },
-  );
+    // Returning to front (already captured!) MUST NOT re-capture even if
+    // embeddings are distinct from last shot!
+    now = now.add(const Duration(seconds: 1));
+    final backToFrontEval = tracker.evaluate(
+      shotIndex: 2,
+      lumaGrid: front,
+      now: now,
+      embedding: emb3,
+      existingEmbeddings: [emb1, emb2],
+    );
+    expect(backToFrontEval.shouldCapture, isFalse);
+
+    // Moving vertically/diagonally in any direction works immediately without
+    // rigid directional lock!
+    final topTilt = _gridWithBox(cx: 10, cy: 7);
+    tracker.evaluate(
+      shotIndex: 2,
+      lumaGrid: topTilt,
+      now: now.add(const Duration(milliseconds: 300)),
+      embedding: emb3,
+      existingEmbeddings: [emb1, emb2],
+    );
+    final topEval = tracker.evaluate(
+      shotIndex: 2,
+      lumaGrid: topTilt,
+      now: now.add(const Duration(milliseconds: 600)),
+      embedding: emb3,
+      existingEmbeddings: [emb1, emb2],
+    );
+    expect(topEval.shouldCapture, isTrue);
+
+    // Syncing grids after removing shot 2 allows re-capturing topTilt later.
+    tracker.syncCapturedGrids([front, sideB]);
+    now = now.add(const Duration(seconds: 1));
+    tracker.evaluate(
+      shotIndex: 2,
+      lumaGrid: topTilt,
+      now: now,
+      embedding: emb4,
+      existingEmbeddings: [emb1, emb2],
+    );
+    final recaptured = tracker.evaluate(
+      shotIndex: 2,
+      lumaGrid: topTilt,
+      now: now.add(const Duration(milliseconds: 300)),
+      embedding: emb4,
+      existingEmbeddings: [emb1, emb2],
+    );
+    expect(recaptured.shouldCapture, isTrue);
+  });
 }

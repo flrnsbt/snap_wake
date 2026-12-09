@@ -374,7 +374,8 @@ class ObjectEmbeddingService {
       }
 
       var ctrSim = clsSim;
-      if (hasCenterBank && i < centerBank.length &&
+      if (hasCenterBank &&
+          i < centerBank.length &&
           centerBank[i].length == live.center.length) {
         ctrSim = cosineSimilarity(live.center, centerBank[i]);
         if (live.normalizedCenter != null &&
