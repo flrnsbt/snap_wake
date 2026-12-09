@@ -33,7 +33,9 @@ dependencies:
   path_provider: ^2.1.6
 
 dev_dependencies:
+  flutter_launcher_icons: ^0.14.4
   flutter_lints: ^6.0.0
+  flutter_native_splash: ^2.4.8
   flutter_test:
     sdk: flutter
 
@@ -50,6 +52,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/icons/icon.webp
     - assets/models/mobilenetv3_small.onnx
     - assets/models/mobilenetv3_small_embedding.onnx
     - assets/models/imagenet_labels.txt
