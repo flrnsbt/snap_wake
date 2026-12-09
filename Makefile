@@ -20,7 +20,7 @@ RELEASE_TAG ?= v$(APP_VERSION)-$(BUILD_NUM)
 DIST_DIR := dist
 RELEASE_REPO = flrnsbt/snap_wake
 
-DART_DEFINES = --dart-define-from-file=$(ENV_FILE)
+DART_DEFINES =
 
 
 help: ## Show this help
