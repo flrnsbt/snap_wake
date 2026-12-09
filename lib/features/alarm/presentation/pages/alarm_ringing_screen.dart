@@ -107,7 +107,7 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
       );
       await _vibrationService.startRinging(
         enabled: globallyEnabled && loaded.vibrate,
-        pattern: pattern.toVibrationPattern(),
+        pattern: pattern,
       );
     }
 

@@ -10,23 +10,28 @@ class RingtoneRepositoryImpl implements RingtoneRepository {
 
   final RingtoneLocalDataSource _dataSource;
 
-  /// Bundled ringtones shipped with the app. The first one is the fallback
+  /// Bundled ringtones ship as ~29s assets so iOS notification sounds can
+  /// play their maximum length, but [Ringtone.trimEndMs] keeps previews
+  /// scoped to the original ~1.8s loop. The first one is the fallback
   /// default when the user hasn't picked one.
   static const List<Ringtone> builtinRingtones = [
     Ringtone(
       id: 'builtin_classic',
       name: 'Classic',
       assetPath: 'assets/ringtones/classic.wav',
+      trimEndMs: 1780,
     ),
     Ringtone(
       id: 'builtin_digital',
       name: 'Digital',
       assetPath: 'assets/ringtones/digital.wav',
+      trimEndMs: 1780,
     ),
     Ringtone(
       id: 'builtin_chime',
       name: 'Chime',
       assetPath: 'assets/ringtones/chime.wav',
+      trimEndMs: 1780,
     ),
   ];
 

@@ -1,0 +1,243 @@
+#if canImport(AlarmKit)
+import AlarmKit
+import Foundation
+import SwiftUI
+
+/// Bridges SnapWake alarms to the system AlarmKit framework (iOS 26+).
+///
+/// AlarmKit alarms are scheduled and alerted by the system itself — they
+/// break through silent mode and Focus, show the Lock Screen/Dynamic Island
+/// UI, and keep ringing without any app process. This is the only sanctioned
+/// way to get "real alarm" behavior on modern iOS.
+@available(iOS 26.0, *)
+@MainActor
+final class AlarmKitScheduler {
+    static let shared = AlarmKitScheduler()
+
+    /// AlarmKit ids are UUIDs; this maps them back to SnapWake alarm ids.
+    private static let idMapKey = "snapwake_alarmkit_id_map_v1"
+
+    private var observingTask: Task<Void, Never>?
+    /// AlarmKit ids we stopped ourselves during handoff — their subsequent
+    /// "left alerting" update must not be treated as a user dismissal.
+    private var handedOffIds = Set<Alarm.ID>()
+
+    /// Custom payload carried through AlarmKit so the app can restore the
+    /// ringing flow (scan challenges, custom sounds) when it opens.
+    struct SnapWakeMetadata: AlarmMetadata, Codable, Hashable, Sendable {
+        var alarmId: String
+        var soundId: String?
+        var soundPath: String?
+        var challengeType: String?
+        var targetObjectId: String?
+        var targetObjectName: String?
+        var label: String?
+        var triggerAtMillis: Int64?
+    }
+
+    // MARK: - Authorization
+
+    private func ensureAuthorized() async -> Bool {
+        guard let state = try? await AlarmManager.shared.requestAuthorization() else {
+            return false
+        }
+        return state == .authorized
+    }
+
+    // MARK: - Scheduling
+
+    /// Schedules an AlarmKit alarm for the given parsed payload.
+    /// Returns false when AlarmKit is unavailable/unauthorized or scheduling
+    /// fails, so callers can fall back to UNNotification delivery.
+    func scheduleAlarm(
+        alarmId: String,
+        title: String,
+        challengeType: String?,
+        targetName: String?,
+        soundId: String?,
+        soundPath: String?,
+        hour: Int,
+        minute: Int,
+        repeatDays: [Int],
+        triggerAtMillis: Int64
+    ) async -> Bool {
+        guard await ensureAuthorized() else { return false }
+
+        let metadata = SnapWakeMetadata(
+            alarmId: alarmId,
+            soundId: soundId,
+            soundPath: soundPath,
+            challengeType: challengeType,
+            targetObjectId: nil,
+            targetObjectName: targetName,
+            label: title,
+            triggerAtMillis: triggerAtMillis
+        )
+
+        // iOS 26.0 only has the deprecated Alert initializer (the
+        // stopButton-less variant requires iOS 26.1). The system renders
+        // whatever AlarmButton we provide for the stop control.
+        let alert = AlarmPresentation.Alert(
+            title: "\(title)",
+            stopButton: AlarmButton(
+                text: "Stop",
+                textColor: .white,
+                systemImageName: "stop.fill"
+            ),
+            secondaryButton: nil,
+            secondaryButtonBehavior: nil
+        )
+        let presentation = AlarmPresentation(alert: alert)
+        let attributes = AlarmAttributes<SnapWakeMetadata>(
+            presentation: presentation,
+            metadata: metadata,
+            tintColor: .orange
+        )
+
+        let schedule: Alarm.Schedule
+        if repeatDays.isEmpty {
+            let date = Date(timeIntervalSince1970: TimeInterval(triggerAtMillis) / 1000.0)
+            schedule = .fixed(date)
+        } else {
+            let weekdays = repeatDays.compactMap(Self.localeWeekday(forIsoDay:))
+            guard !weekdays.isEmpty else { return false }
+            let time = Alarm.Schedule.Relative.Time(hour: hour, minute: minute)
+            schedule = .relative(.init(time: time, repeats: .weekly(weekdays)))
+        }
+
+        let alarmIdKit = alarmKitId(for: alarmId)
+        // Re-scheduling an existing id may throw; replace it explicitly.
+        try? AlarmManager.shared.cancel(id: alarmIdKit)
+        // iOS 26.0 init — `appEntityIdentifier` and the `.alarm`/`.timer`
+        // factories are iOS 27+. countdownDuration nil + schedule set.
+        let configuration = AlarmManager.AlarmConfiguration<SnapWakeMetadata>(
+            countdownDuration: nil,
+            schedule: schedule,
+            attributes: attributes,
+            stopIntent: nil,
+            secondaryIntent: nil,
+            sound: .default
+        )
+
+        do {
+            _ = try await AlarmManager.shared.schedule(id: alarmIdKit, configuration: configuration)
+            startObserving()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func cancelAlarm(alarmId: String) {
+        guard let uuid = uuidForAlarmKitId(alarmId) else { return }
+        try? AlarmManager.shared.cancel(id: uuid)
+        removeIdMapping(alarmId: alarmId)
+    }
+
+    // MARK: - State observation & restore
+
+    /// Emits the SnapWake alarmId of any AlarmKit alarm currently in the
+    /// `.alerting` state, so the app can open the ringing UI and take over
+    /// playback (stopping the system alert to avoid double audio).
+    func alertingAlarmIds() -> [String] {
+        let all = (try? AlarmManager.shared.alarms) ?? []
+        return all.compactMap { alarm in
+            guard alarm.state == .alerting else { return nil }
+            return snapWakeId(for: alarm.id)
+        }
+    }
+
+    /// Stops the AlarmKit alert for [alarmId] once the in-app ringing flow
+    /// takes over, preventing double audio.
+    func stopAlerting(alarmId: String) {
+        guard let uuid = uuidForAlarmKitId(alarmId) else { return }
+        handedOffIds.insert(uuid)
+        try? AlarmManager.shared.stop(id: uuid)
+    }
+
+    /// Observes alarm state changes so stopping an alarm in the system UI
+    /// while the app is running is reflected back to Dart.
+    private func startObserving() {
+        guard observingTask == nil else { return }
+        observingTask = Task { [weak self] in
+            guard let self = self else { return }
+            var wasAlerting = Set<Alarm.ID>()
+            for await alarms in AlarmManager.shared.alarmUpdates {
+                let alerting = Set(alarms.filter { $0.state == .alerting }.map(\.id))
+                let entered = alerting.subtracting(wasAlerting)
+                let finished = wasAlerting.subtracting(alerting)
+                wasAlerting = alerting
+                if !entered.isEmpty {
+                    // Alarm started firing while the app is alive — hand off
+                    // to the in-app ringing flow.
+                    self.restoreAlertingAlarms()
+                }
+                for id in finished {
+                    if self.handOffFinished(id: id) { continue }
+                }
+            }
+        }
+    }
+
+    private func restoreAlertingAlarms() {
+        AlarmNativeManager.shared.restoreAlertingAlarmKitAlarms()
+    }
+
+    /// Returns true when [id] was stopped by us during handoff and the
+    /// "left alerting" update should be ignored.
+    private func handOffFinished(id: Alarm.ID) -> Bool {
+        if handedOffIds.remove(id) != nil { return true }
+        if let snapId = snapWakeId(for: id) {
+            AlarmNativeManager.shared.emitAlarmKitStopped(snapId)
+        }
+        return false
+    }
+
+    // MARK: - ID mapping
+
+    private func alarmKitId(for snapWakeId: String) -> Alarm.ID {
+        let map = idMap()
+        if let existing = map[snapWakeId], let uuid = UUID(uuidString: existing) {
+            return uuid
+        }
+        let uuid = UUID()
+        var updated = map
+        updated[snapWakeId] = uuid.uuidString
+        UserDefaults.standard.set(updated, forKey: Self.idMapKey)
+        return uuid
+    }
+
+    private func uuidForAlarmKitId(_ snapWakeId: String) -> Alarm.ID? {
+        guard let raw = idMap()[snapWakeId] else { return nil }
+        return UUID(uuidString: raw)
+    }
+
+    private func snapWakeId(for alarmKitId: Alarm.ID) -> String? {
+        idMap().first { $0.value == alarmKitId.uuidString }?.key
+    }
+
+    private func idMap() -> [String: String] {
+        UserDefaults.standard.dictionary(forKey: Self.idMapKey) as? [String: String] ?? [:]
+    }
+
+    private func removeIdMapping(alarmId: String) {
+        var map = idMap()
+        map.removeValue(forKey: alarmId)
+        UserDefaults.standard.set(map, forKey: Self.idMapKey)
+    }
+
+    /// ISO-8601 weekday (1 = Monday … 7 = Sunday) to `Locale.Weekday`.
+    private static func localeWeekday(forIsoDay isoDay: Int) -> Locale.Weekday? {
+        switch isoDay {
+        case 1: return .monday
+        case 2: return .tuesday
+        case 3: return .wednesday
+        case 4: return .thursday
+        case 5: return .friday
+        case 6: return .saturday
+        case 7: return .sunday
+        default: return nil
+        }
+    }
+}
+#endif

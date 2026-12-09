@@ -1,3 +1,4 @@
+import 'package:ai_alarm/features/ringtone/data/models/vibration_pattern.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:vibration/vibration.dart';
@@ -21,16 +22,21 @@ class AlarmVibrationService {
     return (platformOverride ?? defaultTargetPlatform) == TargetPlatform.iOS;
   }
 
-  /// Starts looping [pattern] (Android-style `[wait, buzz, ...]` ms timings)
-  /// until [stopRinging] is called. No-op when [enabled] is false, haptics
-  /// are unsupported, the pattern is empty, or vibration is already active.
+  /// Starts looping [pattern] until [stopRinging] is called. No-op when
+  /// [enabled] is false, haptics are unsupported, the pattern is empty, or
+  /// vibration is already active.
   Future<void> startRinging({
     required bool enabled,
-    required List<int> pattern,
+    required VibrationPattern pattern,
   }) async {
-    if (!enabled || !_supportsHaptics || _active || pattern.isEmpty) return;
+    final timings = pattern.toVibrationPattern();
+    if (!enabled || !_supportsHaptics || _active || timings.isEmpty) return;
     try {
-      await Vibration.vibrate(pattern: pattern, repeat: 0);
+      await Vibration.vibrate(
+        pattern: timings,
+        intensities: pattern.toVibrationIntensities(),
+        repeat: 0,
+      );
       _active = true;
     } catch (_) {}
   }

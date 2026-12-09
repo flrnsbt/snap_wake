@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart'
         MediaQuery,
         Navigator,
         Offset,
+        Padding,
         Positioned,
         Radius,
         RouteSettings,
@@ -124,7 +125,8 @@ Future<T?> _pushBlurredShadDialog<T>({
     var max = Duration.zero;
     for (final effect in effects as Iterable<dynamic>) {
       final delay = (effect.delay as Duration?) ?? Duration.zero;
-      final duration = (effect.duration as Duration?) ?? Animate.defaultDuration;
+      final duration =
+          (effect.duration as Duration?) ?? Animate.defaultDuration;
       final total = delay + duration;
       if (total > max) max = total;
     }
@@ -339,10 +341,7 @@ Future<T?> showAppAdaptiveDialog<T>({
       isScrollControlled: true,
       scrollable: true,
       radius: const BorderRadius.vertical(top: Radius.circular(16)),
-      child: SafeArea(
-        top: false,
-        child: contentBuilder(sheetContext),
-      ),
+      child: SafeArea(top: false, child: contentBuilder(sheetContext)),
     ),
   );
 }
@@ -362,25 +361,29 @@ Future<bool> showAppConfirmDialog({
     context: context,
     variant: ShadDialogVariant.alert,
     blurSigma: blurSigma,
-    builder: (dialogContext) => ShadDialog.alert(
-      title: Text(title),
-      description: Text(description),
-      actions: [
-        ShadButton.outline(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text(effectiveCancelLabel),
-        ),
-        if (destructive)
-          ShadButton.destructive(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(confirmLabel),
-          )
-        else
-          ShadButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(confirmLabel),
+    builder: (dialogContext) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: ShadDialog.alert(
+        constraints: const BoxConstraints(maxWidth: 420),
+        title: Text(title),
+        description: Text(description),
+        actions: [
+          ShadButton.outline(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(effectiveCancelLabel),
           ),
-      ],
+          if (destructive)
+            ShadButton.destructive(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(confirmLabel),
+            )
+          else
+            ShadButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(confirmLabel),
+            ),
+        ],
+      ),
     ),
   );
 

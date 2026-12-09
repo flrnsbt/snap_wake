@@ -161,7 +161,12 @@ class _VibrationSettingsScreenState extends State<VibrationSettingsScreen> {
   void _test(VibrationPattern pattern) {
     _testingTimer?.cancel();
     setState(() => _testingPatternId = pattern.id);
-    Vibration.vibrate(pattern: pattern.toVibrationPattern());
+    unawaited(
+      Vibration.vibrate(
+        pattern: pattern.toVibrationPattern(),
+        intensities: pattern.toVibrationIntensities(),
+      ).catchError((_) {}),
+    );
 
     final durationMs = pattern.totalDurationMs.clamp(300, 10000);
     _testingTimer = Timer(Duration(milliseconds: durationMs), () {

@@ -18,6 +18,14 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     private static let categoryScan = "SNAPWAKE_ALARM_SCAN"
     private static let actionOpenScan = "SNAPWAKE_OPEN_SCAN"
 
+    /// Seconds after the trigger at which backup notifications are scheduled.
+    /// iOS cannot run app code when a notification is merely delivered, so a
+    /// terminated app only gets the notification's own sound — these ensure
+    /// the alarm keeps re-alerting with audio until the user responds.
+    private static let cascadeOffsetsSeconds: [TimeInterval] = [
+        30, 60, 90, 120, 150, 180, 210, 240,
+    ]
+
     private var eventSink: FlutterEventSink?
     private var pendingEvent: [String: Any?]?
     private var audioPlayer: AVAudioPlayer?
@@ -84,6 +92,43 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         permissionsChannel.setMethodCallHandler { [weak self] call, result in
             self?.handlePermissionCall(call, result: result)
         }
+
+        restoreAlertingAlarmKitAlarms()
+    }
+
+    /// Called when an AlarmKit alarm is stopped from the system UI while the
+    /// app is running — forwards a "stopped" event to Dart.
+    func emitAlarmKitStopped(_ alarmId: String) {
+        DispatchQueue.main.async { [weak self] in
+            self?.stopLoopingAudio(clearActiveAlarm: true, alarmId: alarmId)
+        }
+    }
+
+    /// If an AlarmKit alarm is currently firing (e.g. the user tapped its
+    /// "Open" button or the app launched while it alerted), hand off to the
+    /// in-app ringing flow: restore the record, take over audio, and stop the
+    /// system alert so sound doesn't play twice.
+    func restoreAlertingAlarmKitAlarms() {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            Task { @MainActor in
+                for snapId in AlarmKitScheduler.shared.alertingAlarmIds()
+                where snapId != activeAlarmId {
+                    guard let record = loadScheduledAlarm(alarmId: snapId) else { continue }
+                    saveActiveRingingAlarm(record)
+                    _ = startLoopingAudio(
+                        alarmId: snapId,
+                        soundId: record["soundId"] as? String,
+                        soundPath: record["soundPath"] as? String
+                    )
+                    AlarmKitScheduler.shared.stopAlerting(alarmId: snapId)
+                    var fired = bridgePayload(from: record, isRinging: true)
+                    fired["type"] = "fired"
+                    emitEvent(fired)
+                }
+            }
+        }
+        #endif
     }
 
     // MARK: - FlutterStreamHandler
@@ -158,8 +203,15 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             if let soundId = soundId {
                 record["soundId"] = soundId
             }
+            if let soundPath = args?["soundPath"] as? String, !soundPath.isEmpty {
+                record["soundPath"] = soundPath
+            }
             saveActiveRingingAlarm(record)
-            let started = startLoopingAudio(alarmId: alarmId, soundId: soundId ?? (record["soundId"] as? String))
+            let started = startLoopingAudio(
+                alarmId: alarmId,
+                soundId: soundId ?? (record["soundId"] as? String),
+                soundPath: record["soundPath"] as? String
+            )
             if started {
                 var event = bridgePayload(from: record, isRinging: true)
                 event["type"] = "ringing"
@@ -196,6 +248,34 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
 
     // MARK: - Scheduling & Persistence
 
+    private struct ParsedScheduleArgs {
+        let title: String
+        let challengeType: String?
+        let targetName: String?
+        let soundId: String?
+        let hour: Int
+        let minute: Int
+        let repeatDays: [Int]
+        let triggerAtMillis: Int64
+    }
+
+    private func parseScheduleArgs(_ args: [String: Any]) -> ParsedScheduleArgs {
+        let label = (args["label"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = (label?.isEmpty == false) ? label! : "SnapWake Alarm"
+        let targetName = (args["targetObjectName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ParsedScheduleArgs(
+            title: title,
+            challengeType: args["challengeType"] as? String,
+            targetName: targetName,
+            soundId: args["soundId"] as? String,
+            hour: (args["hour"] as? NSNumber)?.intValue ?? 7,
+            minute: (args["minute"] as? NSNumber)?.intValue ?? 0,
+            repeatDays: (args["repeatDays"] as? [NSNumber])?.map { $0.intValue } ?? [],
+            triggerAtMillis: (args["triggerAtMillis"] as? NSNumber)?.int64Value
+                ?? Int64(Date().timeIntervalSince1970 * 1000.0)
+        )
+    }
+
     private func scheduleAlarm(args: [String: Any], completion: @escaping (Bool) -> Void) {
         guard let alarmId = args["alarmId"] as? String, !alarmId.isEmpty else {
             completion(false)
@@ -204,17 +284,66 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
 
         saveScheduledAlarm(alarmId: alarmId, record: args)
         clearPendingRequests(for: alarmId)
+        let parsed = parseScheduleArgs(args)
 
-        let label = (args["label"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let title = (label?.isEmpty == false) ? label! : "SnapWake Alarm"
-        let challengeType = args["challengeType"] as? String
-        let targetName = (args["targetObjectName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let soundId = args["soundId"] as? String
-        let hour = (args["hour"] as? NSNumber)?.intValue ?? 7
-        let minute = (args["minute"] as? NSNumber)?.intValue ?? 0
-        let repeatDays = (args["repeatDays"] as? [NSNumber])?.map { $0.intValue } ?? []
-        let triggerAtMillis = (args["triggerAtMillis"] as? NSNumber)?.int64Value
-            ?? Int64(Date().timeIntervalSince1970 * 1000.0)
+        // iOS 26+: prefer AlarmKit — the system itself fires the alert,
+        // breaking through silent mode and Focus even when the app is dead.
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            Task { [weak self] in
+                guard let self = self else {
+                    completion(false)
+                    return
+                }
+                let scheduled = await AlarmKitScheduler.shared.scheduleAlarm(
+                    alarmId: alarmId,
+                    title: parsed.title,
+                    challengeType: parsed.challengeType,
+                    targetName: parsed.targetName,
+                    soundId: parsed.soundId,
+                    soundPath: args["soundPath"] as? String,
+                    hour: parsed.hour,
+                    minute: parsed.minute,
+                    repeatDays: parsed.repeatDays,
+                    triggerAtMillis: parsed.triggerAtMillis
+                )
+                if scheduled {
+                    completion(true)
+                } else {
+                    self.scheduleAlarmViaNotifications(
+                        alarmId: alarmId,
+                        args: args,
+                        parsed: parsed,
+                        completion: completion
+                    )
+                }
+            }
+            return
+        }
+        #endif
+
+        scheduleAlarmViaNotifications(
+            alarmId: alarmId,
+            args: args,
+            parsed: parsed,
+            completion: completion
+        )
+    }
+
+    private func scheduleAlarmViaNotifications(
+        alarmId: String,
+        args: [String: Any],
+        parsed: ParsedScheduleArgs,
+        completion: @escaping (Bool) -> Void
+    ) {
+        let title = parsed.title
+        let challengeType = parsed.challengeType
+        let targetName = parsed.targetName
+        let soundId = parsed.soundId
+        let hour = parsed.hour
+        let minute = parsed.minute
+        let repeatDays = parsed.repeatDays
+        let triggerAtMillis = parsed.triggerAtMillis
 
         let content = UNMutableNotificationContent()
         content.title = title
@@ -235,12 +364,23 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             "triggerAtMillis": triggerAtMillis,
             "targetObjectName": targetName ?? "",
             "label": title,
+            "soundPath": (args["soundPath"] as? String) ?? "",
         ]
         if #available(iOS 15.0, *) {
             content.interruptionLevel = .timeSensitive
         }
 
         let center = UNUserNotificationCenter.current()
+        scheduleCascadeNotifications(
+            center: center,
+            alarmId: alarmId,
+            title: title,
+            challengeType: challengeType,
+            targetName: targetName,
+            soundId: soundId,
+            userInfo: content.userInfo,
+            triggerAtMillis: triggerAtMillis
+        )
         let group = DispatchGroup()
         var overallSuccess = true
 
@@ -288,10 +428,73 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         }
     }
 
+    /// Schedules one-shot backup notifications at fixed offsets after
+    /// [triggerAtMillis]. They carry the same payload so tapping any of them
+    /// opens the ringing flow, and they are removed when the alarm is
+    /// cancelled or completed.
+    private func scheduleCascadeNotifications(
+        center: UNUserNotificationCenter,
+        alarmId: String,
+        title: String,
+        challengeType: String?,
+        targetName: String?,
+        soundId: String?,
+        userInfo: [AnyHashable: Any],
+        triggerAtMillis: Int64
+    ) {
+        let baseDate = Date(timeIntervalSince1970: TimeInterval(triggerAtMillis) / 1000.0)
+
+        let body: String
+        let category: String
+        if challengeType == "scan" {
+            let targetLabel = (targetName?.isEmpty == false) ? targetName! : "registered object"
+            body = "Challenge still active: scan \(targetLabel)"
+            category = Self.categoryScan
+        } else {
+            body = "Alarm still ringing"
+            category = Self.categoryDefault
+        }
+
+        for (index, offset) in Self.cascadeOffsetsSeconds.enumerated() {
+            let fireDate = baseDate.addingTimeInterval(offset)
+            let components = Calendar.current.dateComponents(
+                [.year, .month, .day, .hour, .minute, .second],
+                from: fireDate
+            )
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            content.categoryIdentifier = category
+            content.sound = notificationSound(for: soundId)
+            content.userInfo = userInfo
+            if #available(iOS 15.0, *) {
+                content.interruptionLevel = .timeSensitive
+            }
+
+            let request = UNNotificationRequest(
+                identifier: cascadeIdentifier(alarmId: alarmId, index: index),
+                content: content,
+                trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+            )
+            center.add(request, withCompletionHandler: nil)
+        }
+    }
+
+    private func cascadeIdentifier(alarmId: String, index: Int) -> String {
+        return "snapwake_cascade_\(alarmId)_\(index)"
+    }
+
     private func cancelAlarm(alarmId: String) {
         removeScheduledAlarm(alarmId: alarmId)
         clearPendingRequests(for: alarmId)
         cancelFollowUpReminders(alarmId: alarmId)
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            Task { @MainActor in
+                AlarmKitScheduler.shared.cancelAlarm(alarmId: alarmId)
+            }
+        }
+        #endif
         if activeAlarmId == alarmId || (loadActiveRingingAlarm()?["alarmId"] as? String) == alarmId {
             stopLoopingAudio(clearActiveAlarm: true, alarmId: alarmId)
         }
@@ -302,6 +505,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         for day in 1...7 {
             ids.append(requestIdentifier(alarmId: alarmId, day: day))
         }
+        ids += cascadeIdentifiers(alarmId: alarmId)
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
     }
 
@@ -344,9 +548,16 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
 
     private func cancelFollowUpReminders(alarmId: String) {
         let ids = (0..<3).map { followUpIdentifier(alarmId: alarmId, index: $0) }
+            + cascadeIdentifiers(alarmId: alarmId)
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: ids)
         center.removeDeliveredNotifications(withIdentifiers: ids + [requestIdentifier(alarmId: alarmId)])
+    }
+
+    private func cascadeIdentifiers(alarmId: String) -> [String] {
+        return (0..<Self.cascadeOffsetsSeconds.count).map {
+            cascadeIdentifier(alarmId: alarmId, index: $0)
+        }
     }
 
     private func requestIdentifier(alarmId: String, day: Int? = nil) -> String {
@@ -423,7 +634,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         }
     }
 
-    private func startLoopingAudio(alarmId: String, soundId: String?) -> Bool {
+    private func startLoopingAudio(alarmId: String, soundId: String?, soundPath: String? = nil) -> Bool {
         stopAudioPlayerOnly()
         activeAlarmId = alarmId
 
@@ -433,6 +644,22 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             try session.setActive(true)
         } catch {
             // Continue attempting player initialization even if session activation logs an error.
+        }
+
+        // Custom ringtones are materialized to a stable file path by the Dart
+        // side at schedule time; prefer it over the bundled fallbacks.
+        if let soundPath = soundPath, !soundPath.isEmpty,
+           FileManager.default.fileExists(atPath: soundPath) {
+            do {
+                let player = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: soundPath))
+                player.numberOfLoops = -1
+                player.volume = 1.0
+                player.prepareToPlay()
+                audioPlayer = player
+                return player.play()
+            } catch {
+                // Fall through to bundled assets.
+            }
         }
 
         let filename = bundledSoundFilename(for: soundId)
@@ -493,6 +720,16 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             name: AVAudioSession.routeChangeNotification,
             object: AVAudioSession.sharedInstance()
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAppDidBecomeActive),
+            name: UIApplication.didBecomeActiveNotification,
+            object: nil
+        )
+    }
+
+    @objc private func handleAppDidBecomeActive() {
+        restoreAlertingAlarmKitAlarms()
     }
 
     @objc private func handleAudioInterruption(_ notification: Notification) {
@@ -534,7 +771,11 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         if let alarmId = userInfo["alarmId"] as? String, !alarmId.isEmpty {
             let record = recordFromUserInfo(userInfo)
             saveActiveRingingAlarm(record)
-            _ = startLoopingAudio(alarmId: alarmId, soundId: userInfo["soundId"] as? String)
+            _ = startLoopingAudio(
+                alarmId: alarmId,
+                soundId: userInfo["soundId"] as? String,
+                soundPath: record["soundPath"] as? String
+            )
             scheduleFollowUpReminders(from: userInfo, immediateDelay: 12)
             var fired = bridgePayload(from: record, isRinging: true)
             fired["type"] = "fired"
@@ -570,7 +811,11 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         }
 
         saveActiveRingingAlarm(record)
-        _ = startLoopingAudio(alarmId: alarmId, soundId: userInfo["soundId"] as? String)
+        _ = startLoopingAudio(
+            alarmId: alarmId,
+            soundId: userInfo["soundId"] as? String,
+            soundPath: record["soundPath"] as? String
+        )
         scheduleFollowUpReminders(from: userInfo, immediateDelay: 15)
 
         var opened = bridgePayload(from: record, isRinging: true)
@@ -654,6 +899,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         let challengeRaw = userInfo["challengeType"] as? String
         let targetRaw = userInfo["targetObjectId"] as? String
         let soundRaw = userInfo["soundId"] as? String
+        let soundPathRaw = userInfo["soundPath"] as? String
         let triggerRaw = (userInfo["triggerAtMillis"] as? NSNumber)?.int64Value
             ?? Int64(Date().timeIntervalSince1970 * 1000.0)
 
@@ -662,6 +908,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             "challengeType": (challengeRaw?.isEmpty == false) ? challengeRaw! : NSNull(),
             "targetObjectId": (targetRaw?.isEmpty == false) ? targetRaw! : NSNull(),
             "soundId": (soundRaw?.isEmpty == false) ? soundRaw! : NSNull(),
+            "soundPath": (soundPathRaw?.isEmpty == false) ? soundPathRaw! : NSNull(),
             "triggerAtMillis": triggerRaw,
         ]
     }

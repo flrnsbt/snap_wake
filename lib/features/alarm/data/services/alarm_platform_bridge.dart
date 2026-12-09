@@ -158,6 +158,7 @@ class AlarmPlatformBridge implements AlarmScheduler {
     DateTime Function()? now,
     this.permissionService,
     this.vibrationRepository,
+    this.customSoundPathResolver,
     this.platformOverride,
     this.isWebOverride,
   }) : _methodChannel =
@@ -173,6 +174,10 @@ class AlarmPlatformBridge implements AlarmScheduler {
   final DateTime Function() _now;
   final PermissionService? permissionService;
   final VibrationRepository? vibrationRepository;
+
+  /// Resolves a custom ringtone id to a stable on-disk audio file so native
+  /// alarm playback can use it while the app isn't running.
+  final Future<String?> Function(String? soundId)? customSoundPathResolver;
   final TargetPlatform? platformOverride;
   final bool? isWebOverride;
 
@@ -269,8 +274,12 @@ class AlarmPlatformBridge implements AlarmScheduler {
     }
     if (!_supportsNative) return false;
     await _ensureSchedulePermissions(alarm);
-    return await _invokeBool('scheduleAlarm', buildSchedulePayload(alarm)) ??
-        false;
+    final payload = buildSchedulePayload(alarm);
+    final soundPath = await customSoundPathResolver?.call(alarm.ringtoneId);
+    if (soundPath != null) {
+      payload['soundPath'] = soundPath;
+    }
+    return await _invokeBool('scheduleAlarm', payload) ?? false;
   }
 
   /// Ensures OS permissions required for the alarm to actually fire are

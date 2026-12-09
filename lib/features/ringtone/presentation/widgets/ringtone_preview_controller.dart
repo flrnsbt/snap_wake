@@ -31,8 +31,21 @@ class RingtonePreviewController extends ChangeNotifier {
     await stop();
     try {
       final player = _player ??= AudioPlayer();
-      final bytes = await _repository.audioBytes(ringtone);
-      await player.play(BytesSource(bytes));
+      final assetPath = ringtone.assetPath;
+      final Source source;
+      if (assetPath != null) {
+        // AudioCache re-adds the 'assets/' prefix itself and preserves the
+        // file extension — required for AVPlayer on iOS, which cannot
+        // identify the format of an extensionless temp file.
+        final cachePath = assetPath.startsWith('assets/')
+            ? assetPath.substring('assets/'.length)
+            : assetPath;
+        source = AssetSource(cachePath);
+      } else {
+        final bytes = await _repository.audioBytes(ringtone);
+        source = BytesSource(bytes, mimeType: _mimeTypeFor(bytes));
+      }
+      await player.play(source);
       final trimStart = ringtone.trimStartMs;
       if (trimStart != null && trimStart > 0) {
         await player.seek(Duration(milliseconds: trimStart));
@@ -53,6 +66,23 @@ class RingtonePreviewController extends ChangeNotifier {
       _playingId = null;
       notifyListeners();
     }
+  }
+
+  /// Guesses the container format from magic bytes so iOS AVPlayer gets a
+  /// usable MIME type for extensionless temp files.
+  static String? _mimeTypeFor(Uint8List bytes) {
+    if (bytes.length < 12) return null;
+    String tag(int offset) =>
+        String.fromCharCodes(bytes.sublist(offset, offset + 4));
+    return switch (tag(0)) {
+      'RIFF' => 'audio/wav',
+      'OggS' => 'audio/ogg',
+      'fLaC' => 'audio/flac',
+      'ID3' => 'audio/mpeg',
+      _ when bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0 => 'audio/mpeg',
+      _ when tag(4) == 'ftyp' => 'audio/mp4',
+      _ => null,
+    };
   }
 
   Future<void> stop() async {

@@ -58,6 +58,16 @@ class VibrationPattern extends Equatable {
     return pattern;
   }
 
+  /// Per-slot intensities aligned with [toVibrationPattern]: `0` on wait
+  /// slots and `255` on buzz slots. Required on iOS, where the vibration
+  /// plugin treats every pattern entry as a vibration event — without this
+  /// the pauses are ignored and zero-length wait entries can make the
+  /// haptic pattern fail to build.
+  List<int> toVibrationIntensities() {
+    final pattern = toVibrationPattern();
+    return [for (var i = 0; i < pattern.length; i++) i.isOdd ? 255 : 0];
+  }
+
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,

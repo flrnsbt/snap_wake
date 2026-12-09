@@ -17,6 +17,7 @@ import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
 import 'package:ai_alarm/features/ringtone/data/datasources/ringtone_local_data_source.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/ringtone_repository.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
+import 'package:ai_alarm/features/ringtone/data/services/custom_sound_file_store.dart';
 import 'package:flutter/widgets.dart';
 
 Future<void> main() async {
@@ -24,9 +25,12 @@ Future<void> main() async {
   final storageService = await StorageService.initialize();
   final permissionService = PermissionService();
   final vibrationRepository = VibrationRepository(storageService);
+  final ringtoneRepository = RingtoneRepositoryImpl(RingtoneLocalDataSource());
+  final customSoundStore = CustomSoundFileStore(ringtoneRepository);
   final alarmBridge = AlarmPlatformBridge(
     permissionService: permissionService,
     vibrationRepository: vibrationRepository,
+    customSoundPathResolver: customSoundStore.pathForSoundId,
   );
   final alarmAudioService = AlarmAudioService(alarmBridge);
   final alarmRepository = AlarmRepositoryImpl(
@@ -36,7 +40,6 @@ Future<void> main() async {
   final registeredObjectRepository = RegisteredObjectRepository(storageService);
   final localizationRepository = LocalizationRepository(storageService);
   final themeRepository = ThemeRepository(storageService);
-  final ringtoneRepository = RingtoneRepositoryImpl(RingtoneLocalDataSource());
   final imageClassifierService = ImageClassifierService();
   final cameraService = CameraService();
 

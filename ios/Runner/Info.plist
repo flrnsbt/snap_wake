@@ -49,6 +49,8 @@
 		</dict>
 		<key>NSCameraUsageDescription</key>
 		<string>SnapWake uses the camera to scan the objects you set as alarm challenges.</string>
+		<key>NSAlarmKitUsageDescription</key>
+		<string>SnapWake uses AlarmKit to schedule system alarms that alert you reliably, even in silent mode or Do Not Disturb.</string>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
 		<key>UILaunchStoryboardName</key>

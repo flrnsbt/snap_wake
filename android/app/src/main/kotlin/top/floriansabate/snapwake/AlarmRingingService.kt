@@ -113,7 +113,7 @@ class AlarmRingingService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        startLoopingAlarmAudio(record.soundId)
+        startLoopingAlarmAudio(record.soundId, record.soundPath)
         if (record.vibrate) {
             startAlarmVibration()
         }
@@ -181,8 +181,27 @@ class AlarmRingingService : Service() {
         return builder.build()
     }
 
-    private fun startLoopingAlarmAudio(soundId: String?) {
+    private fun startLoopingAlarmAudio(soundId: String?, soundPath: String? = null) {
         stopAudioPlayer()
+
+        // Custom ringtones are materialized to a stable file by the Dart side
+        // at schedule time; MediaPlayer handles any length/container.
+        if (!soundPath.isNullOrEmpty()) {
+            try {
+                val player = MediaPlayer().apply {
+                    setAudioAttributes(alarmAudioAttributes())
+                    setDataSource(soundPath)
+                    isLooping = true
+                    prepare()
+                    start()
+                }
+                mediaPlayer = player
+                return
+            } catch (_: Exception) {
+                // Fall through to bundled asset resolution.
+            }
+        }
+
         val flutterAssetKey = flutterAssetKeyForSound(soundId)
         val fallbackKey = flutterAssetKeyForSound(null)
 

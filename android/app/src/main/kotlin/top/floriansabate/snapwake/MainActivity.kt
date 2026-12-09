@@ -133,9 +133,13 @@ class MainActivity : FlutterActivity() {
                     return
                 }
                 val soundId = call.argument<String>("soundId")
+                val soundPath = call.argument<String>("soundPath")
                 val existing = AlarmNativeStore.getActiveRingingAlarm(this)
                     ?: AlarmNativeStore.getScheduledAlarm(this, alarmId)
-                val record = existing?.copy(soundId = soundId ?: existing.soundId)
+                val record = existing?.copy(
+                    soundId = soundId ?: existing.soundId,
+                    soundPath = soundPath ?: existing.soundPath,
+                )
                     ?: NativeAlarmRecord(
                         alarmId = alarmId,
                         label = "",
@@ -147,6 +151,7 @@ class MainActivity : FlutterActivity() {
                         targetObjectName = null,
                         soundId = soundId,
                         vibrate = true,
+                        soundPath = soundPath,
                         triggerAtMillis = System.currentTimeMillis(),
                     )
                 AlarmRingingService.start(this, record)
