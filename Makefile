@@ -58,7 +58,7 @@ build-apk: pub_get ## Build Android release APKs (split per ABI and universal)
 	@mkdir -p $(ANDROID_SPLIT_DEBUG_INFO_DIR)
 	sh scripts/with_platform_assets.sh android $(FLUTTER) build apk --release $(DART_DEFINES) --build-number=$(BUILD_NUM) --no-pub --obfuscate --split-debug-info=$(ANDROID_SPLIT_DEBUG_INFO_DIR) --split-per-abi --shrink
 
-build-ios: pub_get ## Build iOS (release, requires Xcode + CocoaPods)
+build-ios: pub_get ## Build iOS (release)
 	sh scripts/with_platform_assets.sh ios $(FLUTTER) build ios --release $(DART_DEFINES) --build-number=$(BUILD_NUM) --no-pub
 
 build-ios-ipa: build-ios
