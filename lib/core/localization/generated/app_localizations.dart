@@ -227,6 +227,12 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get retry;
 
+  /// No description provided for @deferredLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this feature.'**
+  String get deferredLoadFailed;
+
   /// No description provided for @newAlarm.
   ///
   /// In en, this message translates to:

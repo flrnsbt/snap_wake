@@ -4,6 +4,7 @@ import 'package:ai_alarm/core/localization/extensions/build_context_extension.da
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/utils/app_dialogs.dart';
 import 'package:ai_alarm/core/utils/app_page_route.dart';
+import 'package:ai_alarm/core/widgets/deferred_widget.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repository.dart';
@@ -11,9 +12,9 @@ import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dar
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_edit_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/math_challenge_screen.dart';
-import 'package:ai_alarm/features/alarm/presentation/pages/scan_reference_capture_screen.dart';
-import 'package:ai_alarm/features/alarm/presentation/pages/scan_verification_screen.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_dialogs.dart';
+import 'package:ai_alarm/features/alarm/scan_challenge_feature.dart'
+    deferred as scan_challenge;
 import 'package:ai_alarm/features/ringtone/data/models/ringtone.dart';
 import 'package:ai_alarm/features/ringtone/data/models/vibration_pattern.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
@@ -856,7 +857,13 @@ class _AlarmChallengesField extends StatelessWidget {
     AlarmScanChallenge challenge,
   ) async {
     final verified = await Navigator.of(context).push<bool>(
-      appPageRoute<bool>((_) => ScanVerificationScreen(challenge: challenge)),
+      appPageRoute<bool>(
+        (_) => DeferredWidget(
+          loader: scan_challenge.loadLibrary,
+          builder: (_) =>
+              scan_challenge.ScanVerificationScreen(challenge: challenge),
+        ),
+      ),
     );
     if (verified != true || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -926,7 +933,12 @@ class _AlarmChallengesField extends StatelessWidget {
 
     if (shouldScanNew) {
       final captured = await Navigator.of(context).push<AlarmScanChallenge>(
-        appPageRoute((_) => const ScanReferenceCaptureScreen()),
+        appPageRoute(
+          (_) => DeferredWidget(
+            loader: scan_challenge.loadLibrary,
+            builder: (_) => scan_challenge.ScanReferenceCaptureScreen(),
+          ),
+        ),
       );
       if (captured == null || !context.mounted) return;
       await registeredRepo?.saveObject(captured);

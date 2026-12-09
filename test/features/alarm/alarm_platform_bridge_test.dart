@@ -9,7 +9,6 @@ import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_platform_bridge.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/alarm_ringing_screen.dart';
-import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
 import 'package:ai_alarm/features/ringtone/presentation/bloc/vibration_cubit.dart';
 import 'package:flutter/services.dart'
@@ -228,7 +227,6 @@ void main() {
                 alarmRepository: repo,
                 audioService: AlarmAudioService(scheduler),
                 coordinator: coordinator,
-                cameraService: CameraService(),
                 initialChallengeType: 'scan',
               ),
             ),
@@ -237,10 +235,13 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
+      // Flush the deferred scan-challenge library load and screen init.
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
 
-      final popScope = tester.widget<PopScope<dynamic>>(
-        find.byType(PopScope<dynamic>),
-      );
+      final popScope = tester
+          .widgetList<PopScope<dynamic>>(find.byType(PopScope<dynamic>))
+          .first;
       expect(popScope.canPop, isFalse);
       expect(scheduler.startedIds, contains(scanAlarm.uID));
 

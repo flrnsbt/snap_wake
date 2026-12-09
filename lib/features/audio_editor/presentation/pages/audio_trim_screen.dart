@@ -3,25 +3,11 @@ import 'dart:typed_data';
 
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/utils/audio_mime.dart';
+import 'package:ai_alarm/features/audio_editor/data/models/audio_trim_result.dart';
 import 'package:ai_alarm/features/audio_editor/data/services/wav_audio.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart' show LucideIcons;
-
-/// Outcome of the trim editor. For WAV files [bytes] is the physically
-/// trimmed audio; for other formats it is the original bytes and the trim
-/// window is carried as playback offsets instead.
-class AudioTrimResult {
-  const AudioTrimResult({
-    required this.bytes,
-    this.trimStartMs,
-    this.trimEndMs,
-  });
-
-  final Uint8List bytes;
-  final int? trimStartMs;
-  final int? trimEndMs;
-}
 
 /// Trim editor for an imported audio file. WAV files are cut losslessly;
 /// other formats keep the original bytes and store trim offsets that are

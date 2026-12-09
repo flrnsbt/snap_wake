@@ -16,18 +16,18 @@ import 'package:shadcn_ui/shadcn_ui.dart'
 class CameraScreen extends StatelessWidget {
   const CameraScreen({
     super.key,
-    required this.cameraService,
-    required this.imageClassifierService,
+    this.cameraService,
+    this.imageClassifierService,
   });
-  final CameraService cameraService;
-  final ImageClassifierService imageClassifierService;
+  final CameraService? cameraService;
+  final ImageClassifierService? imageClassifierService;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => CameraCubit(
-        service: cameraService,
-        imageClassifier: imageClassifierService,
+        service: cameraService ?? CameraService(),
+        imageClassifier: imageClassifierService ?? ImageClassifierService(),
       )..add(const CameraStarted()),
       child: const _CameraView(),
     );

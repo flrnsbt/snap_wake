@@ -1,9 +1,8 @@
 import 'dart:async';
 
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
-import 'package:ai_alarm/core/ml/image_classifier_service.dart';
 import 'package:ai_alarm/core/utils/app_page_route.dart';
-import 'package:ai_alarm/core/ml/object_embedding_service.dart';
+import 'package:ai_alarm/core/widgets/deferred_widget.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
@@ -13,9 +12,9 @@ import 'package:ai_alarm/features/alarm/data/services/alarm_vibration_service.da
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/math_challenge_screen.dart';
-import 'package:ai_alarm/features/alarm/presentation/pages/scan_verification_screen.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_display.dart';
-import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
+import 'package:ai_alarm/features/alarm/scan_challenge_feature.dart'
+    deferred as scan_challenge;
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
 import 'package:ai_alarm/features/ringtone/presentation/bloc/vibration_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -36,10 +35,7 @@ class AlarmRingingScreen extends StatefulWidget {
     required this.alarmRepository,
     required this.audioService,
     required this.coordinator,
-    required this.cameraService,
     this.initialChallengeType,
-    this.embeddingService,
-    this.classifierService,
     this.vibrationService,
   });
 
@@ -47,10 +43,7 @@ class AlarmRingingScreen extends StatefulWidget {
   final AlarmRepository alarmRepository;
   final AlarmAudioService audioService;
   final AlarmCoordinator coordinator;
-  final CameraService cameraService;
   final String? initialChallengeType;
-  final ObjectEmbeddingService? embeddingService;
-  final ImageClassifierService? classifierService;
   final AlarmVibrationService? vibrationService;
 
   @override
@@ -153,12 +146,12 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
     return switch (challenge) {
       AlarmScanChallenge() => Navigator.of(context).push<bool>(
         appPageRoute<bool>(
-          (_) => ScanVerificationScreen(
-            challenge: challenge,
-            cameraService: widget.cameraService,
-            embeddingService: widget.embeddingService,
-            classifierService: widget.classifierService,
-            blockDismiss: true,
+          (_) => DeferredWidget(
+            loader: scan_challenge.loadLibrary,
+            builder: (_) => scan_challenge.ScanVerificationScreen(
+              challenge: challenge,
+              blockDismiss: true,
+            ),
           ),
         ),
       ),

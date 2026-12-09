@@ -99,7 +99,10 @@ class _AlarmOverviewBody extends StatelessWidget {
         alarms.isEmpty
             ? _AlarmEmptyState(localizations: localizations)
             : ListView(
-                padding:  EdgeInsets.only(top: MediaQuery.paddingOf(context).top + kToolbarHeight, bottom: 16),
+                padding: EdgeInsets.only(
+                  top: MediaQuery.paddingOf(context).top,
+                  bottom: 16,
+                ),
                 children: [
                   if (error != null)
                     Padding(
@@ -111,32 +114,28 @@ class _AlarmOverviewBody extends StatelessWidget {
                         ),
                       ),
                     ),
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.all(16),
-                      itemCount: alarms.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final alarm = alarms[index];
-                        return _AlarmTile(
-                          alarm: alarm,
-                          onEdit: () => context.push(
-                            '/alarms/${alarm.uID}',
-                            extra: alarm,
-                          ),
-                          onToggle: (isEnabled) {
-                            context.read<AlarmOverviewBloc>().add(
-                              AlarmOverviewAlarmToggled(
-                                alarm: alarm,
-                                isEnabled: isEnabled,
-                              ),
-                            );
-                          },
-                          onDelete: () => _deleteAlarm(context, alarm),
-                        );
-                      },
-                    ),
+                  ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    itemCount: alarms.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final alarm = alarms[index];
+                      return _AlarmTile(
+                        alarm: alarm,
+                        onEdit: () =>
+                            context.push('/alarms/${alarm.uID}', extra: alarm),
+                        onToggle: (isEnabled) {
+                          context.read<AlarmOverviewBloc>().add(
+                            AlarmOverviewAlarmToggled(
+                              alarm: alarm,
+                              isEnabled: isEnabled,
+                            ),
+                          );
+                        },
+                        onDelete: () => _deleteAlarm(context, alarm),
+                      );
+                    },
                   ),
                 ],
               ),

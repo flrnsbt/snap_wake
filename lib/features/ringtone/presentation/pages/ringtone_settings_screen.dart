@@ -1,9 +1,11 @@
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/utils/app_dialogs.dart';
 import 'package:ai_alarm/core/utils/app_page_route.dart';
+import 'package:ai_alarm/core/widgets/deferred_widget.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
-import 'package:ai_alarm/features/audio_editor/data/services/audio_compressor.dart';
-import 'package:ai_alarm/features/audio_editor/presentation/pages/audio_trim_screen.dart';
+import 'package:ai_alarm/features/audio_editor/audio_editor_feature.dart'
+    deferred as audio_editor;
+import 'package:ai_alarm/features/audio_editor/data/models/audio_trim_result.dart';
 import 'package:ai_alarm/features/ringtone/data/models/ringtone.dart';
 import 'package:ai_alarm/features/ringtone/domain/repositories/ringtone_repository.dart';
 import 'package:ai_alarm/features/ringtone/presentation/bloc/ringtone_bloc.dart';
@@ -33,7 +35,6 @@ class RingtoneSettingsScreen extends StatefulWidget {
 
 class _RingtoneSettingsScreenState extends State<RingtoneSettingsScreen> {
   late final RingtonePreviewController _preview;
-  final AudioCompressor _compressor = AudioCompressor();
   bool _isImporting = false;
 
   @override
@@ -59,7 +60,8 @@ class _RingtoneSettingsScreenState extends State<RingtoneSettingsScreen> {
           builder: (context, state) {
             // The empty state already offers an add button — only show the
             // FAB once at least one custom ringtone exists.
-            final hasCustom = state is RingtoneLoaded &&
+            final hasCustom =
+                state is RingtoneLoaded &&
                 state.ringtones.any((r) => r.isCustom);
             if (!hasCustom) return const SizedBox.shrink();
             return ShadButton(
@@ -157,7 +159,13 @@ class _RingtoneSettingsScreenState extends State<RingtoneSettingsScreen> {
 
     // Always run the trim editor so the user can cut the audio.
     final result = await Navigator.of(context).push<AudioTrimResult>(
-      appPageRoute((_) => AudioTrimScreen(name: name, bytes: bytes)),
+      appPageRoute(
+        (_) => DeferredWidget(
+          loader: audio_editor.loadLibrary,
+          builder: (context) =>
+              audio_editor.AudioTrimScreen(name: name, bytes: bytes),
+        ),
+      ),
     );
     if (result == null || !mounted) return;
 
@@ -166,10 +174,12 @@ class _RingtoneSettingsScreenState extends State<RingtoneSettingsScreen> {
       // Store compressed AAC/M4A to keep custom ringtones small. Trim
       // offsets are time-based, so they stay valid after transcoding; on
       // web or failure we keep the original bytes.
+      await audio_editor.loadLibrary();
+      if (!mounted) return;
       final sourceExt = dotIndex > 0
           ? rawName.substring(dotIndex + 1).toLowerCase()
           : 'bin';
-      final compressed = await _compressor.compressToAac(
+      final compressed = await audio_editor.AudioCompressor().compressToAac(
         result.bytes,
         sourceExtension: sourceExt,
       );

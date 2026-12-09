@@ -1,15 +1,15 @@
-import 'package:ai_alarm/core/ml/image_classifier_service.dart';
 import 'package:ai_alarm/core/utils/app_page_route.dart';
+import 'package:ai_alarm/core/widgets/deferred_widget.dart';
+import 'package:ai_alarm/features/alarm/alarm_feature.dart'
+    deferred as alarm_feature;
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_edit_bloc.dart';
-import 'package:ai_alarm/features/alarm/presentation/pages/alarm_config_screen.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/alarm_overview_screen.dart';
-import 'package:ai_alarm/features/alarm/presentation/pages/alarm_ringing_screen.dart';
-import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
-import 'package:ai_alarm/features/camera/presentation/pages/camera_screen.dart';
+import 'package:ai_alarm/features/camera/camera_feature.dart'
+    deferred as camera_feature;
 import 'package:ai_alarm/features/ringtone/presentation/pages/ringtone_settings_screen.dart';
 import 'package:ai_alarm/features/ringtone/presentation/pages/vibration_settings_screen.dart';
 import 'package:ai_alarm/features/settings/presentation/pages/settings_screen.dart';
@@ -18,8 +18,6 @@ import 'package:go_router/go_router.dart';
 
 GoRouter generateRouterConfig({
   required AlarmRepository alarmRepository,
-  required ImageClassifierService imageClassifierService,
-  required CameraService cameraService,
   AlarmAudioService? alarmAudioService,
   AlarmCoordinator? Function()? coordinatorResolver,
 }) {
@@ -44,9 +42,9 @@ GoRouter generateRouterConfig({
       GoRoute(
         path: '/camera',
         pageBuilder: (context, state) => appPage(
-          CameraScreen(
-            imageClassifierService: imageClassifierService,
-            cameraService: cameraService,
+          DeferredWidget(
+            loader: camera_feature.loadLibrary,
+            builder: (_) => camera_feature.CameraScreen(),
           ),
           key: state.pageKey,
         ),
@@ -63,14 +61,15 @@ GoRouter generateRouterConfig({
           final audioService =
               alarmAudioService ?? context.read<AlarmAudioService>();
           return appPage(
-            AlarmRingingScreen(
-              alarmId: alarmId,
-              alarmRepository: alarmRepository,
-              audioService: audioService,
-              coordinator: coordinator,
-              cameraService: cameraService,
-              initialChallengeType: challengeType,
-              classifierService: imageClassifierService,
+            DeferredWidget(
+              loader: alarm_feature.loadLibrary,
+              builder: (_) => alarm_feature.AlarmRingingScreen(
+                alarmId: alarmId,
+                alarmRepository: alarmRepository,
+                audioService: audioService,
+                coordinator: coordinator,
+                initialChallengeType: challengeType,
+              ),
             ),
             key: state.pageKey,
           );
@@ -88,7 +87,10 @@ GoRouter generateRouterConfig({
                 create: (_) =>
                     AlarmEditBloc(alarmRepository: alarmRepository)
                       ..add(const AlarmEditStarted()),
-                child: const AlarmConfigScreen(),
+                child: DeferredWidget(
+                  loader: alarm_feature.loadLibrary,
+                  builder: (_) => alarm_feature.AlarmConfigScreen(),
+                ),
               ),
               key: state.pageKey,
             ),
@@ -106,7 +108,10 @@ GoRouter generateRouterConfig({
                     alarmUID: alarmUID,
                     initialConfig: initialConfig,
                   )..add(const AlarmEditStarted()),
-                  child: const AlarmConfigScreen(),
+                  child: DeferredWidget(
+                    loader: alarm_feature.loadLibrary,
+                    builder: (_) => alarm_feature.AlarmConfigScreen(),
+                  ),
                 ),
                 key: state.pageKey,
               );

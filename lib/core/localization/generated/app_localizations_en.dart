@@ -77,6 +77,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get retry => 'Retry';
 
   @override
+  String get deferredLoadFailed => 'Could not load this feature.';
+
+  @override
   String get newAlarm => 'New alarm';
 
   @override

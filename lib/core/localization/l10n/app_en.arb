@@ -22,6 +22,7 @@
   "deleteAlarmConfirmationDescription": "This will permanently delete the alarm.",
   "cancel": "Cancel",
   "retry": "Retry",
+  "deferredLoadFailed": "Could not load this feature.",
   "newAlarm": "New alarm",
   "editAlarm": "Edit alarm",
   "noAlarmsTitle": "No alarms yet",

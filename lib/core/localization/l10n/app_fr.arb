@@ -22,6 +22,7 @@
   "deleteAlarmConfirmationDescription": "Cette action supprimera définitivement l'alarme.",
   "cancel": "Annuler",
   "retry": "Réessayer",
+  "deferredLoadFailed": "Impossible de charger cette fonctionnalité.",
   "newAlarm": "Nouvelle alarme",
   "editAlarm": "Modifier l'alarme",
   "noAlarmsTitle": "Aucune alarme",
