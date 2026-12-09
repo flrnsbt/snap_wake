@@ -53,7 +53,5 @@ flutter:
 
   assets:
     - assets/icons/icon.webp
-    - assets/models/mobilenetv3_small.onnx
-    - assets/models/mobilenetv3_small_embedding.onnx
-    - assets/models/imagenet_labels.txt
+    - assets/models/dinov2_small_quantized.onnx
     - assets/ringtones/

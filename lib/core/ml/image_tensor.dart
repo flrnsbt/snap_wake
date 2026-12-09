@@ -204,7 +204,8 @@ class CameraFrameSnapshot {
     return grid;
   }
 
-  /// Converts this frame into an upright NCHW float32 tensor scaled to [0, 1].
+  /// Converts this frame into an upright NCHW float32 tensor scaled to [0, 1],
+  /// optionally standardized with ImageNet channel mean/std ([normalizeImageNet]).
   ///
   /// [cropFraction] controls the square region centered on `(offsetX, offsetY)`
   /// relative to the upright shortest side (`1.0` = full center square).
@@ -213,6 +214,7 @@ class CameraFrameSnapshot {
     double cropFraction = 1.0,
     double offsetX = 0.0,
     double offsetY = 0.0,
+    bool normalizeImageNet = false,
   }) {
     final format = resolvedFormat;
     if (format == ImageFormatGroup.jpeg) {
@@ -222,13 +224,14 @@ class CameraFrameSnapshot {
         cropFraction: cropFraction,
         offsetX: offsetX,
         offsetY: offsetY,
+        normalizeImageNet: normalizeImageNet,
       );
     }
     if (format == ImageFormatGroup.unknown || planes.isEmpty) {
       throw UnsupportedError('Unsupported camera image format: $formatGroup');
     }
 
-    return _sampleRotatedSquareToNchw(
+    final tensor = _sampleRotatedSquareToNchw(
       width: width,
       height: height,
       size: size,
@@ -243,6 +246,9 @@ class CameraFrameSnapshot {
         data[2 * planeSize + offset] = b / 255.0;
       },
     );
+    return normalizeImageNet
+        ? applyImageNetNormalization(tensor, size: size)
+        : tensor;
   }
 
   /// Encodes an upright downscaled JPEG thumbnail from this snapshot,
@@ -361,13 +367,15 @@ Uint8List imageBytesToLumaGrid(
 }
 
 /// Prepares encoded image bytes (PNG/JPEG/etc., baking EXIF orientation) as an
-/// NCHW float32 tensor with RGB channels scaled to [0, 1].
+/// NCHW float32 tensor with RGB channels scaled to [0, 1] (or standardized
+/// with ImageNet mean/std when [normalizeImageNet] is true).
 Float32List imageToNchwTensor(
   Uint8List imageBytes, {
   required int size,
   double cropFraction = 1.0,
   double offsetX = 0.0,
   double offsetY = 0.0,
+  bool normalizeImageNet = false,
 }) {
   final decoded = img.decodeImage(imageBytes);
   if (decoded == null) {
@@ -380,17 +388,20 @@ Float32List imageToNchwTensor(
     cropFraction: cropFraction,
     offsetX: offsetX,
     offsetY: offsetY,
+    normalizeImageNet: normalizeImageNet,
   );
 }
 
 /// Converts an already-decoded upright [img.Image] into an NCHW float32 tensor
-/// scaled to [0, 1] using a centered square crop of [cropFraction].
+/// scaled to [0, 1] using a centered square crop of [cropFraction], or
+/// standardized with ImageNet mean/std when [normalizeImageNet] is true.
 Float32List rgbImageToNchwTensor(
   img.Image image, {
   required int size,
   double cropFraction = 1.0,
   double offsetX = 0.0,
   double offsetY = 0.0,
+  bool normalizeImageNet = false,
 }) {
   final clampedFraction = cropFraction.clamp(0.1, 1.0);
   final minSide = math.min(image.width, image.height);
@@ -422,7 +433,32 @@ Float32List rgbImageToNchwTensor(
       data[2 * planeSize + offset] = pixel.b / 255.0;
     }
   }
-  return data;
+  return normalizeImageNet
+      ? applyImageNetNormalization(data, size: size)
+      : data;
+}
+
+/// Applies standard ImageNet channel mean `[0.485, 0.456, 0.406]` and std
+/// `[0.229, 0.224, 0.225]` in-place/copy on a `[0, 1]` NCHW float32 tensor.
+Float32List applyImageNetNormalization(
+  Float32List tensor, {
+  required int size,
+}) {
+  final planeSize = size * size;
+  if (tensor.length < 3 * planeSize) return Float32List.fromList(tensor);
+  final out = Float32List(3 * planeSize);
+  const meanR = 0.485;
+  const meanG = 0.456;
+  const meanB = 0.406;
+  const invStdR = 1.0 / 0.229;
+  const invStdG = 1.0 / 0.224;
+  const invStdB = 1.0 / 0.225;
+  for (var i = 0; i < planeSize; i++) {
+    out[i] = (tensor[i] - meanR) * invStdR;
+    out[planeSize + i] = (tensor[planeSize + i] - meanG) * invStdG;
+    out[2 * planeSize + i] = (tensor[2 * planeSize + i] - meanB) * invStdB;
+  }
+  return out;
 }
 
 /// Produces an exposure- and white-balance-normalized copy of an NCHW `[0, 1]`

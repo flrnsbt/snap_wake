@@ -3,8 +3,7 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, Uint8List, defaultTargetPlatform;
 
 /// Wraps the `camera` plugin: camera enumeration, controller lifecycle,
-/// live image streaming, and photo capture. UI-facing state lives in
-/// `CameraCubit`.
+/// live image streaming, and photo capture.
 class CameraService {
   CameraController? _controller;
   List<CameraDescription> _cameras = const [];

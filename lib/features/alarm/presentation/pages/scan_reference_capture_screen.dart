@@ -4,7 +4,6 @@ import 'dart:math' as math;
 
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
-import 'package:ai_alarm/core/ml/image_classifier_service.dart';
 import 'package:ai_alarm/core/ml/image_tensor.dart';
 import 'package:ai_alarm/core/ml/object_embedding_service.dart';
 import 'package:ai_alarm/core/ml/virtual_environment_augmenter.dart';
@@ -38,6 +37,7 @@ class _CapturedAngleShot {
     required this.lumaGrid,
     required this.windowEmbedding,
     required this.centerEmbedding,
+    required this.spatialEmbedding,
     this.lensDirection,
   });
 
@@ -46,19 +46,18 @@ class _CapturedAngleShot {
   final Uint8List lumaGrid;
   final List<double>? windowEmbedding;
   final List<double>? centerEmbedding;
+  final List<double>? spatialEmbedding;
   final String? lensDirection;
 }
 
 /// Captures as many angles of a real-world object as possible (up to [maxShots],
-/// with [minShots] required to finish early), then lets the user review angles
-/// and interactively preview/tune virtual lighting & environment variations
-/// before saving.
+/// with [minShots] required to finish early), then extracts multi-token DINOv2
+/// embeddings plus silent virtual lighting/tilt variations before saving.
 class ScanReferenceCaptureScreen extends StatefulWidget {
   const ScanReferenceCaptureScreen({
     super.key,
     this.cameraService,
     this.embeddingService,
-    this.classifierService,
     this.tracker,
     this.targetShots,
     this.minShots = 4,
@@ -72,11 +71,6 @@ class ScanReferenceCaptureScreen extends StatefulWidget {
 
   final CameraService? cameraService;
   final ObjectEmbeddingService? embeddingService;
-
-  /// Optional legacy parameter (no longer required since recognition is
-  /// label-free).
-  final ImageClassifierService? classifierService;
-
   final MultiAngleTracker? tracker;
 
   /// Optional fixed shot count override (used in tests or callers that want
@@ -114,16 +108,12 @@ class _ScanReferenceCaptureScreenState
   bool _isFrameBusy = false;
   bool _inReview = false;
   bool _isFinalizing = false;
-  bool _showVirtualSliders = false;
   double _moveProgress = 0.0;
   AngleGuidance _guidance = AngleGuidance.holdSteady;
   int _selectedReviewIndex = 0;
   String? _error;
   DateTime _lastFrameAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _pollTimer;
-
-  VirtualEnvironmentConfig _virtualConfig = VirtualEnvironmentConfig.identity;
-  Uint8List? _virtualPreviewBytes;
 
   int get _effectiveMinShots =>
       widget.targetShots ?? widget.minShots.clamp(1, _effectiveMaxShots);
@@ -222,7 +212,11 @@ class _ScanReferenceCaptureScreenState
   DateTime _now() => widget.now?.call() ?? DateTime.now();
 
   void _onStreamFrame(CameraImage image) {
-    if (!mounted || !_isAutoCapturing || _inReview || _isAtMaxShots || _isFrameBusy) {
+    if (!mounted ||
+        !_isAutoCapturing ||
+        _inReview ||
+        _isAtMaxShots ||
+        _isFrameBusy) {
       return;
     }
     final now = _now();
@@ -308,6 +302,7 @@ class _ScanReferenceCaptureScreenState
       lumaGrid: lumaGrid,
       windowEmbedding: multiEmb?.window,
       centerEmbedding: multiEmb?.center,
+      spatialEmbedding: multiEmb?.spatialGrid,
     );
   }
 
@@ -344,8 +339,6 @@ class _ScanReferenceCaptureScreenState
             croppedJpeg,
             windowCropFraction:
                 ObjectEmbeddingService.referenceWindowInSavedCrop,
-            centerCropFraction:
-                ObjectEmbeddingService.referenceCenterInSavedCrop,
           );
         } catch (_) {}
       }
@@ -378,6 +371,7 @@ class _ScanReferenceCaptureScreenState
         lumaGrid: lumaGrid,
         windowEmbedding: multiEmb?.window,
         centerEmbedding: multiEmb?.center,
+        spatialEmbedding: multiEmb?.spatialGrid,
       );
     } catch (_) {
     } finally {
@@ -409,8 +403,6 @@ class _ScanReferenceCaptureScreenState
             jpeg,
             windowCropFraction:
                 ObjectEmbeddingService.referenceWindowInSavedCrop,
-            centerCropFraction:
-                ObjectEmbeddingService.referenceCenterInSavedCrop,
           );
         } catch (_) {}
       }
@@ -419,6 +411,7 @@ class _ScanReferenceCaptureScreenState
         lumaGrid: lumaGrid,
         windowEmbedding: multiEmb?.window,
         centerEmbedding: multiEmb?.center,
+        spatialEmbedding: multiEmb?.spatialGrid,
       );
       if (mounted && !_inReview && !_isAtMaxShots && wasAuto) {
         await _startAutoScan();
@@ -439,6 +432,7 @@ class _ScanReferenceCaptureScreenState
     required Uint8List lumaGrid,
     List<double>? windowEmbedding,
     List<double>? centerEmbedding,
+    List<double>? spatialEmbedding,
   }) async {
     if (!mounted || _isAtMaxShots) return;
     HapticFeedback.lightImpact();
@@ -449,6 +443,7 @@ class _ScanReferenceCaptureScreenState
       lumaGrid: lumaGrid,
       windowEmbedding: windowEmbedding,
       centerEmbedding: centerEmbedding,
+      spatialEmbedding: spatialEmbedding,
       lensDirection: _cameraService.currentLensDirection?.name,
     );
 
@@ -480,34 +475,12 @@ class _ScanReferenceCaptureScreenState
       _inReview = true;
       _selectedReviewIndex = _selectedReviewIndex.clamp(0, _shots.length - 1);
     });
-    _refreshVirtualPreview();
   }
 
   Future<void> _resumeAddingAngles() async {
     if (_isAtMaxShots) return;
-    setState(() {
-      _inReview = false;
-      _virtualPreviewBytes = null;
-    });
+    setState(() => _inReview = false);
     await _startAutoScan();
-  }
-
-  void _refreshVirtualPreview() {
-    if (_shots.isEmpty) {
-      _virtualPreviewBytes = null;
-      return;
-    }
-    final idx = _selectedReviewIndex.clamp(0, _shots.length - 1);
-    final sourceBytes = _shots[idx].jpegBytes;
-    if (_virtualConfig.isIdentity) {
-      setState(() => _virtualPreviewBytes = sourceBytes);
-      return;
-    }
-    final rendered = VirtualEnvironmentAugmenter.encodePreviewJpeg(
-      sourceBytes,
-      _virtualConfig,
-    );
-    setState(() => _virtualPreviewBytes = rendered);
   }
 
   Future<void> _resetShots() async {
@@ -521,9 +494,6 @@ class _ScanReferenceCaptureScreenState
       _moveProgress = 0.0;
       _guidance = AngleGuidance.holdSteady;
       _selectedReviewIndex = 0;
-      _virtualConfig = VirtualEnvironmentConfig.identity;
-      _virtualPreviewBytes = null;
-      _showVirtualSliders = false;
     });
   }
 
@@ -552,10 +522,12 @@ class _ScanReferenceCaptureScreenState
 
       final windowEmbeddings = <List<double>>[];
       final centerEmbeddings = <List<double>>[];
+      final spatialEmbeddings = <List<double>>[];
 
       for (final shot in _shots) {
         var win = shot.windowEmbedding;
         var ctr = shot.centerEmbedding;
+        var spa = shot.spatialEmbedding;
         if ((win == null || ctr == null) && _embeddingService.isInitialized) {
           try {
             final multi = await _embeddingService
@@ -563,25 +535,29 @@ class _ScanReferenceCaptureScreenState
                   shot.jpegBytes,
                   windowCropFraction:
                       ObjectEmbeddingService.referenceWindowInSavedCrop,
-                  centerCropFraction:
-                      ObjectEmbeddingService.referenceCenterInSavedCrop,
                 );
             win ??= multi.window;
             ctr ??= multi.center;
+            spa ??= multi.spatialGrid;
           } catch (_) {}
         }
-        if (win != null) windowEmbeddings.add(win);
-        if (ctr != null) centerEmbeddings.add(ctr);
+        if (win != null) {
+          windowEmbeddings.add(ObjectEmbeddingService.compactEmbedding(win));
+        }
+        if (ctr != null) {
+          centerEmbeddings.add(ObjectEmbeddingService.compactEmbedding(ctr));
+        }
+        if (spa != null && spa.isNotEmpty) {
+          spatialEmbeddings.add(ObjectEmbeddingService.compactEmbedding(spa));
+        }
       }
 
-      // Generate virtual lighting & environment augmented embeddings across
-      // captured angles so recognition handles dark rooms, warm/cool lamps,
-      // directional shadows, tilt/zoom, and changed surroundings.
+      // Silently generate virtual lighting, color-temp, shadow, and tilt
+      // variations across captured angles for morning-light resilience.
       final augmentedEmbeddings = <List<double>>[];
       if (_embeddingService.isInitialized) {
         final plan = VirtualEnvironmentAugmenter.buildSimulationPlan(
           shotCount: _shots.length,
-          customConfig: _virtualConfig,
         );
         final decodedCache = <int, img.Image>{};
         for (final task in plan) {
@@ -602,9 +578,12 @@ class _ScanReferenceCaptureScreenState
               augmented,
               size: _embeddingService.inputSize,
               cropFraction: ObjectEmbeddingService.referenceWindowInSavedCrop,
+              normalizeImageNet: true,
             );
             final emb = await _embeddingService.extractTensorEmbedding(tensor);
-            augmentedEmbeddings.add(emb);
+            augmentedEmbeddings.add(
+              ObjectEmbeddingService.compactEmbedding(emb),
+            );
           } catch (_) {}
         }
       }
@@ -626,8 +605,10 @@ class _ScanReferenceCaptureScreenState
           centerEmbeddings: centerEmbeddings.length == images.length
               ? centerEmbeddings
               : const [],
+          spatialEmbeddings: spatialEmbeddings.length == images.length
+              ? spatialEmbeddings
+              : const [],
           augmentedEmbeddings: augmentedEmbeddings,
-          virtualEnvConfig: _virtualConfig.isIdentity ? null : _virtualConfig,
           cameraLens: _dominantLens,
         ),
       );
@@ -650,13 +631,8 @@ class _ScanReferenceCaptureScreenState
     });
     _tracker.syncCapturedGrids([for (final s in _shots) s.lumaGrid]);
     if (!_hasMinShots && _cameraReady) {
-      setState(() {
-        _inReview = false;
-        _virtualPreviewBytes = null;
-      });
+      setState(() => _inReview = false);
       await _startAutoScan();
-    } else {
-      _refreshVirtualPreview();
     }
   }
 
@@ -795,7 +771,6 @@ class _ScanReferenceCaptureScreenState
     if (_inReview && _shots.isNotEmpty) {
       final selectedIndex = _selectedReviewIndex.clamp(0, _shots.length - 1);
       final selectedShot = _shots[selectedIndex];
-      final previewBytes = _virtualPreviewBytes ?? selectedShot.jpegBytes;
 
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -809,55 +784,23 @@ class _ScanReferenceCaptureScreenState
               spacing: 12,
               children: [
                 Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.memory(
-                          previewBytes,
-                          key: ValueKey(
-                            'main_${selectedIndex}_${_virtualConfig.hashCode}_${previewBytes.hashCode}',
-                          ),
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                          errorBuilder: (_, _, _) => const Center(
-                            child: Icon(
-                              LucideIcons.imageOff,
-                              color: Colors.white54,
-                              size: 32,
-                            ),
-                          ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.memory(
+                      selectedShot.jpegBytes,
+                      key: ValueKey(
+                        'main_${selectedIndex}_${selectedShot.base64Data.hashCode}',
+                      ),
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => const Center(
+                        child: Icon(
+                          LucideIcons.imageOff,
+                          color: Colors.white54,
+                          size: 32,
                         ),
                       ),
-                      Positioned(
-                        top: 10,
-                        left: 10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.72),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.14),
-                            ),
-                          ),
-                          child: Text(
-                            _virtualConfig.isIdentity
-                                ? '${selectedIndex + 1}/${_shots.length} • ${l10n.scanVirtualPresetOriginal}'
-                                : '${selectedIndex + 1}/${_shots.length} • ${_presetDisplayName(l10n, _virtualConfig.presetId)}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
                 SizedBox(
@@ -904,10 +847,7 @@ class _ScanReferenceCaptureScreenState
                       }
 
                       return GestureDetector(
-                        onTap: () {
-                          setState(() => _selectedReviewIndex = i);
-                          _refreshVirtualPreview();
-                        },
+                        onTap: () => setState(() => _selectedReviewIndex = i),
                         child: Container(
                           width: 68,
                           decoration: BoxDecoration(
@@ -1028,32 +968,13 @@ class _ScanReferenceCaptureScreenState
     );
   }
 
-  String _presetDisplayName(AppLocalizations l10n, String? presetId) {
-    return switch (presetId) {
-      'original' || null => l10n.scanVirtualPresetOriginal,
-      'dim_morning' => l10n.scanVirtualPresetDim,
-      'low_light' => l10n.scanVirtualPresetLowLight,
-      'bright_daylight' => l10n.scanVirtualPresetBright,
-      'warm_lamp' => l10n.scanVirtualPresetWarm,
-      'cool_window' => l10n.scanVirtualPresetCool,
-      'side_shadow_left' => l10n.scanVirtualPresetShadow,
-      'isolated_env' => l10n.scanVirtualPresetIsolated,
-      _ => l10n.scanVirtualLabTitle,
-    };
-  }
-
   Widget _buildBottomPanel(AppLocalizations l10n) {
     final theme = ShadTheme.of(context);
 
     if (_inReview) {
-      final plannedCount = VirtualEnvironmentAugmenter.buildSimulationPlan(
-        shotCount: _shots.length,
-        customConfig: _virtualConfig,
-      ).length;
-
       final maxScrollHeight = math.min(
-        250.0,
-        MediaQuery.sizeOf(context).height * 0.36,
+        180.0,
+        MediaQuery.sizeOf(context).height * 0.28,
       );
 
       return Container(
@@ -1067,7 +988,7 @@ class _ScanReferenceCaptureScreenState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
+          spacing: 12,
           children: [
             ConstrainedBox(
               constraints: BoxConstraints(maxHeight: maxScrollHeight),
@@ -1091,18 +1012,6 @@ class _ScanReferenceCaptureScreenState
                         style: const TextStyle(color: Colors.white54),
                       ),
                       style: const TextStyle(color: Colors.white),
-                    ),
-                    _VirtualEnvironmentLabCard(
-                      config: _virtualConfig,
-                      plannedVariantCount: plannedCount,
-                      expanded: _showVirtualSliders,
-                      onToggleExpanded: () => setState(
-                        () => _showVirtualSliders = !_showVirtualSliders,
-                      ),
-                      onConfigChanged: (next) {
-                        _virtualConfig = next;
-                        _refreshVirtualPreview();
-                      },
                     ),
                   ],
                 ),
@@ -1276,241 +1185,6 @@ class _ScanReferenceCaptureScreenState
             ),
         ],
       ),
-    );
-  }
-}
-
-class _VirtualEnvironmentLabCard extends StatelessWidget {
-  const _VirtualEnvironmentLabCard({
-    required this.config,
-    required this.plannedVariantCount,
-    required this.expanded,
-    required this.onToggleExpanded,
-    required this.onConfigChanged,
-  });
-
-  final VirtualEnvironmentConfig config;
-  final int plannedVariantCount;
-  final bool expanded;
-  final VoidCallback onToggleExpanded;
-  final ValueChanged<VirtualEnvironmentConfig> onConfigChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.tr;
-    final presets = <(String, VirtualEnvironmentConfig)>[
-      (l10n.scanVirtualPresetOriginal, VirtualEnvironmentConfig.identity),
-      (l10n.scanVirtualPresetDim, VirtualEnvironmentConfig.dimMorning),
-      (l10n.scanVirtualPresetLowLight, VirtualEnvironmentConfig.lowLight),
-      (l10n.scanVirtualPresetBright, VirtualEnvironmentConfig.brightDaylight),
-      (l10n.scanVirtualPresetWarm, VirtualEnvironmentConfig.warmLamp),
-      (l10n.scanVirtualPresetCool, VirtualEnvironmentConfig.coolWindow),
-      (l10n.scanVirtualPresetShadow, VirtualEnvironmentConfig.sideShadowLeft),
-      (
-        l10n.scanVirtualPresetIsolated,
-        VirtualEnvironmentConfig.isolatedEnvironment,
-      ),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
-        children: [
-          InkWell(
-            onTap: onToggleExpanded,
-            borderRadius: BorderRadius.circular(8),
-            child: Row(
-              spacing: 8,
-              children: [
-                const Icon(
-                  LucideIcons.sunMedium,
-                  size: 15,
-                  color: Color(0xFF38BDF8),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.scanVirtualLabTitle,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        l10n.scanVirtualLabSubtitle(plannedVariantCount),
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  expanded ? LucideIcons.chevronUp : LucideIcons.slidersHorizontal,
-                  size: 15,
-                  color: Colors.white70,
-                ),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: 30,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: presets.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 6),
-              itemBuilder: (context, index) {
-                final (label, preset) = presets[index];
-                final active = config.presetId == preset.presetId &&
-                    config == preset;
-                return GestureDetector(
-                  onTap: () => onConfigChanged(preset),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: active
-                          ? const Color(0xFF38BDF8).withValues(alpha: 0.22)
-                          : Colors.white.withValues(alpha: 0.07),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: active
-                            ? const Color(0xFF38BDF8)
-                            : Colors.white.withValues(alpha: 0.14),
-                      ),
-                    ),
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        color: active ? const Color(0xFF7DD3FC) : Colors.white70,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          if (expanded) ...[
-            _VirtualSliderRow(
-              label: l10n.scanVirtualBrightness,
-              value: config.brightness,
-              min: -0.45,
-              max: 0.45,
-              onChanged: (v) => onConfigChanged(
-                config.copyWith(brightness: v, clearPresetId: true),
-              ),
-            ),
-            _VirtualSliderRow(
-              label: l10n.scanVirtualColorTemp,
-              value: config.colorTemperature,
-              min: -1.0,
-              max: 1.0,
-              onChanged: (v) => onConfigChanged(
-                config.copyWith(colorTemperature: v, clearPresetId: true),
-              ),
-            ),
-            _VirtualSliderRow(
-              label: l10n.scanVirtualDirectional,
-              value: config.directionalLight,
-              min: -1.0,
-              max: 1.0,
-              onChanged: (v) => onConfigChanged(
-                config.copyWith(directionalLight: v, clearPresetId: true),
-              ),
-            ),
-            _VirtualSliderRow(
-              label: l10n.scanVirtualBgIsolation,
-              value: config.backgroundSuppression,
-              min: 0.0,
-              max: 1.0,
-              onChanged: (v) => onConfigChanged(
-                config.copyWith(backgroundSuppression: v, clearPresetId: true),
-              ),
-            ),
-            _VirtualSliderRow(
-              label: l10n.scanVirtualZoom,
-              value: config.scaleJitter,
-              min: 0.84,
-              max: 1.22,
-              onChanged: (v) => onConfigChanged(
-                config.copyWith(scaleJitter: v, clearPresetId: true),
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () =>
-                    onConfigChanged(VirtualEnvironmentConfig.identity),
-                child: Text(
-                  l10n.scanVirtualReset,
-                  style: const TextStyle(color: Colors.white70, fontSize: 11),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _VirtualSliderRow extends StatelessWidget {
-  const _VirtualSliderRow({
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-  });
-
-  final String label;
-  final double value;
-  final double min;
-  final double max;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 112,
-          child: Text(
-            label,
-            style: const TextStyle(color: Colors.white70, fontSize: 11),
-          ),
-        ),
-        Expanded(
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 2.5,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-            ),
-            child: Slider(
-              value: value.clamp(min, max),
-              min: min,
-              max: max,
-              onChanged: onChanged,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

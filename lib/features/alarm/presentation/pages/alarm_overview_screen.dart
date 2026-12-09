@@ -9,7 +9,6 @@ import 'package:ai_alarm/features/alarm/data/services/permissions_monitor.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_dialogs.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_display.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,14 +36,6 @@ class AlarmOverviewScreen extends StatelessWidget {
         extendBodyBehindAppBar: true,
         appBar: AppBar(
           actions: [
-            if (kDebugMode)
-              Tooltip(
-                message: localizations.cameraTitle,
-                child: ShadIconButton.ghost(
-                  icon: const Icon(LucideIcons.camera),
-                  onPressed: () => context.push('/camera'),
-                ),
-              ),
             Tooltip(
               message: localizations.settingsTitle,
               child: ShadIconButton.ghost(

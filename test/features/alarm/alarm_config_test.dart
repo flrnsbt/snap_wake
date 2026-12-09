@@ -100,6 +100,9 @@ void main() {
             [0.7, 0.8],
             [0.9, 1.0],
           ],
+          spatialEmbeddings: [
+            [0.12, 0.34, 0.56],
+          ],
           augmentedEmbeddings: [
             [0.11, 0.22],
           ],

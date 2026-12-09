@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
-import 'package:ai_alarm/core/ml/image_classifier_service.dart';
 import 'package:ai_alarm/core/ml/image_tensor.dart';
 import 'package:ai_alarm/core/ml/object_embedding_service.dart';
 import 'package:ai_alarm/core/theme/app_theme.dart';
@@ -23,19 +22,19 @@ import 'package:shadcn_ui/shadcn_ui.dart'
 
 /// Live hands-free verification screen for an [AlarmScanChallenge].
 ///
-/// Continuously inspects live camera frames using multi-crop embeddings
-/// (scan window + tight foreground center + exposure-normalized view) against
-/// the object's registered multi-angle and virtual lighting/environment bank,
-/// popping with `true` automatically once the object matches.
+/// Continuously inspects live camera frames using DINOv2 multi-token embeddings
+/// (CLS + inner foreground center + 3x3 shift-tolerant spatial grid) against
+/// the object's registered multi-angle and virtual lighting/tilt bank, popping
+/// with `true` automatically once the object matches.
 class ScanVerificationScreen extends StatefulWidget {
   const ScanVerificationScreen({
     super.key,
     required this.challenge,
     this.cameraService,
     this.embeddingService,
-    this.classifierService,
     this.matchThreshold = 0.72,
-    this.minCenterFloor = 0.50,
+    this.minCenterFloor = 0.48,
+    this.minSpatialFloor = 0.48,
     this.requiredConsecutiveMatches = 2,
     this.now,
     this.blockDismiss = false,
@@ -47,11 +46,9 @@ class ScanVerificationScreen extends StatefulWidget {
   final CameraService? cameraService;
   final ObjectEmbeddingService? embeddingService;
 
-  /// Optional legacy parameter (verification is label-free).
-  final ImageClassifierService? classifierService;
-
   final double matchThreshold;
   final double minCenterFloor;
+  final double minSpatialFloor;
   final int requiredConsecutiveMatches;
   final DateTime Function()? now;
 
@@ -73,6 +70,7 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
   Uint8List? _thumbnailBytes;
   List<List<double>> _windowEmbeddings = const [];
   List<List<double>> _centerEmbeddings = const [];
+  List<List<double>> _spatialEmbeddings = const [];
   List<List<double>> _augmentedEmbeddings = const [];
   bool _cameraReady = false;
   bool _embeddingReady = false;
@@ -145,11 +143,13 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
 
     try {
       await _embeddingService.initialize();
-      final (windows, centers, augmented) = await _resolveReferenceBanks();
+      final (windows, centers, spatials, augmented) =
+          await _resolveReferenceBanks();
       if (!mounted) return;
       setState(() {
         _windowEmbeddings = windows;
         _centerEmbeddings = centers;
+        _spatialEmbeddings = spatials;
         _augmentedEmbeddings = augmented;
         _embeddingReady = windows.isNotEmpty || augmented.isNotEmpty;
       });
@@ -161,18 +161,38 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
     }
   }
 
-  Future<(List<List<double>>, List<List<double>>, List<List<double>>)>
+  Future<
+    (
+      List<List<double>>,
+      List<List<double>>,
+      List<List<double>>,
+      List<List<double>>,
+    )
+  >
   _resolveReferenceBanks() async {
-    if (widget.challenge.referenceEmbeddings.isNotEmpty) {
+    final storedWin = widget.challenge.referenceEmbeddings;
+    final matchesCurrentDim =
+        storedWin.isNotEmpty &&
+        storedWin.first.length == ObjectEmbeddingService.embeddingSize;
+
+    if (matchesCurrentDim) {
+      final compatibleAug = [
+        for (final a in widget.challenge.augmentedEmbeddings)
+          if (a.length == ObjectEmbeddingService.embeddingSize) a,
+      ];
       return (
-        widget.challenge.referenceEmbeddings,
+        storedWin,
         widget.challenge.centerEmbeddings,
-        widget.challenge.augmentedEmbeddings,
+        widget.challenge.spatialEmbeddings,
+        compatibleAug,
       );
     }
 
+    // Recompute DINOv2 multi-token embeddings from saved JPEGs for legacy
+    // challenges (e.g. 576-dim MobileNetV3 challenges saved previously).
     final windows = <List<double>>[];
     final centers = <List<double>>[];
+    final spatials = <List<double>>[];
     for (final b64 in widget.challenge.effectiveReferenceImagesBase64) {
       try {
         final bytes = base64Decode(b64);
@@ -180,14 +200,15 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
           bytes,
           windowCropFraction:
               ObjectEmbeddingService.referenceWindowInSavedCrop,
-          centerCropFraction:
-              ObjectEmbeddingService.referenceCenterInSavedCrop,
         );
         windows.add(multi.window);
         centers.add(multi.center);
+        if (multi.spatialGrid.isNotEmpty) {
+          spatials.add(multi.spatialGrid);
+        }
       } catch (_) {}
     }
-    return (windows, centers, widget.challenge.augmentedEmbeddings);
+    return (windows, centers, spatials, const <List<double>>[]);
   }
 
   Future<void> _startLiveVerification() async {
@@ -274,8 +295,10 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
       live: liveEmb,
       windowBank: _windowEmbeddings,
       centerBank: _centerEmbeddings,
+      spatialBank: _spatialEmbeddings,
       augmentedBank: _augmentedEmbeddings,
       minCenterFloor: widget.minCenterFloor,
+      minSpatialFloor: widget.minSpatialFloor,
     );
     _handleMatchScore(match.score, isDark: false);
   }
@@ -320,8 +343,10 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
         live: liveEmb,
         windowBank: _windowEmbeddings,
         centerBank: _centerEmbeddings,
+        spatialBank: _spatialEmbeddings,
         augmentedBank: _augmentedEmbeddings,
         minCenterFloor: widget.minCenterFloor,
+        minSpatialFloor: widget.minSpatialFloor,
       );
       _handleMatchScore(match.score, isDark: false);
     } catch (_) {

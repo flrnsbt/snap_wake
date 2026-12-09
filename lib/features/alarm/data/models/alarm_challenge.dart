@@ -29,11 +29,11 @@ abstract class AlarmChallenge extends Equatable {
 
 /// Requires the user to show a specific real-world object to the camera.
 ///
-/// Stores one or more downscaled JPEG shots ([referenceImagesBase64]) taken
-/// from multiple angles when setting up the alarm, along with their optional
-/// pre-computed 576-dim window embeddings ([referenceEmbeddings]), tight
-/// center-core embeddings ([centerEmbeddings]), and virtual lighting /
-/// environment augmented embeddings ([augmentedEmbeddings]).
+/// Stores downscaled JPEG shots ([referenceImagesBase64]) taken from multiple
+/// angles when setting up the alarm, along with their DINOv2 CLS embeddings
+/// ([referenceEmbeddings]), center-patch foreground embeddings
+/// ([centerEmbeddings]), 3x3 spatial layout embeddings ([spatialEmbeddings]),
+/// and virtual lighting/tilt augmented embeddings ([augmentedEmbeddings]).
 class AlarmScanChallenge extends AlarmChallenge {
   const AlarmScanChallenge({
     required this.id,
@@ -42,6 +42,7 @@ class AlarmScanChallenge extends AlarmChallenge {
     this.referenceImagesBase64 = const [],
     this.referenceEmbeddings = const [],
     this.centerEmbeddings = const [],
+    this.spatialEmbeddings = const [],
     this.augmentedEmbeddings = const [],
     this.virtualEnvConfig,
     this.detectedLabel,
@@ -56,6 +57,7 @@ class AlarmScanChallenge extends AlarmChallenge {
   final List<String> referenceImagesBase64;
   final List<List<double>> referenceEmbeddings;
   final List<List<double>> centerEmbeddings;
+  final List<List<double>> spatialEmbeddings;
   final List<List<double>> augmentedEmbeddings;
   final VirtualEnvironmentConfig? virtualEnvConfig;
   final String? detectedLabel;
@@ -86,10 +88,11 @@ class AlarmScanChallenge extends AlarmChallenge {
   int get shotCount => effectiveReferenceImagesBase64.length;
 
   /// Total embedding vectors stored across original angles, center cores,
-  /// and virtual lighting/environment variants.
+  /// spatial grids, and virtual lighting/tilt variants.
   int get totalEmbeddingCount =>
       referenceEmbeddings.length +
       centerEmbeddings.length +
+      spatialEmbeddings.length +
       augmentedEmbeddings.length;
 
   @override
@@ -101,6 +104,7 @@ class AlarmScanChallenge extends AlarmChallenge {
     List<String>? referenceImagesBase64,
     List<List<double>>? referenceEmbeddings,
     List<List<double>>? centerEmbeddings,
+    List<List<double>>? spatialEmbeddings,
     List<List<double>>? augmentedEmbeddings,
     VirtualEnvironmentConfig? virtualEnvConfig,
     String? cameraLens,
@@ -115,6 +119,7 @@ class AlarmScanChallenge extends AlarmChallenge {
       referenceImagesBase64: nextImages,
       referenceEmbeddings: referenceEmbeddings ?? this.referenceEmbeddings,
       centerEmbeddings: centerEmbeddings ?? this.centerEmbeddings,
+      spatialEmbeddings: spatialEmbeddings ?? this.spatialEmbeddings,
       augmentedEmbeddings: augmentedEmbeddings ?? this.augmentedEmbeddings,
       virtualEnvConfig: virtualEnvConfig ?? this.virtualEnvConfig,
       detectedLabel: detectedLabel ?? this.detectedLabel,
@@ -134,6 +139,7 @@ class AlarmScanChallenge extends AlarmChallenge {
       if (referenceEmbeddings.isNotEmpty)
         'referenceEmbeddings': referenceEmbeddings,
       if (centerEmbeddings.isNotEmpty) 'centerEmbeddings': centerEmbeddings,
+      if (spatialEmbeddings.isNotEmpty) 'spatialEmbeddings': spatialEmbeddings,
       if (augmentedEmbeddings.isNotEmpty)
         'augmentedEmbeddings': augmentedEmbeddings,
       if (virtualEnvConfig != null)
@@ -186,6 +192,7 @@ class AlarmScanChallenge extends AlarmChallenge {
       referenceImagesBase64: effectiveMulti,
       referenceEmbeddings: _parseEmbeddingList(json['referenceEmbeddings']),
       centerEmbeddings: _parseEmbeddingList(json['centerEmbeddings']),
+      spatialEmbeddings: _parseEmbeddingList(json['spatialEmbeddings']),
       augmentedEmbeddings: _parseEmbeddingList(json['augmentedEmbeddings']),
       virtualEnvConfig: envRaw is Map
           ? VirtualEnvironmentConfig.fromJson(Map<String, Object?>.from(envRaw))
@@ -207,6 +214,7 @@ class AlarmScanChallenge extends AlarmChallenge {
     effectiveReferenceImagesBase64,
     referenceEmbeddings,
     centerEmbeddings,
+    spatialEmbeddings,
     augmentedEmbeddings,
     virtualEnvConfig,
     detectedLabel,

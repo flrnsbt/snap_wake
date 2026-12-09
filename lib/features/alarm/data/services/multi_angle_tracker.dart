@@ -44,8 +44,8 @@ class MultiAngleTracker {
     this.minShotInterval = const Duration(milliseconds: 550),
     this.minTranslationShift = 2.0,
     this.minVisualDiff = 7.0,
-    this.maxNoveltySimilarity = 0.905,
-    this.minSameSceneSimilarity = 0.10,
+    this.maxNoveltySimilarity = 0.89,
+    this.minSameSceneSimilarity = 0.12,
   });
 
   final int gridSize;

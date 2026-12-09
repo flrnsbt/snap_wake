@@ -1006,6 +1006,7 @@ class _AlarmChallengesField extends StatelessWidget {
           referenceImagesBase64: picked.effectiveReferenceImagesBase64,
           referenceEmbeddings: picked.referenceEmbeddings,
           centerEmbeddings: picked.centerEmbeddings,
+          spatialEmbeddings: picked.spatialEmbeddings,
           augmentedEmbeddings: picked.augmentedEmbeddings,
           virtualEnvConfig: picked.virtualEnvConfig,
           detectedLabel: picked.detectedLabel,

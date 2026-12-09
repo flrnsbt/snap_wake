@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/ml/image_tensor.dart';
 import 'package:ai_alarm/core/ml/object_embedding_service.dart';
-import 'package:ai_alarm/core/ml/virtual_environment_augmenter.dart';
 import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/scan_reference_capture_screen.dart';
@@ -178,9 +177,16 @@ List<double> _unitBasis(int idxA, int idxB, double weightA, double weightB) {
   return vec;
 }
 
+List<double> _spatialGridWithBasis(int baseIdx) {
+  return [
+    for (var cell = 0; cell < ObjectEmbeddingService.spatialGridCellCount; cell++)
+      ..._unitBasis(baseIdx + cell, baseIdx + cell + 1, 1.0, 0.0),
+  ];
+}
+
 void main() {
   testWidgets(
-    'ScanReferenceCaptureScreen encourages multi-angle capture, lets user play with virtual lighting, and trains augmented embeddings',
+    'ScanReferenceCaptureScreen hides lighting adjusters, captures multi-angle spatial tokens, and trains silent virtual augmentations',
     (tester) async {
       final camera = _FakeCameraService();
       final embeddings = _FakeEmbeddingService();
@@ -188,14 +194,17 @@ void main() {
       final emb1 = MultiCropEmbeddings(
         window: _unitBasis(0, 1, 1.0, 0.0),
         center: _unitBasis(10, 11, 1.0, 0.0),
+        spatialGrid: _spatialGridWithBasis(20),
       );
       final emb2 = MultiCropEmbeddings(
         window: _unitBasis(0, 2, 0.6, 0.8),
         center: _unitBasis(10, 12, 0.6, 0.8),
+        spatialGrid: _spatialGridWithBasis(30),
       );
       final emb3 = MultiCropEmbeddings(
         window: _unitBasis(0, 3, 0.5, 0.866),
         center: _unitBasis(10, 13, 0.5, 0.866),
+        spatialGrid: _spatialGridWithBasis(40),
       );
       embeddings.nextMultiEmbeddings.addAll([
         emb1, // front frame 1
@@ -294,14 +303,12 @@ void main() {
 
       expect(find.text('3/3'), findsOneWidget);
       expect(camera.onFrame, isNull);
-      expect(find.text('Virtual light & environment'), findsOneWidget);
+      // Color/lighting adjusters must be hidden from the UI.
+      expect(find.text('Virtual light & environment'), findsNothing);
+      expect(find.text('Dim room'), findsNothing);
       expect(find.text('Use photo'), findsOneWidget);
 
-      // Interact with virtual lighting preset!
-      await tester.tap(find.text('Dim room'));
-      await tester.pump();
-
-      // Enter custom item name (no ImageNet label dependency).
+      // Enter custom item name and save.
       await tester.enterText(find.byType(EditableText), 'Desk mug');
       await tester.tap(find.text('Use photo'));
       await tester.pumpAndSettle();
@@ -311,8 +318,8 @@ void main() {
       expect(result!.referenceImagesBase64, hasLength(3));
       expect(result!.referenceEmbeddings, hasLength(3));
       expect(result!.centerEmbeddings, hasLength(3));
+      expect(result!.spatialEmbeddings, hasLength(3));
       expect(result!.augmentedEmbeddings, isNotEmpty);
-      expect(result!.virtualEnvConfig, VirtualEnvironmentConfig.dimMorning);
       expect(result!.name, 'Desk mug');
       expect(embeddings.tensorEmbeddingsComputed, greaterThan(0));
 
@@ -340,24 +347,20 @@ void main() {
           MultiCropEmbeddings(
             window: _unitBasis(0, (i % 10) + 1, 0.5, 0.866),
             center: _unitBasis(10, (i % 10) + 11, 0.5, 0.866),
+            spatialGrid: _spatialGridWithBasis(20 + (i % 5) * 10),
           ),
         );
       }
-      // Extra front steady frames
-      embeddings.nextMultiEmbeddings.insert(
-        0,
-        MultiCropEmbeddings(
-          window: _unitBasis(0, 1, 1.0, 0.0),
-          center: _unitBasis(10, 11, 1.0, 0.0),
-        ),
-      );
-      embeddings.nextMultiEmbeddings.insert(
-        0,
-        MultiCropEmbeddings(
-          window: _unitBasis(0, 1, 1.0, 0.0),
-          center: _unitBasis(10, 11, 1.0, 0.0),
-        ),
-      );
+      for (var j = 0; j < 2; j++) {
+        embeddings.nextMultiEmbeddings.insert(
+          0,
+          MultiCropEmbeddings(
+            window: _unitBasis(0, 1, 1.0, 0.0),
+            center: _unitBasis(10, 11, 1.0, 0.0),
+            spatialGrid: _spatialGridWithBasis(20),
+          ),
+        );
+      }
 
       AlarmScanChallenge? result;
       var fakeNow = DateTime(2026, 12, 9, 10, 0, 0);
@@ -428,22 +431,18 @@ void main() {
       await tester.tap(find.text('Done (4)'));
       await tester.pumpAndSettle();
 
-      // Expand virtual sliders and save
-      await tester.tap(find.text('Virtual light & environment'));
-      await tester.pump();
-      expect(find.text('Brightness'), findsOneWidget);
-
       await tester.tap(find.text('Save object'));
       await tester.pumpAndSettle();
 
       expect(result, isNotNull);
       expect(result!.shotCount, 4);
+      expect(result!.spatialEmbeddings, hasLength(4));
       expect(result!.augmentedEmbeddings, isNotEmpty);
     },
   );
 
   testWidgets(
-    'ScanVerificationScreen verifies label-free across multi-crop and virtual environment embeddings',
+    'ScanVerificationScreen verifies label-free using DINOv2 CLS, center, and spatial tokens',
     (tester) async {
       final camera = _FakeCameraService();
       final embeddings = _FakeEmbeddingService();
@@ -452,7 +451,7 @@ void main() {
       );
       final challenge = AlarmScanChallenge(
         id: 'scan_1',
-        name: 'Coffee mug',
+        name: 'Fireplace',
         referenceImageBase64: dummyJpg,
         referenceImagesBase64: [dummyJpg, dummyJpg],
         referenceEmbeddings: [
@@ -462,6 +461,10 @@ void main() {
         centerEmbeddings: [
           _unitBasis(10, 11, 1.0, 0.0),
           _unitBasis(10, 12, 0.6, 0.8),
+        ],
+        spatialEmbeddings: [
+          _spatialGridWithBasis(20),
+          _spatialGridWithBasis(30),
         ],
         augmentedEmbeddings: [
           _unitBasis(0, 3, 0.8, 0.6),
@@ -507,26 +510,28 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
 
       expect(find.byType(ScanOverlayFrame), findsOneWidget);
-      expect(find.text('Show: Coffee mug'), findsOneWidget);
+      expect(find.text('Show: Fireplace'), findsOneWidget);
       expect(camera.onFrame, isNotNull);
 
-      // Background matches slightly, but center foreground object is completely
-      // different -> MUST NOT verify!
+      // Different object (e.g. dark coat): CLS matches partially, but center
+      // foreground and spatial grid disagree -> MUST NOT verify!
       embeddings.liveMultiEmbedding = MultiCropEmbeddings(
         window: _unitBasis(0, 4, 0.78, 0.6258),
-        center: _unitBasis(20, 21, 1.0, 0.0),
+        center: _unitBasis(60, 61, 1.0, 0.0),
+        spatialGrid: _spatialGridWithBasis(70),
       );
       camera.onFrame!(_FakeCameraImage());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(verified, isNull);
 
-      // First matching frame (matches augmented virtual condition + center core)
+      // First matching frame (matches augmented lighting + center + spatial grid)
       // -> "Hold steady… matching".
       fakeNow = fakeNow.add(const Duration(milliseconds: 400));
       embeddings.liveMultiEmbedding = MultiCropEmbeddings(
         window: _unitBasis(0, 3, 0.8, 0.6),
         center: _unitBasis(10, 11, 0.92, 0.3919),
+        spatialGrid: _spatialGridWithBasis(20),
       );
       camera.onFrame!(_FakeCameraImage());
       await tester.pump();

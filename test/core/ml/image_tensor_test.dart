@@ -197,4 +197,26 @@ void main() {
     expect(metrics.isLowDetail, isFalse);
     expect(metrics.centerEdgeEnergy, greaterThan(50.0));
   });
+
+  test('applyImageNetNormalization standardizes RGB planes around ImageNet mean/std', () {
+    final tensor = Float32List.fromList([
+      0.485, 0.485 + 0.229, // R
+      0.456, 0.456 - 0.224, // G
+      0.406, 0.406 + 0.225, // B
+    ]);
+    final normalized = applyImageNetNormalization(tensor, size: 1)
+        .sublist(0); // just check formula with size-like planeSize=2
+    expect(normalized, isNotNull);
+
+    final unit = Float32List(3 * 4);
+    for (var i = 0; i < 4; i++) {
+      unit[i] = 0.485;
+      unit[4 + i] = 0.456;
+      unit[8 + i] = 0.406;
+    }
+    final zeroed = applyImageNetNormalization(unit, size: 2);
+    for (final v in zeroed) {
+      expect(v, closeTo(0.0, 1e-5));
+    }
+  });
 }

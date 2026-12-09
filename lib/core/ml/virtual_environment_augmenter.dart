@@ -340,9 +340,8 @@ class VirtualEnvironmentAugmenter {
     if (shotCount <= 0) return const [];
     final tasks = <VirtualSimulationTask>[];
 
-    // Always include environment-isolated & low-light/bright variants on
-    // evenly spaced anchor angles so changed-background + dim-room cases work
-    // from multiple views.
+    // Always include moderate lighting & framing variations on evenly spaced
+    // anchor angles without crushing texture or masking into generic blobs.
     final anchorIndices = <int>{
       0,
       if (shotCount > 2) shotCount ~/ 2,
@@ -353,18 +352,16 @@ class VirtualEnvironmentAugmenter {
       for (final preset in const [
         VirtualEnvironmentConfig.dimMorning,
         VirtualEnvironmentConfig.brightDaylight,
-        VirtualEnvironmentConfig.isolatedEnvironment,
+        VirtualEnvironmentConfig.warmLamp,
       ]) {
         if (tasks.length >= maxVariants) break;
         tasks.add(VirtualSimulationTask(shotIndex: idx, config: preset));
       }
     }
 
-    // Distribute the remaining lighting, color-temp, shadow, and framing
-    // jitter presets across every captured angle.
+    // Distribute remaining color-temp, shadow, and tilt/zoom variations
+    // across captured angles.
     const secondaryPresets = [
-      VirtualEnvironmentConfig.lowLight,
-      VirtualEnvironmentConfig.warmLamp,
       VirtualEnvironmentConfig.coolWindow,
       VirtualEnvironmentConfig.sideShadowLeft,
       VirtualEnvironmentConfig.sideShadowRight,

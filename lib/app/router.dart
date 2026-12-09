@@ -8,8 +8,6 @@ import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_edit_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/alarm_overview_screen.dart';
-import 'package:ai_alarm/features/camera/camera_feature.dart'
-    deferred as camera_feature;
 import 'package:ai_alarm/features/ringtone/presentation/pages/ringtone_settings_screen.dart';
 import 'package:ai_alarm/features/ringtone/presentation/pages/vibration_settings_screen.dart';
 import 'package:ai_alarm/features/settings/presentation/pages/settings_screen.dart';
@@ -41,16 +39,6 @@ GoRouter generateRouterConfig({
         path: '/vibrations',
         pageBuilder: (context, state) =>
             appPage(const VibrationSettingsScreen(), key: state.pageKey),
-      ),
-      GoRoute(
-        path: '/camera',
-        pageBuilder: (context, state) => appPage(
-          DeferredWidget(
-            loader: camera_feature.loadLibrary,
-            builder: (_) => camera_feature.CameraScreen(),
-          ),
-          key: state.pageKey,
-        ),
       ),
       GoRoute(
         path: '/ringing/:alarmUID',

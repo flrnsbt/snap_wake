@@ -7,23 +7,28 @@ import 'package:camera/camera.dart' show CameraImage;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 
-/// Multi-crop embeddings extracted from a single camera frame or photo.
+/// Multi-token embeddings extracted in a single DINOv2-Small pass.
+///
+/// One forward pass outputs `[1, 257, 384]`:
+/// - Token `0` (`CLS`) -> [window] (`384`-dim global object appearance)
+/// - Inner `8x8` patch tokens -> [center] (`384`-dim foreground core)
+/// - Inner `12x12` patches pooled `3x3` -> [spatialGrid] (`9 * 384` layout)
 class MultiCropEmbeddings {
   const MultiCropEmbeddings({
     required this.window,
     required this.center,
+    this.spatialGrid = const [],
     this.normalizedWindow,
+    this.normalizedCenter,
+    this.normalizedSpatialGrid,
   });
 
-  /// Embedding of the object scan window (`~0.68` of frame shortest side).
   final List<double> window;
-
-  /// Embedding of the tight inner core (`~0.49` of frame shortest side) to
-  /// isolate the object from changing backgrounds.
   final List<double> center;
-
-  /// Optional exposure/white-balance normalized embedding for dim/harsh frames.
+  final List<double> spatialGrid;
   final List<double>? normalizedWindow;
+  final List<double>? normalizedCenter;
+  final List<double>? normalizedSpatialGrid;
 }
 
 /// Detailed match breakdown returned by [ObjectEmbeddingService.scoreMatch].
@@ -32,25 +37,22 @@ class RecognitionMatchResult {
     required this.score,
     required this.windowSimilarity,
     required this.centerSimilarity,
-    required this.topKConsensus,
+    required this.spatialSimilarity,
   });
 
   final double score;
   final double windowSimilarity;
   final double centerSimilarity;
-  final double topKConsensus;
+  final double spatialSimilarity;
 }
 
-/// Extracts 576-dim instance-level embeddings from MobileNetV3-Small via
-/// ONNX Runtime for object matching (e.g. alarm scan challenges).
+/// Extracts 384-dim DINOv2-Small instance + spatial patch embeddings via
+/// ONNX Runtime for accurate object recognition across angles and lighting.
 ///
-/// Unlike [ImageClassifierService] this model has no classification head:
-/// it outputs the backbone's pooled feature vector, L2-normalized, so that
-/// cosine similarity between embeddings measures visual similarity.
-///
-/// Input `image_tensor`: [1, 3, 224, 224] RGB float32 in [0, 1]
-/// (center-crop, resize, NCHW — see [imageToNchwTensor]).
-/// Output `embedding`: [1, 576] float32.
+/// Input `pixel_values`: `[1, 3, 224, 224]` RGB float32 standardized with
+/// ImageNet mean/std (`[0.485, 0.456, 0.406]` / `[0.229, 0.224, 0.225]`).
+/// Output `last_hidden_state`: `[1, 257, 384]` float32 (`1` CLS + `16x16`
+/// spatial patch tokens).
 class ObjectEmbeddingService {
   ObjectEmbeddingService({
     OnnxRuntime? onnxRuntime,
@@ -59,27 +61,29 @@ class ObjectEmbeddingService {
     this.inputSize = defaultInputSize,
   }) : _ort = onnxRuntime ?? OnnxRuntime();
 
-  static const defaultModelAsset =
-      'assets/models/mobilenetv3_small_embedding.onnx';
-  static const defaultOutputName = 'embedding';
+  static const defaultModelAsset = 'assets/models/dinov2_small_quantized.onnx';
+  static const defaultOutputName = 'last_hidden_state';
   static const defaultInputSize = 224;
-  static const embeddingSize = 576;
+  static const embeddingSize = 384;
+  static const patchGridSide = 16;
+  static const spatialGridSide = 3;
+  static const spatialGridCellCount = spatialGridSide * spatialGridSide;
+  static const spatialGridLength = spatialGridCellCount * embeddingSize;
 
   /// Fraction of the shortest frame side matching the live [ScanOverlayFrame]
-  /// object box (`0.66` overlay + tiny margin).
+  /// object box (`0.66` overlay + small margin).
   static const double liveWindowCropFraction = 0.68;
 
-  /// Tight inner core crop inside the scan window to verify the foreground
-  /// object itself rather than surrounding background.
+  /// Tight inner core crop ratio kept as a constant for compatibility.
   static const double liveCenterCropFraction = 0.49;
 
   /// Reference photos saved by registration are pre-cropped to `0.72` of the
-  /// frame shortest side, so `0.94` maps to `~0.68` and `0.68` maps to `~0.49`.
+  /// frame shortest side, so `0.94` maps to `~0.68`.
   static const double referenceSavedCropFraction = 0.72;
   static const double referenceWindowInSavedCrop = 0.94;
   static const double referenceCenterInSavedCrop = 0.68;
 
-  static const _inputName = 'image_tensor';
+  static const _inputName = 'pixel_values';
 
   final OnnxRuntime _ort;
   final String modelAsset;
@@ -108,27 +112,38 @@ class ObjectEmbeddingService {
     );
   }
 
-  /// Embedding for an encoded reference/enrollment photo.
+  /// Rounds embedding floats to 4 decimal places to keep persisted JSON compact
+  /// with negligible cosine similarity loss (< 1e-4).
+  static List<double> compactEmbedding(List<double> values) {
+    return [for (final v in values) (v * 10000.0).round() / 10000.0];
+  }
+
+  /// CLS embedding for an encoded reference/enrollment photo.
   Future<List<double>> extractEmbedding(
     Uint8List imageBytes, {
     double cropFraction = 1.0,
-  }) {
-    return _enqueue(() {
-      final input = imageToNchwTensor(
-        imageBytes,
-        size: inputSize,
-        cropFraction: cropFraction,
-      );
-      return _runTensor(input);
-    });
+  }) async {
+    final multi = await extractImageMultiCropEmbeddings(
+      imageBytes,
+      windowCropFraction: cropFraction,
+    );
+    return multi.window;
   }
 
-  /// Embedding for a pre-built NCHW float32 tensor in `[0, 1]`.
-  Future<List<double>> extractTensorEmbedding(Float32List tensor) {
-    return _enqueue(() => _runTensor(tensor));
+  /// CLS embedding for a pre-built ImageNet-normalized NCHW float32 tensor.
+  Future<List<double>> extractTensorEmbedding(Float32List tensor) async {
+    final multi = await _enqueue(() => _runTensorMultiToken(tensor));
+    return multi.window;
   }
 
-  /// Embedding for a live [CameraImage] frame.
+  /// Multi-token embeddings for a pre-built ImageNet-normalized NCHW tensor.
+  Future<MultiCropEmbeddings> extractTensorMultiTokenEmbeddings(
+    Float32List tensor,
+  ) {
+    return _enqueue(() => _runTensorMultiToken(tensor));
+  }
+
+  /// CLS embedding for a live [CameraImage] frame.
   Future<List<double>> extractCameraImageEmbedding(
     CameraImage image, {
     int rotationDegrees = 0,
@@ -141,22 +156,21 @@ class ObjectEmbeddingService {
     return extractSnapshotEmbedding(snapshot, cropFraction: cropFraction);
   }
 
-  /// Embedding for an owned [CameraFrameSnapshot].
+  /// CLS embedding for an owned [CameraFrameSnapshot].
   Future<List<double>> extractSnapshotEmbedding(
     CameraFrameSnapshot snapshot, {
     double cropFraction = 1.0,
-  }) {
-    return _enqueue(() {
-      final input = snapshot.toNchwTensor(
-        size: inputSize,
-        cropFraction: cropFraction,
-      );
-      return _runTensor(input);
-    });
+  }) async {
+    final multi = await extractSnapshotMultiCropEmbeddings(
+      snapshot,
+      windowCropFraction: cropFraction,
+    );
+    return multi.window;
   }
 
-  /// Extracts window, tight center-core, and optional exposure-normalized
-  /// embeddings for an owned [CameraFrameSnapshot].
+  /// Extracts CLS, center-patch, and 3x3 spatial-grid embeddings in one pass
+  /// from an owned [CameraFrameSnapshot], with optional exposure normalization
+  /// for dim/low-contrast frames.
   Future<MultiCropEmbeddings> extractSnapshotMultiCropEmbeddings(
     CameraFrameSnapshot snapshot, {
     double windowCropFraction = liveWindowCropFraction,
@@ -164,34 +178,32 @@ class ObjectEmbeddingService {
     bool includeNormalized = false,
   }) {
     return _enqueue(() async {
-      final windowTensor = snapshot.toNchwTensor(
+      final raw01 = snapshot.toNchwTensor(
         size: inputSize,
         cropFraction: windowCropFraction,
       );
-      final centerTensor = snapshot.toNchwTensor(
-        size: inputSize,
-        cropFraction: centerCropFraction,
+      final primary = await _runTensorMultiToken(
+        applyImageNetNormalization(raw01, size: inputSize),
       );
-      final windowEmb = await _runTensor(windowTensor);
-      final centerEmb = await _runTensor(centerTensor);
-      List<double>? normEmb;
-      if (includeNormalized) {
-        final normTensor = autoNormalizeNchwTensor(
-          windowTensor,
-          size: inputSize,
-        );
-        normEmb = await _runTensor(normTensor);
-      }
+      if (!includeNormalized) return primary;
+
+      final norm01 = autoNormalizeNchwTensor(raw01, size: inputSize);
+      final normalized = await _runTensorMultiToken(
+        applyImageNetNormalization(norm01, size: inputSize),
+      );
       return MultiCropEmbeddings(
-        window: windowEmb,
-        center: centerEmb,
-        normalizedWindow: normEmb,
+        window: primary.window,
+        center: primary.center,
+        spatialGrid: primary.spatialGrid,
+        normalizedWindow: normalized.window,
+        normalizedCenter: normalized.center,
+        normalizedSpatialGrid: normalized.spatialGrid,
       );
     });
   }
 
-  /// Extracts window, tight center-core, and optional exposure-normalized
-  /// embeddings for encoded image bytes.
+  /// Extracts CLS, center-patch, and 3x3 spatial-grid embeddings in one pass
+  /// from encoded image bytes.
   Future<MultiCropEmbeddings> extractImageMultiCropEmbeddings(
     Uint8List imageBytes, {
     double windowCropFraction = liveWindowCropFraction,
@@ -199,30 +211,27 @@ class ObjectEmbeddingService {
     bool includeNormalized = false,
   }) {
     return _enqueue(() async {
-      final windowTensor = imageToNchwTensor(
+      final raw01 = imageToNchwTensor(
         imageBytes,
         size: inputSize,
         cropFraction: windowCropFraction,
       );
-      final centerTensor = imageToNchwTensor(
-        imageBytes,
-        size: inputSize,
-        cropFraction: centerCropFraction,
+      final primary = await _runTensorMultiToken(
+        applyImageNetNormalization(raw01, size: inputSize),
       );
-      final windowEmb = await _runTensor(windowTensor);
-      final centerEmb = await _runTensor(centerTensor);
-      List<double>? normEmb;
-      if (includeNormalized) {
-        final normTensor = autoNormalizeNchwTensor(
-          windowTensor,
-          size: inputSize,
-        );
-        normEmb = await _runTensor(normTensor);
-      }
+      if (!includeNormalized) return primary;
+
+      final norm01 = autoNormalizeNchwTensor(raw01, size: inputSize);
+      final normalized = await _runTensorMultiToken(
+        applyImageNetNormalization(norm01, size: inputSize),
+      );
       return MultiCropEmbeddings(
-        window: windowEmb,
-        center: centerEmb,
-        normalizedWindow: normEmb,
+        window: primary.window,
+        center: primary.center,
+        spatialGrid: primary.spatialGrid,
+        normalizedWindow: normalized.window,
+        normalizedCenter: normalized.center,
+        normalizedSpatialGrid: normalized.spatialGrid,
       );
     });
   }
@@ -240,9 +249,10 @@ class ObjectEmbeddingService {
         liveImageBytes,
         size: inputSize,
         cropFraction: cropFraction,
+        normalizeImageNet: true,
       );
-      final live = await _runTensor(input);
-      return maxSimilarityForEmbedding(live, referenceEmbeddings);
+      final live = await _runTensorMultiToken(input);
+      return maxSimilarityForEmbedding(live.window, referenceEmbeddings);
     });
   }
 
@@ -263,9 +273,10 @@ class ObjectEmbeddingService {
       final input = snapshot.toNchwTensor(
         size: inputSize,
         cropFraction: cropFraction,
+        normalizeImageNet: true,
       );
-      final live = await _runTensor(input);
-      return maxSimilarityForEmbedding(live, referenceEmbeddings);
+      final live = await _runTensorMultiToken(input);
+      return maxSimilarityForEmbedding(live.window, referenceEmbeddings);
     });
   }
 
@@ -276,103 +287,184 @@ class ObjectEmbeddingService {
   ) {
     var best = 0.0;
     for (final reference in referenceEmbeddings) {
+      if (reference.length != embedding.length) continue;
       final similarity = cosineSimilarity(embedding, reference);
       if (similarity > best) best = similarity;
     }
     return best;
   }
 
-  /// Computes a label-free multi-crop + virtual-bank recognition score.
+  /// Shift-tolerant 3x3 spatial patch similarity: each cell `(r, c)` in [a]
+  /// compares against the best matching cell within `+-1` grid offset in [b].
   ///
-  /// When [centerBank] is empty (legacy challenges without center embeddings),
-  /// falls back cleanly to max window similarity. When [centerBank] is present,
-  /// requires foreground center-core agreement so a different object in front
-  /// of the same background cannot trigger a false match, while a moved/re-lit
-  /// original object passes reliably.
+  /// Tolerates slight hand framing shifts and tilts while rejecting objects
+  /// whose local spatial textures/layouts do not match (e.g. fireplace vs coat).
+  static double shiftTolerantSpatialScore(List<double> a, List<double> b) {
+    if (a.length != spatialGridLength || b.length != spatialGridLength) {
+      return 0.0;
+    }
+
+    var total = 0.0;
+    for (var r = 0; r < spatialGridSide; r++) {
+      for (var c = 0; c < spatialGridSide; c++) {
+        final aBase = (r * spatialGridSide + c) * embeddingSize;
+        var best = -1.0;
+        final rMin = math.max(0, r - 1);
+        final rMax = math.min(spatialGridSide - 1, r + 1);
+        final cMin = math.max(0, c - 1);
+        final cMax = math.min(spatialGridSide - 1, c + 1);
+
+        for (var nr = rMin; nr <= rMax; nr++) {
+          for (var nc = cMin; nc <= cMax; nc++) {
+            final bBase = (nr * spatialGridSide + nc) * embeddingSize;
+            var dot = 0.0;
+            for (var k = 0; k < embeddingSize; k++) {
+              dot += a[aBase + k] * b[bBase + k];
+            }
+            if (dot > best) best = dot;
+          }
+        }
+        total += best;
+      }
+    }
+    return (total / spatialGridCellCount).clamp(0.0, 1.0);
+  }
+
+  /// Evaluates a live frame against the registered multi-angle DINOv2 banks.
+  ///
+  /// Couples each registered angle's CLS token, inner `8x8` center-patch token,
+  /// and shift-tolerant `3x3` spatial layout grid so both global semantics and
+  /// local foreground structure must agree.
   static RecognitionMatchResult scoreMatch({
     required MultiCropEmbeddings live,
     required List<List<double>> windowBank,
     List<List<double>> centerBank = const [],
+    List<List<double>> spatialBank = const [],
     List<List<double>> augmentedBank = const [],
-    double minCenterFloor = 0.50,
+    double minCenterFloor = 0.48,
+    double minSpatialFloor = 0.48,
   }) {
-    final fullWindowBank = <List<double>>[...windowBank, ...augmentedBank];
-    if (fullWindowBank.isEmpty) {
+    if (windowBank.isEmpty && augmentedBank.isEmpty) {
       return const RecognitionMatchResult(
         score: 0.0,
         windowSimilarity: 0.0,
         centerSimilarity: 0.0,
-        topKConsensus: 0.0,
+        spatialSimilarity: 0.0,
       );
     }
 
-    final windowSims = <double>[
-      for (final ref in fullWindowBank) cosineSimilarity(live.window, ref),
-    ];
+    var bestScore = 0.0;
+    var bestCls = 0.0;
+    var bestCenter = 0.0;
+    var bestSpatial = 0.0;
 
-    var rawWindowMax = 0.0;
-    for (final s in windowSims) {
-      if (s > rawWindowMax) rawWindowMax = s;
+    final hasCenterBank = centerBank.isNotEmpty;
+    final hasLiveSpatial = live.spatialGrid.length == spatialGridLength;
+    final hasSpatialBank = spatialBank.isNotEmpty && hasLiveSpatial;
+
+    for (var i = 0; i < windowBank.length; i++) {
+      final refCls = windowBank[i];
+      if (refCls.length != live.window.length) continue;
+
+      var clsSim = cosineSimilarity(live.window, refCls);
+      if (live.normalizedWindow != null &&
+          live.normalizedWindow!.length == refCls.length) {
+        final normCls = cosineSimilarity(live.normalizedWindow!, refCls);
+        if (normCls * 0.97 > clsSim) clsSim = normCls * 0.97;
+      }
+
+      var ctrSim = clsSim;
+      if (hasCenterBank && i < centerBank.length &&
+          centerBank[i].length == live.center.length) {
+        ctrSim = cosineSimilarity(live.center, centerBank[i]);
+        if (live.normalizedCenter != null &&
+            live.normalizedCenter!.length == centerBank[i].length) {
+          final normCtr = cosineSimilarity(
+            live.normalizedCenter!,
+            centerBank[i],
+          );
+          if (normCtr * 0.97 > ctrSim) ctrSim = normCtr * 0.97;
+        }
+      }
+
+      var gridSim = ctrSim;
+      final angleHasSpatial =
+          hasSpatialBank &&
+          i < spatialBank.length &&
+          spatialBank[i].length == spatialGridLength;
+      if (angleHasSpatial) {
+        gridSim = shiftTolerantSpatialScore(live.spatialGrid, spatialBank[i]);
+        if (live.normalizedSpatialGrid != null &&
+            live.normalizedSpatialGrid!.length == spatialGridLength) {
+          final normGrid = shiftTolerantSpatialScore(
+            live.normalizedSpatialGrid!,
+            spatialBank[i],
+          );
+          if (normGrid * 0.97 > gridSim) gridSim = normGrid * 0.97;
+        }
+      }
+
+      double angleScore;
+      if (hasCenterBank && ctrSim < minCenterFloor) {
+        angleScore = math.min(clsSim, ctrSim);
+      } else if (angleHasSpatial && gridSim < minSpatialFloor) {
+        angleScore = math.min(clsSim, gridSim);
+      } else if (angleHasSpatial) {
+        angleScore = 0.25 * clsSim + 0.40 * ctrSim + 0.35 * gridSim;
+      } else if (hasCenterBank) {
+        angleScore = 0.45 * clsSim + 0.55 * ctrSim;
+      } else {
+        angleScore = clsSim;
+      }
+
+      if (angleScore > bestScore) {
+        bestScore = angleScore;
+        bestCls = clsSim;
+        bestCenter = ctrSim;
+        bestSpatial = gridSim;
+      } else {
+        if (clsSim > bestCls) bestCls = clsSim;
+        if (ctrSim > bestCenter) bestCenter = ctrSim;
+        if (gridSim > bestSpatial) bestSpatial = gridSim;
+      }
     }
 
-    var normWindowMax = 0.0;
-    if (live.normalizedWindow != null) {
-      normWindowMax = maxSimilarityForEmbedding(
-        live.normalizedWindow!,
-        fullWindowBank,
-      );
+    // Virtual lighting/tilt bank only boosts when real center/spatial foreground
+    // already clears the floor, preventing synthetic variants from matching
+    // unrelated objects.
+    if (augmentedBank.isNotEmpty) {
+      final augCls = maxSimilarityForEmbedding(live.window, augmentedBank);
+      final normAugCls = live.normalizedWindow != null
+          ? maxSimilarityForEmbedding(live.normalizedWindow!, augmentedBank)
+          : 0.0;
+      final effectiveAugCls = math.max(augCls, normAugCls * 0.97) * 0.96;
+
+      if (windowBank.isEmpty) {
+        bestScore = math.max(bestScore, effectiveAugCls);
+        bestCls = math.max(bestCls, effectiveAugCls);
+      } else if ((!hasCenterBank || bestCenter >= minCenterFloor) &&
+          (!hasSpatialBank || bestSpatial >= minSpatialFloor * 0.94)) {
+        final augBlended = hasSpatialBank
+            ? (0.25 * effectiveAugCls + 0.40 * bestCenter + 0.35 * bestSpatial)
+            : (hasCenterBank
+                  ? (0.45 * effectiveAugCls + 0.55 * bestCenter)
+                  : effectiveAugCls);
+        if (augBlended > bestScore) {
+          bestScore = augBlended;
+          bestCls = math.max(bestCls, effectiveAugCls);
+        }
+      }
     }
-
-    // Lighting-normalized view uses a slight 0.97 calibration factor so well-lit
-    // exact views still dominate while dim/tinted frames get a strong recovery.
-    final windowSim = math.max(rawWindowMax, normWindowMax * 0.97);
-
-    final sortedSims = [...windowSims]..sort((a, b) => b.compareTo(a));
-    final k = math.min(3, sortedSims.length);
-    var topSum = 0.0;
-    for (var i = 0; i < k; i++) {
-      topSum += sortedSims[i];
-    }
-    final topK = k == 0 ? 0.0 : topSum / k;
-
-    if (centerBank.isEmpty) {
-      return RecognitionMatchResult(
-        score: windowSim,
-        windowSimilarity: windowSim,
-        centerSimilarity: windowSim,
-        topKConsensus: topK,
-      );
-    }
-
-    final centerSim = maxSimilarityForEmbedding(live.center, centerBank);
-
-    // Reject if the foreground core disagrees strongly even if outer room
-    // background matches.
-    if (centerSim < minCenterFloor) {
-      return RecognitionMatchResult(
-        score: math.min(windowSim, centerSim * 1.1),
-        windowSimilarity: windowSim,
-        centerSimilarity: centerSim,
-        topKConsensus: topK,
-      );
-    }
-
-    final blended = 0.50 * windowSim + 0.35 * centerSim + 0.15 * topK;
-    // When the center foreground matches strongly (e.g. item moved to a new
-    // table/room), boost center weighting so changed surroundings don't hurt.
-    final envInvariantScore = centerSim >= 0.74 && windowSim >= 0.58
-        ? math.max(blended, 0.40 * windowSim + 0.60 * centerSim)
-        : blended;
 
     return RecognitionMatchResult(
-      score: envInvariantScore.clamp(0.0, 1.0),
-      windowSimilarity: windowSim,
-      centerSimilarity: centerSim,
-      topKConsensus: topK,
+      score: bestScore.clamp(0.0, 1.0),
+      windowSimilarity: bestCls.clamp(0.0, 1.0),
+      centerSimilarity: bestCenter.clamp(0.0, 1.0),
+      spatialSimilarity: bestSpatial.clamp(0.0, 1.0),
     );
   }
 
-  Future<List<double>> _runTensor(Float32List input) async {
+  Future<MultiCropEmbeddings> _runTensorMultiToken(Float32List input) async {
     final session = _session;
     if (session == null) {
       throw StateError('ObjectEmbeddingService is not initialized.');
@@ -393,17 +485,80 @@ class ObjectEmbeddingService {
     }
 
     try {
-      final embeddingTensor = outputs[outputName];
-      if (embeddingTensor == null) {
+      final hiddenTensor = outputs[outputName];
+      if (hiddenTensor == null) {
         throw StateError('Model output "$outputName" not found.');
       }
-      final values = await embeddingTensor.asFlattenedList();
-      return _l2Normalize(values);
+      final flat = await hiddenTensor.asFlattenedList();
+      return _parseDinov2Tokens(flat);
     } finally {
       for (final tensor in outputs.values) {
         await tensor.dispose();
       }
     }
+  }
+
+  MultiCropEmbeddings _parseDinov2Tokens(List<dynamic> flatValues) {
+    const patchCount = patchGridSide * patchGridSide; // 256
+    const minTokens = 1 + patchCount; // 257 (CLS + 256 patches)
+    final tokenCount = flatValues.length ~/ embeddingSize;
+
+    // Also support legacy/custom 1D 384-dim output if ever injected.
+    if (flatValues.length == embeddingSize) {
+      final vec = _l2NormalizeSlice(flatValues, 0, embeddingSize);
+      return MultiCropEmbeddings(window: vec, center: vec);
+    }
+    if (tokenCount < minTokens || flatValues.length % embeddingSize != 0) {
+      throw StateError(
+        'Expected at least $minTokens x $embeddingSize tokens, '
+        'got ${flatValues.length} floats.',
+      );
+    }
+
+    // Token 0 is CLS; spatial patches are always the final 256 tokens
+    // (handles both plain DINOv2 [257] and DINOv2-with-registers [261]).
+    final cls = _l2NormalizeSlice(flatValues, 0, embeddingSize);
+    final patchStartToken = tokenCount - patchCount;
+
+    // 1. Center foreground vector: average of inner 8x8 patches (rows/cols 4..11).
+    final centerAccum = List<double>.filled(embeddingSize, 0.0);
+    for (var r = 4; r < 12; r++) {
+      for (var c = 4; c < 12; c++) {
+        final tokenOffset =
+            (patchStartToken + r * patchGridSide + c) * embeddingSize;
+        for (var k = 0; k < embeddingSize; k++) {
+          centerAccum[k] += (flatValues[tokenOffset + k] as num).toDouble();
+        }
+      }
+    }
+    final center = _l2NormalizeDoubles(centerAccum);
+
+    // 2. 3x3 spatial layout grid over center 12x12 patches (rows/cols 2..13,
+    // 4x4 patches averaged per cell).
+    final spatialGrid = <double>[];
+    for (var gr = 0; gr < spatialGridSide; gr++) {
+      for (var gc = 0; gc < spatialGridSide; gc++) {
+        final cellAccum = List<double>.filled(embeddingSize, 0.0);
+        final r0 = 2 + gr * 4;
+        final c0 = 2 + gc * 4;
+        for (var r = r0; r < r0 + 4; r++) {
+          for (var c = c0; c < c0 + 4; c++) {
+            final tokenOffset =
+                (patchStartToken + r * patchGridSide + c) * embeddingSize;
+            for (var k = 0; k < embeddingSize; k++) {
+              cellAccum[k] += (flatValues[tokenOffset + k] as num).toDouble();
+            }
+          }
+        }
+        spatialGrid.addAll(_l2NormalizeDoubles(cellAccum));
+      }
+    }
+
+    return MultiCropEmbeddings(
+      window: cls,
+      center: center,
+      spatialGrid: spatialGrid,
+    );
   }
 
   /// Serializes inference calls so the ONNX session is never hit
@@ -414,23 +569,28 @@ class ObjectEmbeddingService {
     return run;
   }
 
-  List<double> _l2Normalize(List<dynamic> values) {
-    if (values.length != embeddingSize) {
-      throw StateError(
-        'Expected $embeddingSize-dim embedding, got ${values.length}.',
-      );
-    }
-
+  List<double> _l2NormalizeSlice(List<dynamic> values, int start, int length) {
     var sumSquares = 0.0;
-    for (final value in values) {
-      final v = (value as num).toDouble();
+    for (var i = 0; i < length; i++) {
+      final v = (values[start + i] as num).toDouble();
       sumSquares += v * v;
     }
-
     final norm = math.sqrt(sumSquares);
-    if (norm == 0) return List<double>.filled(embeddingSize, 0);
+    if (norm == 0) return List<double>.filled(length, 0.0);
+    return [
+      for (var i = 0; i < length; i++)
+        (values[start + i] as num).toDouble() / norm,
+    ];
+  }
 
-    return [for (final value in values) (value as num).toDouble() / norm];
+  List<double> _l2NormalizeDoubles(List<double> values) {
+    var sumSquares = 0.0;
+    for (final v in values) {
+      sumSquares += v * v;
+    }
+    final norm = math.sqrt(sumSquares);
+    if (norm == 0) return List<double>.filled(values.length, 0.0);
+    return [for (final v in values) v / norm];
   }
 
   /// Cosine similarity in [-1, 1]. Both vectors must have length
