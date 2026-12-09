@@ -236,5 +236,20 @@
   "challengePickObjectDescription": "Reuse a registered item or scan a new one with the camera.",
   "challengeScanNewObject": "Scan new object",
   "challengeScanNewObjectHint": "Capture multiple angles with the camera",
-  "challengeRegisteredObjectsLabel": "Registered objects"
+  "challengeRegisteredObjectsLabel": "Registered objects",
+  "alarmRingingTitle": "Alarm ringing",
+  "alarmRingingScanPrompt": "Scan your registered object to stop the alarm.",
+  "alarmRingingStartScan": "Scan object to stop",
+  "alarmRingingDismiss": "Dismiss alarm",
+  "alarmRingingChallengeStep": "Challenge {current} of {total}",
+  "@alarmRingingChallengeStep": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
 }

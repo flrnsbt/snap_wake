@@ -1116,6 +1116,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Registered objects'**
   String get challengeRegisteredObjectsLabel;
+
+  /// No description provided for @alarmRingingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm ringing'**
+  String get alarmRingingTitle;
+
+  /// No description provided for @alarmRingingScanPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan your registered object to stop the alarm.'**
+  String get alarmRingingScanPrompt;
+
+  /// No description provided for @alarmRingingStartScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan object to stop'**
+  String get alarmRingingStartScan;
+
+  /// No description provided for @alarmRingingDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss alarm'**
+  String get alarmRingingDismiss;
+
+  /// No description provided for @alarmRingingChallengeStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Challenge {current} of {total}'**
+  String alarmRingingChallengeStep(int current, int total);
 }
 
 class _AppLocalizationsDelegate

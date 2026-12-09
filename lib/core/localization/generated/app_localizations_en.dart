@@ -591,4 +591,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get challengeRegisteredObjectsLabel => 'Registered objects';
+
+  @override
+  String get alarmRingingTitle => 'Alarm ringing';
+
+  @override
+  String get alarmRingingScanPrompt =>
+      'Scan your registered object to stop the alarm.';
+
+  @override
+  String get alarmRingingStartScan => 'Scan object to stop';
+
+  @override
+  String get alarmRingingDismiss => 'Dismiss alarm';
+
+  @override
+  String alarmRingingChallengeStep(int current, int total) {
+    return 'Challenge $current of $total';
+  }
 }

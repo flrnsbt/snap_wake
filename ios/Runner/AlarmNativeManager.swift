@@ -1,0 +1,719 @@
+import AVFoundation
+import Flutter
+import Foundation
+import UIKit
+import UserNotifications
+
+final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificationCenterDelegate {
+    static let shared = AlarmNativeManager()
+
+    private static let alarmChannelName = "top.floriansabate.snapwake/alarm"
+    private static let alarmEventsChannelName = "top.floriansabate.snapwake/alarm_events"
+    private static let permissionsChannelName = "top.floriansabate.snapwake/permissions"
+
+    private static let scheduledAlarmsKey = "snapwake_scheduled_alarms_v1"
+    private static let activeRingingAlarmKey = "snapwake_active_ringing_alarm_v1"
+
+    private static let categoryDefault = "SNAPWAKE_ALARM"
+    private static let categoryScan = "SNAPWAKE_ALARM_SCAN"
+    private static let actionOpenScan = "SNAPWAKE_OPEN_SCAN"
+
+    private var eventSink: FlutterEventSink?
+    private var pendingEvent: [String: Any?]?
+    private var audioPlayer: AVAudioPlayer?
+    private var activeAlarmId: String?
+    private var configuredMessengers = false
+
+    private override init() {
+        super.init()
+        registerAudioSessionNotifications()
+    }
+
+    func registerNotifications() {
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+
+        let openAction = UNNotificationAction(
+            identifier: Self.actionOpenScan,
+            title: "Scan Object",
+            options: [.foreground]
+        )
+
+        let scanCategory = UNNotificationCategory(
+            identifier: Self.categoryScan,
+            actions: [openAction],
+            intentIdentifiers: [],
+            options: [.customDismissAction]
+        )
+
+        let defaultCategory = UNNotificationCategory(
+            identifier: Self.categoryDefault,
+            actions: [],
+            intentIdentifiers: [],
+            options: [.customDismissAction]
+        )
+
+        center.setNotificationCategories([scanCategory, defaultCategory])
+    }
+
+    func configureChannels(messenger: FlutterBinaryMessenger) {
+        if configuredMessengers {
+            return
+        }
+        configuredMessengers = true
+        registerNotifications()
+
+        let alarmChannel = FlutterMethodChannel(
+            name: Self.alarmChannelName,
+            binaryMessenger: messenger
+        )
+        alarmChannel.setMethodCallHandler { [weak self] call, result in
+            self?.handleAlarmCall(call, result: result)
+        }
+
+        let eventChannel = FlutterEventChannel(
+            name: Self.alarmEventsChannelName,
+            binaryMessenger: messenger
+        )
+        eventChannel.setStreamHandler(self)
+
+        let permissionsChannel = FlutterMethodChannel(
+            name: Self.permissionsChannelName,
+            binaryMessenger: messenger
+        )
+        permissionsChannel.setMethodCallHandler { [weak self] call, result in
+            self?.handlePermissionCall(call, result: result)
+        }
+    }
+
+    // MARK: - FlutterStreamHandler
+
+    func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+        eventSink = events
+        if let pending = pendingEvent {
+            pendingEvent = nil
+            events(pending)
+        }
+        return nil
+    }
+
+    func onCancel(withArguments arguments: Any?) -> FlutterError? {
+        eventSink = nil
+        return nil
+    }
+
+    private func emitEvent(_ payload: [String: Any?]) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            if let sink = self.eventSink {
+                sink(payload)
+            } else {
+                self.pendingEvent = payload
+            }
+        }
+    }
+
+    // MARK: - Alarm Channel Handlers
+
+    private func handleAlarmCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+        switch call.method {
+        case "scheduleAlarm":
+            guard let args = call.arguments as? [String: Any],
+                  let alarmId = args["alarmId"] as? String,
+                  !alarmId.isEmpty else {
+                result(FlutterError(code: "INVALID_ARGS", message: "Missing alarm payload", details: nil))
+                return
+            }
+            scheduleAlarm(args: args) { success in
+                result(success)
+            }
+
+        case "cancelAlarm":
+            let args = call.arguments as? [String: Any]
+            let alarmId = args?["alarmId"] as? String ?? ""
+            guard !alarmId.isEmpty else {
+                result(false)
+                return
+            }
+            cancelAlarm(alarmId: alarmId)
+            result(true)
+
+        case "startRingingAudio":
+            let args = call.arguments as? [String: Any]
+            let alarmId = args?["alarmId"] as? String ?? ""
+            guard !alarmId.isEmpty else {
+                result(false)
+                return
+            }
+            let soundId = args?["soundId"] as? String
+            var record = loadActiveRingingAlarm()
+                ?? loadScheduledAlarm(alarmId: alarmId)
+                ?? [
+                    "alarmId": alarmId,
+                    "challengeType": NSNull(),
+                    "targetObjectId": NSNull(),
+                    "soundId": soundId ?? NSNull(),
+                    "triggerAtMillis": Int64(Date().timeIntervalSince1970 * 1000.0),
+                ]
+            if let soundId = soundId {
+                record["soundId"] = soundId
+            }
+            saveActiveRingingAlarm(record)
+            let started = startLoopingAudio(alarmId: alarmId, soundId: soundId ?? (record["soundId"] as? String))
+            if started {
+                var event = bridgePayload(from: record, isRinging: true)
+                event["type"] = "ringing"
+                emitEvent(event)
+            }
+            result(started)
+
+        case "stopRingingAudio":
+            let args = call.arguments as? [String: Any]
+            let alarmId = args?["alarmId"] as? String ?? activeAlarmId
+            stopLoopingAudio(clearActiveAlarm: true, alarmId: alarmId)
+            result(true)
+
+        case "completeAlarmChallenge":
+            let args = call.arguments as? [String: Any]
+            let alarmId = args?["alarmId"] as? String ?? activeAlarmId
+            if let alarmId = alarmId, !alarmId.isEmpty {
+                cancelFollowUpReminders(alarmId: alarmId)
+            }
+            stopLoopingAudio(clearActiveAlarm: true, alarmId: alarmId)
+            result(true)
+
+        case "getActiveRingingAlarm":
+            if let active = loadActiveRingingAlarm() {
+                result(bridgePayload(from: active, isRinging: true))
+            } else {
+                result(nil)
+            }
+
+        default:
+            result(FlutterMethodNotImplemented)
+        }
+    }
+
+    // MARK: - Scheduling & Persistence
+
+    private func scheduleAlarm(args: [String: Any], completion: @escaping (Bool) -> Void) {
+        guard let alarmId = args["alarmId"] as? String, !alarmId.isEmpty else {
+            completion(false)
+            return
+        }
+
+        saveScheduledAlarm(alarmId: alarmId, record: args)
+        clearPendingRequests(for: alarmId)
+
+        let label = (args["label"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = (label?.isEmpty == false) ? label! : "SnapWake Alarm"
+        let challengeType = args["challengeType"] as? String
+        let targetName = (args["targetObjectName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let soundId = args["soundId"] as? String
+        let hour = (args["hour"] as? NSNumber)?.intValue ?? 7
+        let minute = (args["minute"] as? NSNumber)?.intValue ?? 0
+        let repeatDays = (args["repeatDays"] as? [NSNumber])?.map { $0.intValue } ?? []
+        let triggerAtMillis = (args["triggerAtMillis"] as? NSNumber)?.int64Value
+            ?? Int64(Date().timeIntervalSince1970 * 1000.0)
+
+        let content = UNMutableNotificationContent()
+        content.title = title
+        if challengeType == "scan" {
+            let targetLabel = (targetName?.isEmpty == false) ? targetName! : "registered object"
+            content.body = "Scan \(targetLabel) to dismiss alarm"
+            content.categoryIdentifier = Self.categoryScan
+        } else {
+            content.body = "Alarm ringing"
+            content.categoryIdentifier = Self.categoryDefault
+        }
+        content.sound = notificationSound(for: soundId)
+        content.userInfo = [
+            "alarmId": alarmId,
+            "challengeType": challengeType ?? "",
+            "targetObjectId": (args["targetObjectId"] as? String) ?? "",
+            "soundId": soundId ?? "",
+            "triggerAtMillis": triggerAtMillis,
+            "targetObjectName": targetName ?? "",
+            "label": title,
+        ]
+        if #available(iOS 15.0, *) {
+            content.interruptionLevel = .timeSensitive
+        }
+
+        let center = UNUserNotificationCenter.current()
+        let group = DispatchGroup()
+        var overallSuccess = true
+
+        if repeatDays.isEmpty {
+            let triggerDate = Date(timeIntervalSince1970: TimeInterval(triggerAtMillis) / 1000.0)
+            let components = Calendar.current.dateComponents(
+                [.year, .month, .day, .hour, .minute, .second],
+                from: triggerDate
+            )
+            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+            let request = UNNotificationRequest(
+                identifier: requestIdentifier(alarmId: alarmId),
+                content: content,
+                trigger: trigger
+            )
+            group.enter()
+            center.add(request) { error in
+                if error != nil { overallSuccess = false }
+                group.leave()
+            }
+        } else {
+            for isoDay in repeatDays {
+                var components = DateComponents()
+                components.weekday = (isoDay % 7) + 1
+                components.hour = hour
+                components.minute = minute
+                components.second = 0
+
+                let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
+                let request = UNNotificationRequest(
+                    identifier: requestIdentifier(alarmId: alarmId, day: isoDay),
+                    content: content,
+                    trigger: trigger
+                )
+                group.enter()
+                center.add(request) { error in
+                    if error != nil { overallSuccess = false }
+                    group.leave()
+                }
+            }
+        }
+
+        group.notify(queue: .main) {
+            completion(overallSuccess)
+        }
+    }
+
+    private func cancelAlarm(alarmId: String) {
+        removeScheduledAlarm(alarmId: alarmId)
+        clearPendingRequests(for: alarmId)
+        cancelFollowUpReminders(alarmId: alarmId)
+        if activeAlarmId == alarmId || (loadActiveRingingAlarm()?["alarmId"] as? String) == alarmId {
+            stopLoopingAudio(clearActiveAlarm: true, alarmId: alarmId)
+        }
+    }
+
+    private func clearPendingRequests(for alarmId: String) {
+        var ids = [requestIdentifier(alarmId: alarmId)]
+        for day in 1...7 {
+            ids.append(requestIdentifier(alarmId: alarmId, day: day))
+        }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+    }
+
+    private func scheduleFollowUpReminders(from userInfo: [AnyHashable: Any], immediateDelay: TimeInterval = 10) {
+        guard let alarmId = userInfo["alarmId"] as? String, !alarmId.isEmpty else { return }
+        let challengeType = userInfo["challengeType"] as? String
+        guard challengeType == "scan" else { return }
+
+        let center = UNUserNotificationCenter.current()
+        cancelFollowUpReminders(alarmId: alarmId)
+
+        let delays: [TimeInterval] = [immediateDelay, immediateDelay + 12, immediateDelay + 24]
+        for (index, delay) in delays.enumerated() {
+            let content = UNMutableNotificationContent()
+            let label = (userInfo["label"] as? String)?.isEmpty == false ? (userInfo["label"] as! String) : "SnapWake Alarm"
+            let target = (userInfo["targetObjectName"] as? String)?.isEmpty == false ? (userInfo["targetObjectName"] as! String) : "registered object"
+            content.title = label
+            content.body = "Challenge still active: scan \(target)"
+            content.categoryIdentifier = Self.categoryScan
+            content.sound = notificationSound(for: userInfo["soundId"] as? String)
+            content.userInfo = userInfo
+            if #available(iOS 15.0, *) {
+                content.interruptionLevel = .timeSensitive
+            }
+
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, delay), repeats: false)
+            let req = UNNotificationRequest(
+                identifier: followUpIdentifier(alarmId: alarmId, index: index),
+                content: content,
+                trigger: trigger
+            )
+            center.add(req, withCompletionHandler: nil)
+        }
+    }
+
+    private func cancelFollowUpReminders(alarmId: String) {
+        let ids = (0..<3).map { followUpIdentifier(alarmId: alarmId, index: $0) }
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        center.removeDeliveredNotifications(withIdentifiers: ids + [requestIdentifier(alarmId: alarmId)])
+    }
+
+    private func requestIdentifier(alarmId: String, day: Int? = nil) -> String {
+        if let day = day {
+            return "snapwake_alarm_\(alarmId)_d\(day)"
+        }
+        return "snapwake_alarm_\(alarmId)"
+    }
+
+    private func followUpIdentifier(alarmId: String, index: Int) -> String {
+        return "snapwake_followup_\(alarmId)_\(index)"
+    }
+
+    // MARK: - AVAudioSession & Playback
+
+    private func notificationSound(for soundId: String?) -> UNNotificationSound {
+        let filename = bundledSoundFilename(for: soundId)
+        if ensureSoundInLibrarySounds(filename: filename) {
+            return UNNotificationSound(named: UNNotificationSoundName(rawValue: filename))
+        }
+        return .default
+    }
+
+    private func bundledSoundFilename(for soundId: String?) -> String {
+        switch soundId {
+        case "builtin_digital":
+            return "digital.wav"
+        case "builtin_chime":
+            return "chime.wav"
+        default:
+            return "classic.wav"
+        }
+    }
+
+    private func flutterAssetUrl(for filename: String) -> URL? {
+        let assetPath = "assets/ringtones/\(filename)"
+        let key = FlutterDartProject.lookupKey(forAsset: assetPath)
+        if let url = Bundle.main.url(forResource: key, withExtension: nil) {
+            return url
+        }
+        let fallbackPath = (Bundle.main.bundlePath as NSString)
+            .appendingPathComponent("Frameworks/App.framework/flutter_assets/\(assetPath)")
+        if FileManager.default.fileExists(atPath: fallbackPath) {
+            return URL(fileURLWithPath: fallbackPath)
+        }
+        return nil
+    }
+
+    /// Copies the requested Flutter audio asset into `Library/Sounds/` so iOS
+    /// `UNNotificationSound` can play it directly from the single Flutter asset
+    /// source without duplicating WAVs inside `Runner.app`.
+    private func ensureSoundInLibrarySounds(filename: String) -> Bool {
+        guard let sourceUrl = flutterAssetUrl(for: filename),
+              let libraryDir = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first else {
+            return false
+        }
+        let soundsDir = libraryDir.appendingPathComponent("Sounds", isDirectory: true)
+        let destUrl = soundsDir.appendingPathComponent(filename)
+        if FileManager.default.fileExists(atPath: destUrl.path) {
+            return true
+        }
+        do {
+            try FileManager.default.createDirectory(at: soundsDir, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: sourceUrl, to: destUrl)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func startLoopingAudio(alarmId: String, soundId: String?) -> Bool {
+        stopAudioPlayerOnly()
+        activeAlarmId = alarmId
+
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default, options: [])
+            try session.setActive(true)
+        } catch {
+            // Continue attempting player initialization even if session activation logs an error.
+        }
+
+        let filename = bundledSoundFilename(for: soundId)
+        guard let url = flutterAssetUrl(for: filename) ?? flutterAssetUrl(for: "classic.wav") else {
+            return false
+        }
+
+        do {
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.numberOfLoops = -1
+            player.volume = 1.0
+            player.prepareToPlay()
+            audioPlayer = player
+            return player.play()
+        } catch {
+            return false
+        }
+    }
+
+    private func stopLoopingAudio(clearActiveAlarm: Bool, alarmId: String?) {
+        stopAudioPlayerOnly()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+
+        let stoppedId = alarmId ?? activeAlarmId
+        activeAlarmId = nil
+
+        if clearActiveAlarm {
+            let current = loadActiveRingingAlarm()
+            if alarmId == nil || (current?["alarmId"] as? String) == alarmId {
+                UserDefaults.standard.removeObject(forKey: Self.activeRingingAlarmKey)
+            }
+        }
+
+        if let stoppedId = stoppedId, !stoppedId.isEmpty {
+            emitEvent([
+                "type": "stopped",
+                "alarmId": stoppedId,
+                "isRinging": false,
+            ])
+        }
+    }
+
+    private func stopAudioPlayerOnly() {
+        audioPlayer?.stop()
+        audioPlayer = nil
+    }
+
+    private func registerAudioSessionNotifications() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAudioInterruption(_:)),
+            name: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance()
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleRouteChange(_:)),
+            name: AVAudioSession.routeChangeNotification,
+            object: AVAudioSession.sharedInstance()
+        )
+    }
+
+    @objc private func handleAudioInterruption(_ notification: Notification) {
+        guard let userInfo = notification.userInfo,
+              let typeValue = userInfo[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: typeValue) else {
+            return
+        }
+
+        if type == .ended, activeAlarmId != nil {
+            try? AVAudioSession.sharedInstance().setActive(true)
+            if audioPlayer?.isPlaying == false {
+                audioPlayer?.play()
+            }
+        }
+    }
+
+    @objc private func handleRouteChange(_ notification: Notification) {
+        guard activeAlarmId != nil,
+              let reasonValue = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+              let reason = AVAudioSession.RouteChangeReason(rawValue: reasonValue) else {
+            return
+        }
+
+        if reason == .oldDeviceUnavailable, audioPlayer?.isPlaying == false {
+            try? AVAudioSession.sharedInstance().setActive(true)
+            audioPlayer?.play()
+        }
+    }
+
+    // MARK: - UNUserNotificationCenterDelegate
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        let userInfo = notification.request.content.userInfo
+        if let alarmId = userInfo["alarmId"] as? String, !alarmId.isEmpty {
+            let record = recordFromUserInfo(userInfo)
+            saveActiveRingingAlarm(record)
+            _ = startLoopingAudio(alarmId: alarmId, soundId: userInfo["soundId"] as? String)
+            if (userInfo["challengeType"] as? String) == "scan" {
+                scheduleFollowUpReminders(from: userInfo, immediateDelay: 12)
+            }
+            var fired = bridgePayload(from: record, isRinging: true)
+            fired["type"] = "fired"
+            emitEvent(fired)
+        }
+
+        if #available(iOS 14.0, *) {
+            completionHandler([.banner, .list, .sound])
+        } else {
+            completionHandler([.alert, .sound])
+        }
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let userInfo = response.notification.request.content.userInfo
+        guard let alarmId = userInfo["alarmId"] as? String, !alarmId.isEmpty else {
+            completionHandler()
+            return
+        }
+
+        let record = recordFromUserInfo(userInfo)
+        let challengeType = userInfo["challengeType"] as? String
+
+        if response.actionIdentifier == UNNotificationDismissActionIdentifier {
+            // Re-notify when dismissed without finishing a required scan challenge.
+            if challengeType == "scan" {
+                saveActiveRingingAlarm(record)
+                scheduleFollowUpReminders(from: userInfo, immediateDelay: 5)
+            }
+            completionHandler()
+            return
+        }
+
+        saveActiveRingingAlarm(record)
+        _ = startLoopingAudio(alarmId: alarmId, soundId: userInfo["soundId"] as? String)
+        if challengeType == "scan" {
+            scheduleFollowUpReminders(from: userInfo, immediateDelay: 15)
+        }
+
+        var opened = bridgePayload(from: record, isRinging: true)
+        opened["type"] = "notification_opened"
+        emitEvent(opened)
+        completionHandler()
+    }
+
+    // MARK: - Permissions Channel
+
+    private func handlePermissionCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+        switch call.method {
+        case "checkCapabilities":
+            let cameraStatus = AVCaptureDevice.authorizationStatus(for: .video)
+            let cameraGranted = cameraStatus == .authorized
+            UNUserNotificationCenter.current().getNotificationSettings { settings in
+                let notificationsGranted =
+                    settings.authorizationStatus == .authorized ||
+                    settings.authorizationStatus == .provisional ||
+                    settings.authorizationStatus == .ephemeral
+                var timeSensitiveGranted = notificationsGranted
+                if #available(iOS 15.0, *) {
+                    timeSensitiveGranted = notificationsGranted && settings.timeSensitiveSetting != .disabled
+                }
+                DispatchQueue.main.async {
+                    result([
+                        "notifications": notificationsGranted,
+                        "exactAlarm": true,
+                        "fullScreenIntent": true,
+                        "ignoreBatteryOptimizations": true,
+                        "camera": cameraGranted,
+                        "timeSensitiveNotifications": timeSensitiveGranted,
+                    ])
+                }
+            }
+
+        case "requestNotifications":
+            registerNotifications()
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                DispatchQueue.main.async {
+                    result(granted)
+                }
+            }
+
+        case "requestCamera":
+            let current = AVCaptureDevice.authorizationStatus(for: .video)
+            if current == .authorized {
+                result(true)
+                return
+            }
+            if current == .denied || current == .restricted {
+                result(false)
+                return
+            }
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                DispatchQueue.main.async {
+                    result(granted)
+                }
+            }
+
+        case "openAppSettings":
+            guard let url = URL(string: UIApplication.openSettingsURLString) else {
+                result(false)
+                return
+            }
+            DispatchQueue.main.async {
+                UIApplication.shared.open(url, options: [:]) { opened in
+                    result(opened)
+                }
+            }
+
+        default:
+            result(FlutterMethodNotImplemented)
+        }
+    }
+
+    // MARK: - UserDefaults Persistence Helpers
+
+    private func recordFromUserInfo(_ userInfo: [AnyHashable: Any]) -> [String: Any] {
+        let alarmId = userInfo["alarmId"] as? String ?? ""
+        let challengeRaw = userInfo["challengeType"] as? String
+        let targetRaw = userInfo["targetObjectId"] as? String
+        let soundRaw = userInfo["soundId"] as? String
+        let triggerRaw = (userInfo["triggerAtMillis"] as? NSNumber)?.int64Value
+            ?? Int64(Date().timeIntervalSince1970 * 1000.0)
+
+        return [
+            "alarmId": alarmId,
+            "challengeType": (challengeRaw?.isEmpty == false) ? challengeRaw! : NSNull(),
+            "targetObjectId": (targetRaw?.isEmpty == false) ? targetRaw! : NSNull(),
+            "soundId": (soundRaw?.isEmpty == false) ? soundRaw! : NSNull(),
+            "triggerAtMillis": triggerRaw,
+        ]
+    }
+
+    private func bridgePayload(from record: [String: Any], isRinging: Bool) -> [String: Any?] {
+        let challengeRaw = record["challengeType"] as? String
+        let targetRaw = record["targetObjectId"] as? String
+        let soundRaw = record["soundId"] as? String
+        return [
+            "alarmId": record["alarmId"] as? String ?? "",
+            "challengeType": (challengeRaw?.isEmpty == false) ? challengeRaw : nil,
+            "targetObjectId": (targetRaw?.isEmpty == false) ? targetRaw : nil,
+            "soundId": (soundRaw?.isEmpty == false) ? soundRaw : nil,
+            "triggerAtMillis": (record["triggerAtMillis"] as? NSNumber)?.int64Value,
+            "isRinging": isRinging,
+        ]
+    }
+
+    private func saveScheduledAlarm(alarmId: String, record: [String: Any]) {
+        var root = UserDefaults.standard.dictionary(forKey: Self.scheduledAlarmsKey) as? [String: [String: Any]] ?? [:]
+        var clean: [String: Any] = [:]
+        for (key, value) in record {
+            if !(value is NSNull) {
+                clean[key] = value
+            }
+        }
+        root[alarmId] = clean
+        UserDefaults.standard.set(root, forKey: Self.scheduledAlarmsKey)
+    }
+
+    private func loadScheduledAlarm(alarmId: String) -> [String: Any]? {
+        let root = UserDefaults.standard.dictionary(forKey: Self.scheduledAlarmsKey) as? [String: [String: Any]]
+        return root?[alarmId]
+    }
+
+    private func removeScheduledAlarm(alarmId: String) {
+        var root = UserDefaults.standard.dictionary(forKey: Self.scheduledAlarmsKey) as? [String: [String: Any]] ?? [:]
+        root.removeValue(forKey: alarmId)
+        UserDefaults.standard.set(root, forKey: Self.scheduledAlarmsKey)
+    }
+
+    private func saveActiveRingingAlarm(_ record: [String: Any]) {
+        var clean: [String: Any] = [:]
+        for (key, value) in record {
+            if !(value is NSNull) {
+                clean[key] = value
+            }
+        }
+        UserDefaults.standard.set(clean, forKey: Self.activeRingingAlarmKey)
+    }
+
+    private func loadActiveRingingAlarm() -> [String: Any]? {
+        return UserDefaults.standard.dictionary(forKey: Self.activeRingingAlarmKey)
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+}

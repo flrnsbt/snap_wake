@@ -1,11 +1,13 @@
 import 'package:ai_alarm/features/alarm/data/datasources/alarm_local_data_source.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
+import 'package:ai_alarm/features/alarm/data/services/alarm_platform_bridge.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 
 class AlarmRepositoryImpl implements AlarmRepository {
-  AlarmRepositoryImpl(this._dataSource);
+  AlarmRepositoryImpl(this._dataSource, {this.scheduler});
 
   final AlarmLocalDataSource _dataSource;
+  final AlarmScheduler? scheduler;
 
   @override
   Future<List<AlarmConfig>> getAlarms() async {
@@ -25,17 +27,36 @@ class AlarmRepositoryImpl implements AlarmRepository {
     String? previousUID,
   }) async {
     await _dataSource.save(alarm, previousUID: previousUID);
+    final scheduler = this.scheduler;
+    if (scheduler != null) {
+      if (previousUID != null && previousUID != alarm.uID) {
+        await scheduler.cancelAlarm(previousUID);
+      }
+      if (alarm.isEnabled) {
+        await scheduler.scheduleAlarm(alarm);
+      } else {
+        await scheduler.cancelAlarm(alarm.uID);
+      }
+    }
     return alarm;
   }
 
   @override
-  Future<void> deleteAlarm(String alarmUID) {
-    return _dataSource.delete(alarmUID);
+  Future<void> deleteAlarm(String alarmUID) async {
+    await _dataSource.delete(alarmUID);
+    await scheduler?.cancelAlarm(alarmUID);
   }
 
   @override
-  Future<void> deleteAllAlarms() {
-    return _dataSource.deleteAll();
+  Future<void> deleteAllAlarms() async {
+    final scheduler = this.scheduler;
+    if (scheduler != null) {
+      final alarms = await _dataSource.getAll();
+      for (final alarm in alarms) {
+        await scheduler.cancelAlarm(alarm.uID);
+      }
+    }
+    await _dataSource.deleteAll();
   }
 
   static int _compareAlarms(AlarmConfig first, AlarmConfig second) {

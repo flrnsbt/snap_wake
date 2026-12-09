@@ -1,9 +1,13 @@
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/localization/localization_repository.dart';
+import 'package:ai_alarm/core/services/permission_service.dart';
 import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/theme/theme_cubit.dart';
 import 'package:ai_alarm/core/theme/theme_repository.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repository.dart';
+import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
+import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
+import 'package:ai_alarm/features/alarm/data/services/alarm_platform_bridge.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
@@ -25,32 +29,43 @@ class SnapWake extends StatelessWidget {
     required this.localizationRepository,
     required this.themeRepository,
     required this.alarmRepository,
-    this.registeredObjectRepository,
+    required this.registeredObjectRepository,
     required this.ringtoneRepository,
     required this.vibrationRepository,
+    required this.permissionService,
+    required this.alarmScheduler,
+    required this.alarmAudioService,
+   required  this.alarmCoordinator,
   });
 
   final GoRouter routerConfig;
   final LocalizationRepository localizationRepository;
   final ThemeRepository themeRepository;
   final AlarmRepository alarmRepository;
-  final RegisteredObjectRepository? registeredObjectRepository;
+  final RegisteredObjectRepository registeredObjectRepository;
   final RingtoneRepository ringtoneRepository;
   final VibrationRepository vibrationRepository;
+  final PermissionService permissionService;
+  final AlarmScheduler alarmScheduler;
+  final AlarmAudioService alarmAudioService;
+  final AlarmCoordinator alarmCoordinator;
 
   @override
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider<AlarmRepository>.value(value: alarmRepository),
-        if (registeredObjectRepository != null)
-          RepositoryProvider<RegisteredObjectRepository>.value(
-            value: registeredObjectRepository!,
-          ),
+        RepositoryProvider<RegisteredObjectRepository>.value(
+          value: registeredObjectRepository,
+        ),
         RepositoryProvider<RingtoneRepository>.value(value: ringtoneRepository),
         RepositoryProvider<VibrationRepository>.value(
           value: vibrationRepository,
         ),
+        RepositoryProvider<PermissionService>.value(value: permissionService),
+        RepositoryProvider<AlarmScheduler>.value(value: alarmScheduler),
+        RepositoryProvider<AlarmAudioService>.value(value: alarmAudioService),
+        RepositoryProvider<AlarmCoordinator>.value(value: alarmCoordinator),
       ],
       child: MultiBlocProvider(
         providers: [
