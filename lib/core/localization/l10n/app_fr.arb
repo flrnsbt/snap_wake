@@ -257,5 +257,21 @@
         "type": "int"
       }
     }
-  }
+  },
+  "permissionsRequiredTitle": "Autorisations d'alarme requises",
+  "permissionsRequiredDescription": "Ces autorisations sont désactivées, les alarmes risquent de ne pas sonner correctement : {items}.",
+  "@permissionsRequiredDescription": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionsFixAction": "Réactiver",
+  "permissionsNotNowAction": "Plus tard",
+  "permissionItemNotifications": "notifications",
+  "permissionItemExactAlarms": "alarmes exactes",
+  "permissionItemFullScreenIntent": "alertes plein écran",
+  "permissionItemBatteryOptimization": "exemption d'optimisation de la batterie",
+  "permissionItemCamera": "accès à l'appareil photo"
 }

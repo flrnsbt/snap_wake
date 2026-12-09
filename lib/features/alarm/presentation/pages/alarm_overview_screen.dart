@@ -157,7 +157,7 @@ class _AlarmTile extends StatefulWidget {
   final AlarmConfig alarm;
   final VoidCallback onEdit;
   final ValueChanged<bool> onToggle;
-  final VoidCallback onDelete;
+  final Future<void> Function() onDelete;
 
   @override
   State<_AlarmTile> createState() => _AlarmTileState();
@@ -230,30 +230,91 @@ class _AlarmTileState extends State<_AlarmTile> {
       ?countdown,
     ].join(' • ');
 
-    return ShadItem.outline(
-      onPressed: onEdit,
-      media: ShadItemMedia.icon(
-        child: Icon(
-          alarm.isEnabled ? LucideIcons.alarmClock : LucideIcons.alarmClockOff,
-        ),
+    return Dismissible(
+      key: ValueKey('alarm_${alarm.uID}'),
+      direction: DismissDirection.horizontal,
+      dismissThresholds: const {
+        DismissDirection.startToEnd: 0.3,
+        DismissDirection.endToStart: 0.3,
+      },
+      // Swipes only trigger actions — the tile always snaps back and list
+      // changes come from the bloc so a cancelled delete restores cleanly.
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          onEdit();
+        } else {
+          await onDelete();
+        }
+        return false;
+      },
+      onDismissed: (_) {},
+      background: _SwipeActionBackground(
+        icon: LucideIcons.pencil,
+        color: theme.colorScheme.primary,
+        iconColor: theme.colorScheme.primaryForeground,
+        alignment: Alignment.centerLeft,
       ),
-      title: Text(
-        formatAlarmTime(context, alarm),
-        style: theme.textTheme.h3.copyWith(
-          color: alarm.isEnabled
-              ? theme.colorScheme.foreground
-              : theme.colorScheme.muted,
-        ),
+      secondaryBackground: _SwipeActionBackground(
+        icon: LucideIcons.trash2,
+        color: theme.colorScheme.destructive,
+        iconColor: theme.colorScheme.destructiveForeground,
+        alignment: Alignment.centerRight,
       ),
-      description: Text(description),
-      actions: ShadItemActions(
-        children: [
-          ShadSwitch(value: alarm.isEnabled, onChanged: onToggle),
-          ShadIconButton.ghost(
-            icon: const Icon(LucideIcons.trash2),
-            onPressed: onDelete,
+      child: ShadItem.outline(
+        onPressed: onEdit,
+        media: ShadItemMedia.icon(
+          child: Icon(
+            alarm.isEnabled
+                ? LucideIcons.alarmClock
+                : LucideIcons.alarmClockOff,
           ),
-        ],
+        ),
+        title: Text(
+          formatAlarmTime(context, alarm),
+          style: theme.textTheme.h3.copyWith(
+            color: alarm.isEnabled
+                ? theme.colorScheme.foreground
+                : theme.colorScheme.muted,
+          ),
+        ),
+        description: Text(description),
+        actions: ShadItemActions(
+          children: [
+            ShadSwitch(value: alarm.isEnabled, onChanged: onToggle),
+            ShadIconButton.ghost(
+              icon: const Icon(LucideIcons.trash2),
+              onPressed: () => onDelete(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SwipeActionBackground extends StatelessWidget {
+  const _SwipeActionBackground({
+    required this.icon,
+    required this.color,
+    required this.iconColor,
+    required this.alignment,
+  });
+
+  final IconData icon;
+  final Color color;
+  final Color iconColor;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return ClipRRect(
+      borderRadius: theme.radius,
+      child: Container(
+        color: color,
+        alignment: alignment,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Icon(icon, color: iconColor, size: 22),
       ),
     );
   }

@@ -526,13 +526,6 @@ class _AlarmRingtoneField extends StatelessWidget {
                   leading: const Icon(LucideIcons.music),
                   child: Text(displayName),
                 ),
-                Tooltip(
-                  message: localizations.settingsRingtones,
-                  child: ShadIconButton.ghost(
-                    icon: const Icon(LucideIcons.settings2, size: 18),
-                    onPressed: () => context.push('/ringtones'),
-                  ),
-                ),
               ],
             ),
           ],
@@ -557,9 +550,20 @@ class _AlarmRingtoneField extends StatelessWidget {
     BuildContext context,
     String? selectedId,
   ) {
+    final localizations = context.tr;
     return showAppAdaptiveDialog<(bool, String?)>(
       context: context,
-      title: Text(context.tr.ringtonePickerTitle),
+      title: Text(localizations.ringtonePickerTitle),
+      actions: [
+        ShadButton.ghost(
+          onPressed: () {
+            Navigator.of(context).pop();
+            context.push('/ringtones');
+          },
+          leading: const Icon(LucideIcons.settings2, size: 16),
+          child: Text(localizations.settingsRingtones),
+        ),
+      ],
       contentBuilder: (_) => _RingtonePickerContent(selectedId: selectedId),
     );
   }
@@ -600,13 +604,6 @@ class _AlarmVibrateField extends StatelessWidget {
       children: [
         Expanded(child: Text(localizations.alarmVibrateLabel)),
         _AlarmVibrationPatternField(selectedId: alarm.vibrationPatternId),
-        Tooltip(
-          message: localizations.settingsVibrations,
-          child: ShadIconButton.ghost(
-            icon: const Icon(LucideIcons.settings2, size: 18),
-            onPressed: () => context.push('/vibrations'),
-          ),
-        ),
       ],
     );
   }
@@ -640,9 +637,20 @@ class _AlarmVibrationPatternField extends StatelessWidget {
   Future<void> _pickPattern(BuildContext context) async {
     final patterns = context.read<VibrationRepository>().getPatterns();
     if (patterns.isEmpty) return;
+    final localizations = context.tr;
     final result = await showAppAdaptiveDialog<String?>(
       context: context,
-      title: Text(context.tr.vibrationPatternPickerTitle),
+      title: Text(localizations.vibrationPatternPickerTitle),
+      actions: [
+        ShadButton.ghost(
+          onPressed: () {
+            Navigator.of(context).pop();
+            context.push('/vibrations');
+          },
+          leading: const Icon(LucideIcons.settings2, size: 16),
+          child: Text(localizations.settingsVibrations),
+        ),
+      ],
       contentBuilder: (_) => _VibrationPatternPickerContent(
         patterns: patterns,
         selectedId: selectedId,

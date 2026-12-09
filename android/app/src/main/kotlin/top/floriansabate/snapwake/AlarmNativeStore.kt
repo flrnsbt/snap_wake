@@ -201,6 +201,13 @@ object AlarmNativeStore {
         return active.challengeType == "scan"
     }
 
+    // True while an alarm that requires a challenge (scan or math) is
+    // ringing — used to lock hardware volume keys.
+    fun isChallengeAlarmRinging(context: Context): Boolean {
+        val active = getActiveRingingAlarm(context) ?: return false
+        return active.challengeType != null
+    }
+
     private fun loadScheduledRoot(context: Context): JSONObject {
         val raw = prefs(context).getString(KEY_SCHEDULED, null) ?: return JSONObject()
         return try {

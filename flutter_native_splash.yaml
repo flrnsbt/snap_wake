@@ -1,9 +1,13 @@
 flutter_native_splash:
-  color: "#07181F"
+  color: "#FFFFFF"
+  color_dark: "#07181F"
   image: "icons/foreground.png"
+  image_dark: "icons/foreground.png"
   android_gravity: center
   ios_content_mode: center
   web_image_mode: center
   android_12:
-    color: "#07181F"
+    color: "#FFFFFF"
+    color_dark: "#07181F"
     image: "icons/foreground.png"
+    image_dark: "icons/foreground.png"

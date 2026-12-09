@@ -13,6 +13,7 @@ import 'package:ai_alarm/features/camera/camera_feature.dart'
 import 'package:ai_alarm/features/ringtone/presentation/pages/ringtone_settings_screen.dart';
 import 'package:ai_alarm/features/ringtone/presentation/pages/vibration_settings_screen.dart';
 import 'package:ai_alarm/features/settings/presentation/pages/settings_screen.dart';
+import 'package:flutter/widgets.dart' show GlobalKey, NavigatorState;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -20,8 +21,10 @@ GoRouter generateRouterConfig({
   required AlarmRepository alarmRepository,
   AlarmAudioService? alarmAudioService,
   AlarmCoordinator? Function()? coordinatorResolver,
+  GlobalKey<NavigatorState>? navigatorKey,
 }) {
   return GoRouter(
+    navigatorKey: navigatorKey,
     initialLocation: '/alarms',
     routes: [
       GoRoute(

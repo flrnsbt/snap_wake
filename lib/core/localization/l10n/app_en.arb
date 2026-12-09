@@ -257,5 +257,21 @@
         "type": "int"
       }
     }
-  }
+  },
+  "permissionsRequiredTitle": "Alarm permissions needed",
+  "permissionsRequiredDescription": "These permissions are turned off, so alarms may not ring properly: {items}.",
+  "@permissionsRequiredDescription": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionsFixAction": "Fix permissions",
+  "permissionsNotNowAction": "Not now",
+  "permissionItemNotifications": "notifications",
+  "permissionItemExactAlarms": "exact alarms",
+  "permissionItemFullScreenIntent": "full-screen alerts",
+  "permissionItemBatteryOptimization": "battery optimization exemption",
+  "permissionItemCamera": "camera access"
 }

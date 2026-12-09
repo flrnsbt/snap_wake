@@ -628,4 +628,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String alarmRingingChallengeStep(int current, int total) {
     return 'Challenge $current of $total';
   }
+
+  @override
+  String get permissionsRequiredTitle => 'Alarm permissions needed';
+
+  @override
+  String permissionsRequiredDescription(String items) {
+    return 'These permissions are turned off, so alarms may not ring properly: $items.';
+  }
+
+  @override
+  String get permissionsFixAction => 'Fix permissions';
+
+  @override
+  String get permissionsNotNowAction => 'Not now';
+
+  @override
+  String get permissionItemNotifications => 'notifications';
+
+  @override
+  String get permissionItemExactAlarms => 'exact alarms';
+
+  @override
+  String get permissionItemFullScreenIntent => 'full-screen alerts';
+
+  @override
+  String get permissionItemBatteryOptimization =>
+      'battery optimization exemption';
+
+  @override
+  String get permissionItemCamera => 'camera access';
 }

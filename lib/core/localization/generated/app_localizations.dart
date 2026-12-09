@@ -1186,6 +1186,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Challenge {current} of {total}'**
   String alarmRingingChallengeStep(int current, int total);
+
+  /// No description provided for @permissionsRequiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm permissions needed'**
+  String get permissionsRequiredTitle;
+
+  /// No description provided for @permissionsRequiredDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'These permissions are turned off, so alarms may not ring properly: {items}.'**
+  String permissionsRequiredDescription(String items);
+
+  /// No description provided for @permissionsFixAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix permissions'**
+  String get permissionsFixAction;
+
+  /// No description provided for @permissionsNotNowAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get permissionsNotNowAction;
+
+  /// No description provided for @permissionItemNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'notifications'**
+  String get permissionItemNotifications;
+
+  /// No description provided for @permissionItemExactAlarms.
+  ///
+  /// In en, this message translates to:
+  /// **'exact alarms'**
+  String get permissionItemExactAlarms;
+
+  /// No description provided for @permissionItemFullScreenIntent.
+  ///
+  /// In en, this message translates to:
+  /// **'full-screen alerts'**
+  String get permissionItemFullScreenIntent;
+
+  /// No description provided for @permissionItemBatteryOptimization.
+  ///
+  /// In en, this message translates to:
+  /// **'battery optimization exemption'**
+  String get permissionItemBatteryOptimization;
+
+  /// No description provided for @permissionItemCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'camera access'**
+  String get permissionItemCamera;
 }
 
 class _AppLocalizationsDelegate

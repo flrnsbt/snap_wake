@@ -12,6 +12,7 @@ import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repo
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_platform_bridge.dart';
+import 'package:ai_alarm/features/alarm/data/services/permissions_monitor.dart';
 import 'package:ai_alarm/features/ringtone/data/datasources/ringtone_local_data_source.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/ringtone_repository.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
@@ -21,10 +22,10 @@ import 'package:flutter/widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  late final StorageService storageService ;
+  late final StorageService storageService;
   await Future.wait([
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
-     StorageService.initialize().then((s) => storageService = s),
+    StorageService.initialize().then((s) => storageService = s),
   ]);
   final permissionService = PermissionService();
   final vibrationRepository = VibrationRepository(storageService);
@@ -45,10 +46,18 @@ Future<void> main() async {
   final themeRepository = ThemeRepository(storageService);
 
   late final AlarmCoordinator alarmCoordinator;
+  final rootNavigatorKey = GlobalKey<NavigatorState>();
   final routerConfig = generateRouterConfig(
     alarmRepository: alarmRepository,
     alarmAudioService: alarmAudioService,
     coordinatorResolver: () => alarmCoordinator,
+    navigatorKey: rootNavigatorKey,
+  );
+
+  final permissionsMonitor = PermissionsMonitor(
+    permissionService: permissionService,
+    alarmRepository: alarmRepository,
+    navigatorKey: rootNavigatorKey,
   );
 
   alarmCoordinator = AlarmCoordinator(
@@ -84,4 +93,5 @@ Future<void> main() async {
 
   // Restore any active ringing/scan challenge once the router is mounted.
   unawaited(alarmCoordinator.initialize());
+  unawaited(permissionsMonitor.initialize());
 }

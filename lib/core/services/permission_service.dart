@@ -83,6 +83,9 @@ class PermissionService {
   bool get _isAndroid => !_isWeb && _platform == TargetPlatform.android;
   bool get _isIOS => !_isWeb && _platform == TargetPlatform.iOS;
 
+  /// Whether this platform supports the managed alarm permissions (Android/iOS).
+  bool get isSupported => _isAndroid || _isIOS;
+
   /// Returns all relevant OS capabilities for the current platform.
   Future<SystemCapabilities> getCapabilities() async {
     if (_isWeb) {

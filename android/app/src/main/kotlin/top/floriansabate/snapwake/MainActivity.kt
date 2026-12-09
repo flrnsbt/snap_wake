@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
@@ -64,6 +65,21 @@ class MainActivity : FlutterActivity() {
         }
         @Suppress("DEPRECATION")
         super.onBackPressed()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Challenge alarms must be solved to dismiss, so silencing them via
+        // the volume keys is not allowed while they ring.
+        val isVolumeKey = when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP,
+            KeyEvent.KEYCODE_VOLUME_DOWN,
+            KeyEvent.KEYCODE_VOLUME_MUTE -> true
+            else -> false
+        }
+        if (isVolumeKey && AlarmNativeStore.isChallengeAlarmRinging(this)) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     private fun configureLockScreenWindow(intent: Intent?) {
