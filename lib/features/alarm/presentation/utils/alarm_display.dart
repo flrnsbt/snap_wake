@@ -1,11 +1,13 @@
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:material_ui/material_ui.dart'
-    show BuildContext, MaterialLocalizations, TimeOfDay;
+    show BuildContext, MaterialLocalizations, MediaQuery, TimeOfDay;
 
 String formatAlarmTime(BuildContext context, AlarmConfig alarm) {
-  return MaterialLocalizations.of(context)
-      .formatTimeOfDay(TimeOfDay(hour: alarm.hour, minute: alarm.minute));
+  return MaterialLocalizations.of(context).formatTimeOfDay(
+    TimeOfDay(hour: alarm.hour, minute: alarm.minute),
+    alwaysUse24HourFormat: MediaQuery.of(context).alwaysUse24HourFormat,
+  );
 }
 
 String formatAlarmRepeat(BuildContext context, AlarmConfig alarm) {

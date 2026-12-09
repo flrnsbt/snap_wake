@@ -3,12 +3,7 @@ import 'dart:typed_data';
 
 import 'package:ai_alarm/core/ml/object_embedding_service.dart';
 
-enum ScanAngleStep {
-  front,
-  sideFirst,
-  sideSecond,
-  topTilt,
-}
+enum ScanAngleStep { front, sideFirst, sideSecond, topTilt }
 
 enum AngleGuidance {
   darkFrame,
@@ -46,7 +41,8 @@ class MultiAngleTracker {
     this.minVerticalShift = 2.5,
     this.minVisualDiff = 8.0,
     this.maxNoveltySimilarity = 0.88,
-    this.minSameSceneSimilarity = 0.20,
+    this.minSameSceneSimilarity = 0.05,
+    this.rotationVisualDiff = 14.0,
   });
 
   final int gridSize;
@@ -57,6 +53,12 @@ class MultiAngleTracker {
   final double minVisualDiff;
   final double maxNoveltySimilarity;
   final double minSameSceneSimilarity;
+
+  /// Mean absolute luma difference (vs the previous shot) that counts as a
+  /// genuinely different view even when the camera barely translated —
+  /// rotating or tilting the object changes its appearance without moving
+  /// the frame, which pure shift tracking cannot detect.
+  final double rotationVisualDiff;
 
   Uint8List? _prevGrid;
   Uint8List? _anchorGrid;
@@ -136,6 +138,11 @@ class MultiAngleTracker {
           maxSim < maxNoveltySimilarity && maxSim >= minSameSceneSimilarity;
     }
 
+    // Rotating or tilting the object produces a visually distinct frame
+    // without meaningful translation — accept it as a new angle.
+    bool isRotatedView() =>
+        isEmbeddingNovel && visualDiff >= rotationVisualDiff;
+
     switch (step) {
       case ScanAngleStep.front:
         return _evaluateFrontStep(lumaGrid, now);
@@ -159,6 +166,14 @@ class MultiAngleTracker {
             );
           }
           _firstSideSign = totalDx >= 0 ? 1 : -1;
+          _commitShot(lumaGrid, now);
+          return const AngleEvaluation(
+            shouldCapture: true,
+            moveProgress: 1.0,
+            guidance: AngleGuidance.captured,
+          );
+        }
+        if (isRotatedView()) {
           _commitShot(lumaGrid, now);
           return const AngleEvaluation(
             shouldCapture: true,
@@ -198,6 +213,14 @@ class MultiAngleTracker {
             guidance: AngleGuidance.captured,
           );
         }
+        if (isRotatedView()) {
+          _commitShot(lumaGrid, now);
+          return const AngleEvaluation(
+            shouldCapture: true,
+            moveProgress: 1.0,
+            guidance: AngleGuidance.captured,
+          );
+        }
         return AngleEvaluation(
           shouldCapture: false,
           moveProgress: progress,
@@ -222,6 +245,14 @@ class MultiAngleTracker {
               guidance: AngleGuidance.angleTooSimilar,
             );
           }
+          _commitShot(lumaGrid, now);
+          return const AngleEvaluation(
+            shouldCapture: true,
+            moveProgress: 1.0,
+            guidance: AngleGuidance.captured,
+          );
+        }
+        if (isRotatedView()) {
           _commitShot(lumaGrid, now);
           return const AngleEvaluation(
             shouldCapture: true,

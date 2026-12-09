@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ai_alarm/core/utils/audio_mime.dart';
 import 'package:ai_alarm/features/ringtone/data/models/ringtone.dart';
 import 'package:ai_alarm/features/ringtone/domain/repositories/ringtone_repository.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -43,7 +44,7 @@ class RingtonePreviewController extends ChangeNotifier {
         source = AssetSource(cachePath);
       } else {
         final bytes = await _repository.audioBytes(ringtone);
-        source = BytesSource(bytes, mimeType: _mimeTypeFor(bytes));
+        source = BytesSource(bytes, mimeType: audioMimeTypeFor(bytes));
       }
       await player.play(source);
       final trimStart = ringtone.trimStartMs;
@@ -66,23 +67,6 @@ class RingtonePreviewController extends ChangeNotifier {
       _playingId = null;
       notifyListeners();
     }
-  }
-
-  /// Guesses the container format from magic bytes so iOS AVPlayer gets a
-  /// usable MIME type for extensionless temp files.
-  static String? _mimeTypeFor(Uint8List bytes) {
-    if (bytes.length < 12) return null;
-    String tag(int offset) =>
-        String.fromCharCodes(bytes.sublist(offset, offset + 4));
-    return switch (tag(0)) {
-      'RIFF' => 'audio/wav',
-      'OggS' => 'audio/ogg',
-      'fLaC' => 'audio/flac',
-      'ID3' => 'audio/mpeg',
-      _ when bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0 => 'audio/mpeg',
-      _ when tag(4) == 'ftyp' => 'audio/mp4',
-      _ => null,
-    };
   }
 
   Future<void> stop() async {

@@ -10,6 +10,7 @@ import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repo
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_edit_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
+import 'package:ai_alarm/features/alarm/presentation/pages/math_challenge_screen.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/scan_reference_capture_screen.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/scan_verification_screen.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_dialogs.dart';
@@ -68,7 +69,7 @@ class AlarmConfigScreen extends StatelessWidget {
               actions: [
                 if (state is AlarmEditReady && state.isEditing)
                   Padding(
-                    padding: const EdgeInsets.only(right:12.0),
+                    padding: const EdgeInsets.only(right: 12.0),
                     child: ShadIconButton.destructive(
                       icon: const Icon(LucideIcons.trash2),
                       onPressed: state.isDeleting
@@ -104,7 +105,6 @@ class _AlarmConfigBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final localizations = context.tr;
-    final theme = ShadTheme.of(context);
 
     return switch (state) {
       AlarmEditLoading() => const Center(child: CircularProgressIndicator()),
@@ -118,80 +118,72 @@ class _AlarmConfigBody extends StatelessWidget {
         :final isDeleting,
         :final error,
       ) =>
-        SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: ShadAlert.destructive(
-                        icon: const Icon(LucideIcons.circleAlert),
-                        title: Text(_errorMessage(localizations, error)),
-                      ),
-                    ),
-                  ShadCard(
-                    footer: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      spacing: 12,
+        Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 16,
                       children: [
-                        ShadButton.outline(
-                          onPressed: () => context.pop(),
-                          child: Text(localizations.cancel),
+                        if (error != null)
+                          ShadAlert.destructive(
+                            icon: const Icon(LucideIcons.circleAlert),
+                            title: Text(_errorMessage(localizations, error)),
+                          ),
+                        _ConfigSectionCard(
+                          title: localizations.alarmTimeLabel,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 16,
+                            children: [
+                              _AlarmTimeButton(alarm: alarm),
+                              _AlarmLabelField(alarm: alarm),
+                            ],
+                          ),
                         ),
-                        ShadButton(
-                          enabled: !isSaving && !isDeleting,
-                          onPressed: () {
-                            context.read<AlarmEditBloc>().add(
-                              const AlarmEditSubmitted(),
-                            );
-                          },
-                          leading: isSaving
-                              ? SizedBox.square(
-                                  dimension: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: theme.colorScheme.primaryForeground,
-                                  ),
-                                )
-                              : null,
-                          child: Text(localizations.saveAlarm),
+                        _ConfigSectionCard(
+                          title: localizations.alarmRepeatLabel,
+                          child: _AlarmRepeatField(alarm: alarm),
                         ),
-                      ],
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 20,
-                        children: [
-                          _AlarmLabelField(alarm: alarm),
-                          _AlarmTimeField(alarm: alarm),
-                          _AlarmRepeatField(alarm: alarm),
-                          _AlarmSoundSection(alarm: alarm),
-                          _AlarmChallengesField(alarm: alarm),
-
-                          ShadSwitch(
+                        _ConfigSectionCard(
+                          title: localizations.alarmSoundLabel,
+                          child: _AlarmSoundSection(alarm: alarm),
+                        ),
+                        _ConfigSectionCard(
+                          title: localizations.alarmChallengesLabel,
+                          child: _AlarmChallengesField(alarm: alarm),
+                        ),
+                        _ConfigSectionCard(
+                          title: localizations.alarmEnabledLabel,
+                          child: ShadSwitch(
                             value: alarm.isEnabled,
                             onChanged: (isEnabled) {
                               context.read<AlarmEditBloc>().add(
                                 AlarmEditEnabledChanged(isEnabled),
                               );
                             },
-                            label: Text(localizations.alarmEnabledLabel),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
-          ),
+            _AlarmConfigActionBar(
+              isSaving: isSaving,
+              isDeleting: isDeleting,
+              onCancel: () => context.pop(),
+              onSave: () {
+                context.read<AlarmEditBloc>().add(const AlarmEditSubmitted());
+              },
+            ),
+          ],
         ),
       AlarmEditSaveSuccess() ||
       AlarmEditDeleteSuccess() => const SizedBox.shrink(),
@@ -228,8 +220,9 @@ class _AlarmLabelField extends StatelessWidget {
   }
 }
 
-class _AlarmTimeField extends StatelessWidget {
-  const _AlarmTimeField({required this.alarm});
+/// Prominent, tappable time display — the alarm's most important setting.
+class _AlarmTimeButton extends StatelessWidget {
+  const _AlarmTimeButton({required this.alarm});
 
   final AlarmConfig alarm;
 
@@ -251,19 +244,103 @@ class _AlarmTimeField extends StatelessWidget {
     final materialLocalizations = MaterialLocalizations.of(context);
     final time = materialLocalizations.formatTimeOfDay(
       TimeOfDay(hour: alarm.hour, minute: alarm.minute),
+      alwaysUse24HourFormat: MediaQuery.of(context).alwaysUse24HourFormat,
     );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 6,
+      spacing: 8,
       children: [
-        Text(localizations.alarmTimeLabel, style: theme.textTheme.small),
-        ShadButton.outline(
-          onPressed: () => _pickTime(context),
-          leading: const Icon(LucideIcons.clock),
-          child: Text(time),
+        SizedBox(
+          width: double.infinity,
+          child: ShadButton.outline(
+            onPressed: () => _pickTime(context),
+            leading: const Icon(LucideIcons.clock),
+            child: Text(time, style: theme.textTheme.h2),
+          ),
+        ),
+        Center(
+          child: Text(
+            localizations.alarmTimeChangeHint,
+            style: theme.textTheme.muted,
+          ),
         ),
       ],
+    );
+  }
+}
+
+/// Titled card used to group each alarm setting section.
+class _ConfigSectionCard extends StatelessWidget {
+  const _ConfigSectionCard({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return ShadCard(
+      title: Text(title, style: theme.textTheme.large),
+      child: Padding(padding: const EdgeInsets.only(top: 12), child: child),
+    );
+  }
+}
+
+/// Pinned bottom bar with Cancel / Save actions.
+class _AlarmConfigActionBar extends StatelessWidget {
+  const _AlarmConfigActionBar({
+    required this.isSaving,
+    required this.isDeleting,
+    required this.onCancel,
+    required this.onSave,
+  });
+
+  final bool isSaving;
+  final bool isDeleting;
+  final VoidCallback onCancel;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = context.tr;
+    final theme = ShadTheme.of(context);
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: ShadButton.outline(
+                onPressed: onCancel,
+                child: Text(localizations.cancel, textAlign: TextAlign.center),
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: ShadButton(
+                enabled: !isSaving && !isDeleting,
+                onPressed: onSave,
+                leading: isSaving
+                    ? SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: theme.colorScheme.primaryForeground,
+                        ),
+                      )
+                    : null,
+                child: Text(
+                  localizations.saveAlarm,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -293,14 +370,12 @@ class _AlarmRepeatField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final localizations = context.tr;
-    final theme = ShadTheme.of(context);
     final materialLocalizations = MaterialLocalizations.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 10,
       children: [
-        Text(localizations.alarmRepeatLabel, style: theme.textTheme.small),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ShadToggleGroup<String>(
@@ -697,23 +772,14 @@ class _AlarmChallengesField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 6,
       children: [
-        Row(
-          spacing: 8,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Text(
-                localizations.alarmChallengesLabel,
-                style: theme.textTheme.small,
-              ),
-            ),
-            ShadButton.outline(
-              size: ShadButtonSize.sm,
-              onPressed: () => _addChallenge(context, alarm),
-              leading: const Icon(LucideIcons.plus),
-              child: Text(localizations.alarmAddChallenge),
-            ),
-          ],
+        Align(
+          alignment: Alignment.centerRight,
+          child: ShadButton.outline(
+            size: ShadButtonSize.sm,
+            onPressed: () => _addChallenge(context, alarm),
+            leading: const Icon(LucideIcons.plus),
+            child: Text(localizations.alarmAddChallenge),
+          ),
         ),
         if (alarm.challenges.isEmpty)
           Text(
@@ -725,12 +791,17 @@ class _AlarmChallengesField extends StatelessWidget {
             _ChallengeTile(
               index: i,
               challenge: alarm.challenges[i],
-              onTest: alarm.challenges[i] is AlarmScanChallenge
-                  ? () => _testScanChallenge(
-                      context,
-                      alarm.challenges[i] as AlarmScanChallenge,
-                    )
-                  : null,
+              onTest: switch (alarm.challenges[i]) {
+                AlarmScanChallenge() => () => _testScanChallenge(
+                  context,
+                  alarm.challenges[i] as AlarmScanChallenge,
+                ),
+                AlarmMathChallenge() => () => _testMathChallenge(
+                  context,
+                  alarm.challenges[i] as AlarmMathChallenge,
+                ),
+                _ => null,
+              },
               onRemove: () => _updateChallenges(
                 context,
                 [...alarm.challenges]..removeAt(i),
@@ -760,8 +831,29 @@ class _AlarmChallengesField extends StatelessWidget {
     );
   }
 
+  Future<void> _testMathChallenge(
+    BuildContext context,
+    AlarmMathChallenge challenge,
+  ) async {
+    final solved = await Navigator.of(context).push<bool>(
+      appPageRoute<bool>((_) => MathChallengeScreen(challenge: challenge)),
+    );
+    if (solved != true || !context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.tr.scanVerifySuccessMessage)),
+    );
+  }
+
   Future<void> _addChallenge(BuildContext context, AlarmConfig alarm) async {
     final type = await _showChallengePicker(context);
+    if (type == AlarmMathChallenge.typeValue) {
+      if (!context.mounted) return;
+      _updateChallenges(context, [
+        ...alarm.challenges,
+        AlarmMathChallenge(id: AlarmChallenge.newId('math')),
+      ]);
+      return;
+    }
     if (type != 'scan' || !context.mounted) return;
 
     final registeredRepo = _optionalRegisteredRepo(context);
@@ -1092,8 +1184,8 @@ class _ChallengePickerContent extends StatelessWidget {
           icon: LucideIcons.calculator,
           title: localizations.challengeMathTitle,
           description: localizations.challengeMathDescription,
-          badge: localizations.challengeComingSoon,
-          onTap: null,
+          badge: null,
+          onTap: () => Navigator.of(context).pop(AlarmMathChallenge.typeValue),
         ),
         _ChallengeOptionTile(
           icon: LucideIcons.vibrate,
@@ -1241,6 +1333,11 @@ class _ChallengeTile extends StatelessWidget {
             if (shotCount > 0) localizations.scanShotsCount(shotCount),
           ].join(' • '),
         ),
+      AlarmMathChallenge() => (
+        LucideIcons.calculator,
+        localizations.challengeMathTitle,
+        localizations.challengeMathDescription,
+      ),
       _ => (LucideIcons.circleHelp, 'Challenge', ''),
     };
 

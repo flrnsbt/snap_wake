@@ -43,6 +43,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alarmTimeLabel => 'Time';
 
   @override
+  String get alarmTimeChangeHint => 'Tap to change the time';
+
+  @override
   String get alarmRepeatLabel => 'Repeat';
 
   @override
@@ -203,6 +206,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get challengeMathDescription =>
       'Answer a quick calculation to prove you\'re awake.';
+
+  @override
+  String get mathChallengeInstruction => 'Solve the problem to continue';
+
+  @override
+  String get mathChallengeWrongAnswer => 'Incorrect — here\'s a new problem:';
 
   @override
   String get challengeShakeTitle => 'Shake to dismiss';
@@ -600,7 +609,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Scan your registered object to stop the alarm.';
 
   @override
+  String get alarmRingingMathPrompt =>
+      'Solve the math problem to stop the alarm.';
+
+  @override
   String get alarmRingingStartScan => 'Scan object to stop';
+
+  @override
+  String get alarmRingingStartMath => 'Solve to stop';
 
   @override
   String get alarmRingingDismiss => 'Dismiss alarm';

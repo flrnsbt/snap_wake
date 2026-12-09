@@ -33,6 +33,7 @@ class ScanVerificationScreen extends StatefulWidget {
     this.matchThreshold = 0.70,
     this.requiredConsecutiveMatches = 2,
     this.now,
+    this.blockDismiss = false,
   });
 
   static const Duration _frameThrottle = Duration(milliseconds: 320);
@@ -50,6 +51,11 @@ class ScanVerificationScreen extends StatefulWidget {
   final double matchThreshold;
   final int requiredConsecutiveMatches;
   final DateTime Function()? now;
+
+  /// When true (alarm ringing flow), back navigation and the swipe-back
+  /// gesture are blocked until the object verifies or the camera fails —
+  /// the user must not be able to abandon an active alarm challenge.
+  final bool blockDismiss;
 
   @override
   State<ScanVerificationScreen> createState() => _ScanVerificationScreenState();
@@ -345,36 +351,41 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
 
     return MaxWidth(
       maxWidth: 720,
-      child: Scaffold(
-        backgroundColor: canvasColor,
-        appBar: AppBar(
+      child: PopScope(
+        canPop: !widget.blockDismiss || _verified || _error != null,
+        child: Scaffold(
           backgroundColor: canvasColor,
-          foregroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          title: Text(l10n.scanVerifyTitle),
-          actions: [
-            if (_cameraReady && _cameraService.hasMultipleCameras && !_verified)
-              Tooltip(
-                message: l10n.cameraSwitch,
-                child: ShadIconButton.ghost(
-                  foregroundColor: Colors.white,
-                  icon: const Icon(LucideIcons.switchCamera, size: 19),
-                  onPressed: () async {
-                    await _stopLiveVerification();
-                    await _cameraService.switchCamera();
-                    if (mounted) {
-                      setState(() {});
-                      await _startLiveVerification();
-                    }
-                  },
+          appBar: AppBar(
+            backgroundColor: canvasColor,
+            foregroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            title: Text(l10n.scanVerifyTitle),
+            actions: [
+              if (_cameraReady &&
+                  _cameraService.hasMultipleCameras &&
+                  !_verified)
+                Tooltip(
+                  message: l10n.cameraSwitch,
+                  child: ShadIconButton.ghost(
+                    foregroundColor: Colors.white,
+                    icon: const Icon(LucideIcons.switchCamera, size: 19),
+                    onPressed: () async {
+                      await _stopLiveVerification();
+                      await _cameraService.switchCamera();
+                      if (mounted) {
+                        setState(() {});
+                        await _startLiveVerification();
+                      }
+                    },
+                  ),
                 ),
-              ),
-          ],
-        ),
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: _buildBody(l10n),
+            ],
+          ),
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: _buildBody(l10n),
+            ),
           ),
         ),
       ),

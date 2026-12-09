@@ -360,19 +360,16 @@ class _ScanReferenceCaptureScreenState
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.tr.scanCaptureFailed)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.tr.scanCaptureFailed)));
       }
     } finally {
       _isFrameBusy = false;
     }
   }
 
-  Future<void> _recordShot(
-    Uint8List jpegBytes,
-    List<double>? embedding,
-  ) async {
+  Future<void> _recordShot(Uint8List jpegBytes, List<double>? embedding) async {
     if (!mounted || _isComplete) return;
     HapticFeedback.lightImpact();
 
@@ -496,7 +493,9 @@ class _ScanReferenceCaptureScreenState
             ],
           ),
           actions: [
-            if (_cameraReady && _cameraService.hasMultipleCameras && !_isComplete)
+            if (_cameraReady &&
+                _cameraService.hasMultipleCameras &&
+                !_isComplete)
               Tooltip(
                 message: l10n.cameraSwitch,
                 child: ShadIconButton.ghost(
@@ -673,7 +672,6 @@ class _ScanReferenceCaptureScreenState
               matchProgress: _moveProgress,
               completedSteps: _shots.length,
               totalSteps: widget.targetShots,
-             
             ),
           ],
         ),
@@ -702,12 +700,13 @@ class _ScanReferenceCaptureScreenState
                   l10n.scanMultiAngleHintComplete,
                   style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
-                Theme(
-                  data: ThemeData.dark(),
-                  child: ShadInput(
-                    controller: _nameController,
-                    placeholder: Text(l10n.scanChallengeNameHint),
+                ShadInput(
+                  controller: _nameController,
+                  placeholder: Text(
+                    l10n.scanChallengeNameHint,
+                    style: const TextStyle(color: Colors.white54),
                   ),
+                  style: const TextStyle(color: Colors.white),
                 ),
                 if (_isClassifying)
                   Text(

@@ -12,6 +12,7 @@ import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_vibration_service.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
+import 'package:ai_alarm/features/alarm/presentation/pages/math_challenge_screen.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/scan_verification_screen.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_display.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
@@ -61,18 +62,21 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
   late final AlarmVibrationService _vibrationService;
   bool _loading = true;
   bool _completing = false;
-  int _completedScanCount = 0;
-  bool _autoOpenedScanner = false;
+  int _completedChallengeCount = 0;
+  bool _autoOpenedChallenge = false;
 
-  List<AlarmScanChallenge> get _scanChallenges =>
-      _alarm?.challenges.whereType<AlarmScanChallenge>().toList() ?? const [];
+  List<AlarmChallenge> get _challenges => _alarm?.challenges ?? const [];
 
-  bool get _hasPendingScanChallenge {
-    if (_loading &&
-        widget.initialChallengeType == AlarmScanChallenge.typeValue) {
+  AlarmChallenge? get _currentChallenge =>
+      _completedChallengeCount < _challenges.length
+      ? _challenges[_completedChallengeCount]
+      : null;
+
+  bool get _hasPendingChallenge {
+    if (_loading && widget.initialChallengeType != null) {
       return true;
     }
-    return _completedScanCount < _scanChallenges.length;
+    return _completedChallengeCount < _challenges.length;
   }
 
   @override
@@ -111,48 +115,64 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
       );
     }
 
-    if (mounted && _scanChallenges.isNotEmpty && !_autoOpenedScanner) {
-      _autoOpenedScanner = true;
+    if (mounted && _challenges.isNotEmpty && !_autoOpenedChallenge) {
+      _autoOpenedChallenge = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          unawaited(_runScanChallengeFlow());
+          unawaited(_runChallengeFlow());
         }
       });
     }
   }
 
-  Future<void> _runScanChallengeFlow() async {
-    final challenges = _scanChallenges;
+  /// Runs every pending challenge in order — scan challenges push the camera
+  /// verifier, math challenges push the problem screen. Unknown challenge
+  /// types are skipped so the alarm can never get stuck.
+  Future<void> _runChallengeFlow() async {
+    final challenges = _challenges;
     if (challenges.isEmpty || _completing) return;
 
-    while (mounted && _completedScanCount < challenges.length) {
-      final challenge = challenges[_completedScanCount];
-      final verified = await Navigator.of(context).push<bool>(
+    while (mounted && _completedChallengeCount < challenges.length) {
+      final challenge = challenges[_completedChallengeCount];
+      final verified = await _runChallenge(challenge);
+      if (!mounted) return;
+      if (verified == true) {
+        setState(() => _completedChallengeCount += 1);
+      } else {
+        // User popped the challenge screen without completing it; keep ringing.
+        return;
+      }
+    }
+
+    if (mounted && _completedChallengeCount >= challenges.length) {
+      await _dismissAlarm();
+    }
+  }
+
+  Future<bool?> _runChallenge(AlarmChallenge challenge) {
+    return switch (challenge) {
+      AlarmScanChallenge() => Navigator.of(context).push<bool>(
         appPageRoute<bool>(
           (_) => ScanVerificationScreen(
             challenge: challenge,
             cameraService: widget.cameraService,
             embeddingService: widget.embeddingService,
             classifierService: widget.classifierService,
+            blockDismiss: true,
           ),
         ),
-      );
-      if (!mounted) return;
-      if (verified == true) {
-        setState(() => _completedScanCount += 1);
-      } else {
-        // User popped scanner without completing the object match; keep ringing.
-        return;
-      }
-    }
-
-    if (mounted && _completedScanCount >= challenges.length) {
-      await _dismissAlarm();
-    }
+      ),
+      AlarmMathChallenge() => Navigator.of(context).push<bool>(
+        appPageRoute<bool>(
+          (_) => MathChallengeScreen(challenge: challenge, blockDismiss: true),
+        ),
+      ),
+      _ => Future.value(true),
+    };
   }
 
   Future<void> _dismissAlarm() async {
-    if (_completing || _hasPendingScanChallenge) return;
+    if (_completing || _hasPendingChallenge) return;
     setState(() => _completing = true);
     await _vibrationService.stopRinging();
     await widget.coordinator.completeAlarm(widget.alarmId);
@@ -174,7 +194,9 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
     final localizations = context.tr;
     final theme = ShadTheme.of(context);
     final alarm = _alarm;
-    final scanChallenges = _scanChallenges;
+    final hasPendingChallenge = _hasPendingChallenge;
+    final currentChallenge = _currentChallenge;
+    final pendingCount = _challenges.length - _completedChallengeCount;
     final labelText = alarm?.label.trim().isNotEmpty == true
         ? alarm!.label
         : localizations.alarmRingingTitle;
@@ -183,7 +205,7 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
         : MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.now());
 
     return PopScope(
-      canPop: !_hasPendingScanChallenge && !_completing,
+      canPop: !hasPendingChallenge && !_completing,
       child: MaxWidth(
         child: Scaffold(
           body: SafeArea(
@@ -195,8 +217,8 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
                 children: [
                   const Spacer(),
                   Icon(
-                    _hasPendingScanChallenge
-                        ? LucideIcons.scanSearch
+                    hasPendingChallenge
+                        ? LucideIcons.target
                         : LucideIcons.alarmClock,
                     size: 56,
                     color: theme.colorScheme.primary,
@@ -214,23 +236,24 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
                     style: theme.textTheme.h3,
                   ),
                   const SizedBox(height: 24),
-                  if (scanChallenges.isNotEmpty)
+                  if (pendingCount > 0)
                     ShadCard(
                       child: Column(
                         spacing: 8,
                         children: [
                           Text(
                             localizations.alarmRingingChallengeStep(
-                              (_completedScanCount + 1).clamp(
-                                1,
-                                scanChallenges.length,
-                              ),
-                              scanChallenges.length,
+                              _completedChallengeCount + 1,
+                              _challenges.length,
                             ),
                             style: theme.textTheme.small,
                           ),
                           Text(
-                            localizations.alarmRingingScanPrompt,
+                            switch (currentChallenge) {
+                              AlarmMathChallenge() =>
+                                localizations.alarmRingingMathPrompt,
+                              _ => localizations.alarmRingingScanPrompt,
+                            },
                             textAlign: TextAlign.center,
                             style: theme.textTheme.muted,
                           ),
@@ -238,11 +261,19 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
                       ),
                     ),
                   const Spacer(),
-                  if (_hasPendingScanChallenge)
+                  if (hasPendingChallenge)
                     ShadButton(
-                      onPressed: _loading ? null : _runScanChallengeFlow,
-                      leading: const Icon(LucideIcons.camera),
-                      child: Text(localizations.alarmRingingStartScan),
+                      onPressed: _loading ? null : _runChallengeFlow,
+                      leading: Icon(
+                        currentChallenge is AlarmMathChallenge
+                            ? LucideIcons.calculator
+                            : LucideIcons.camera,
+                      ),
+                      child: Text(
+                        currentChallenge is AlarmMathChallenge
+                            ? localizations.alarmRingingStartMath
+                            : localizations.alarmRingingStartScan,
+                      ),
                     )
                   else
                     ShadButton.destructive(

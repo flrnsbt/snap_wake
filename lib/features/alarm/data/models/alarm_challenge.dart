@@ -16,6 +16,7 @@ abstract class AlarmChallenge extends Equatable {
   factory AlarmChallenge.fromJson(Map<String, Object?> json) {
     return switch (json['type']) {
       AlarmScanChallenge.typeValue => AlarmScanChallenge.fromJson(json),
+      AlarmMathChallenge.typeValue => AlarmMathChallenge.fromJson(json),
       _ => throw const FormatException('Unknown alarm challenge type'),
     };
   }
@@ -164,4 +165,33 @@ class AlarmScanChallenge extends AlarmChallenge {
     referenceEmbeddings,
     detectedLabel,
   ];
+}
+
+/// Requires the user to solve a randomly generated arithmetic problem.
+///
+/// The problem is generated at ring time, so the challenge stores no answer
+/// data — only its identity.
+class AlarmMathChallenge extends AlarmChallenge {
+  const AlarmMathChallenge({required this.id});
+
+  static const typeValue = 'math';
+
+  final String id;
+
+  @override
+  String get type => typeValue;
+
+  @override
+  Map<String, Object?> toJson() => {'type': typeValue, 'id': id};
+
+  factory AlarmMathChallenge.fromJson(Map<String, Object?> json) {
+    final id = json['id'];
+    if (id is! String || id.isEmpty) {
+      throw const FormatException('Invalid math challenge');
+    }
+    return AlarmMathChallenge(id: id);
+  }
+
+  @override
+  List<Object?> get props => [id];
 }

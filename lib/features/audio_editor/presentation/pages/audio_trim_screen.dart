@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
+import 'package:ai_alarm/core/utils/audio_mime.dart';
 import 'package:ai_alarm/features/audio_editor/data/services/wav_audio.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,7 +74,9 @@ class _AudioTrimScreenState extends State<AudioTrimScreen> {
 
     // Non-WAV (or exotic WAV): get the duration from the player.
     try {
-      await _player.setSource(BytesSource(widget.bytes));
+      await _player.setSource(
+        BytesSource(widget.bytes, mimeType: audioMimeTypeFor(widget.bytes)),
+      );
       final duration = await _player.getDuration();
       if (!mounted) return;
       final ms = (duration?.inMilliseconds ?? 0).toDouble();
@@ -107,8 +110,15 @@ class _AudioTrimScreenState extends State<AudioTrimScreen> {
     }
 
     await _player.stop();
-    await _player.play(BytesSource(widget.bytes));
-    await _player.seek(Duration(milliseconds: _startMs.round()));
+    try {
+      await _player.play(
+        BytesSource(widget.bytes, mimeType: audioMimeTypeFor(widget.bytes)),
+      );
+      await _player.seek(Duration(milliseconds: _startMs.round()));
+    } catch (_) {
+      if (mounted) setState(() => _playing = false);
+      return;
+    }
 
     _positionSubscription?.cancel();
     _positionSubscription = _player.onPositionChanged.listen((position) {
@@ -139,9 +149,7 @@ class _AudioTrimScreenState extends State<AudioTrimScreen> {
         startSeconds: _startMs / 1000,
         endSeconds: _endMs / 1000,
       );
-      Navigator.of(context).pop(
-        AudioTrimResult(bytes: result.bytes),
-      );
+      Navigator.of(context).pop(AudioTrimResult(bytes: result.bytes));
       return;
     }
 
@@ -281,12 +289,9 @@ class _Waveform extends StatelessWidget {
           startFraction: startFraction,
           endFraction: endFraction,
           barColor: Theme.of(context).colorScheme.primary,
-          dimColor: Theme.of(
-            context,
-          ).colorScheme.onSurface.withValues(alpha: 0.15),
-          trackColor: Theme.of(
-            context,
-          ).colorScheme.surfaceContainerHighest,
+          dimColor: Theme.of(context).colorScheme.onSurface
+              .withValues(alpha: 0.15),
+          trackColor: Theme.of(context).colorScheme.surfaceContainerHighest,
         ),
       ),
     );
@@ -314,10 +319,7 @@ class _WaveformPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final bg = Paint()..color = trackColor;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Offset.zero & size,
-        const Radius.circular(12),
-      ),
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
       bg,
     );
 

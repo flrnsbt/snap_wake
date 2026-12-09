@@ -1,0 +1,260 @@
+{
+  "@@locale": "fr",
+  "appTitle": "SnapWake",
+  "alarmsTitle": "Alarmes",
+  "settingsTitle": "Réglages",
+  "cameraTitle": "Appareil photo",
+  "addAlarm": "Ajouter une alarme",
+  "languageLabel": "Langue",
+  "systemDefaultLanguage": "Langue du système",
+  "alarmDetails": "Détails de l'alarme",
+  "alarmLabel": "Libellé",
+  "alarmLabelHint": "ex. Réveil",
+  "alarmTimeLabel": "Heure",
+  "alarmTimeChangeHint": "Touchez pour changer l'heure",
+  "alarmRepeatLabel": "Répétition",
+  "alarmEnabledLabel": "Activée",
+  "alarmDoesNotRepeat": "Ne se répète pas",
+  "alarmEveryDay": "Tous les jours",
+  "alarmWeekdays": "Semaine",
+  "saveAlarm": "Enregistrer",
+  "deleteAlarm": "Supprimer",
+  "deleteAlarmConfirmationDescription": "Cette action supprimera définitivement l'alarme.",
+  "cancel": "Annuler",
+  "retry": "Réessayer",
+  "newAlarm": "Nouvelle alarme",
+  "editAlarm": "Modifier l'alarme",
+  "noAlarmsTitle": "Aucune alarme",
+  "noAlarmsDescription": "Créez votre première alarme pour commencer.",
+  "alarmLoadFailed": "Impossible de charger les alarmes.",
+  "alarmSaveFailed": "Impossible d'enregistrer l'alarme.",
+  "alarmDeleteFailed": "Impossible de supprimer l'alarme.",
+  "alarmChallengesLabel": "Défis",
+  "alarmChallengesEmpty": "Aucun défi. L'alarme peut être reportée librement.",
+  "alarmAddChallenge": "Ajouter un défi",
+  "challengeScanObject": "Scanner un objet",
+  "challengeScanObjectHint": "Montrez un objet précis à l'appareil photo pour reporter",
+  "scanChallengeTitle": "Scanner un objet",
+  "scanChallengeNameHint": "Nommez cet objet",
+  "scanRetake": "Reprendre",
+  "scanUsePhoto": "Utiliser la photo",
+  "scanNoCamera": "Aucun appareil photo trouvé.",
+  "scanCameraUnavailable": "L'appareil photo n'est pas disponible.",
+  "scanClassifying": "Identification de l'objet…",
+  "scanDetectedAs": "Ressemble à",
+  "scanCaptureFailed": "Impossible de prendre la photo.",
+  "cameraUnavailable": "L'appareil photo n'est pas disponible.",
+  "cameraCaptureFailed": "Impossible de prendre la photo.",
+  "cameraClassifyFailed": "Impossible d'analyser la photo.",
+  "cameraRetake": "Reprendre",
+  "settingsAppearance": "Apparence",
+  "themeModeSystem": "Système",
+  "themeModeLight": "Clair",
+  "themeModeDark": "Sombre",
+  "alarmWeekend": "Week-end",
+  "alarmCountdownIn": "dans {duration}",
+  "challengePickerTitle": "Choisissez un défi",
+  "challengePickerDescription": "Tous les défis doivent être réussis, dans l'ordre, avant de pouvoir reporter l'alarme.",
+  "challengeHowItWorks": "Comment ça marche",
+  "challengeStepCapture": "Prenez une photo de référence d'un objet",
+  "challengeStepShow": "Quand l'alarme sonne, montrez l'objet à l'appareil photo",
+  "challengeStepOrder": "Tous les défis doivent être réussis dans l'ordre",
+  "challengeScanDescription": "Prenez une photo d'un objet. À l'heure de l'alarme, vous devrez montrer cet objet à l'appareil photo.",
+  "challengeComingSoon": "Bientôt disponible",
+  "challengeMathTitle": "Résoudre un problème de maths",
+  "challengeMathDescription": "Répondez à un calcul rapide pour prouver que vous êtes réveillé.",
+  "mathChallengeInstruction": "Résolvez le problème pour continuer",
+  "mathChallengeWrongAnswer": "Incorrect — voici un nouveau problème :",
+  "challengeShakeTitle": "Secouer pour fermer",
+  "challengeShakeDescription": "Secouez le téléphone pour reporter l'alarme.",
+  "ringtonesTitle": "Sonneries",
+  "ringtoneDefault": "Par défaut",
+  "ringtoneSetDefault": "Définir par défaut",
+  "ringtonePreview": "Écouter",
+  "ringtoneStopPreview": "Arrêter l'aperçu",
+  "ringtoneAdd": "Ajouter une sonnerie",
+  "ringtonePickerTitle": "Sonnerie",
+  "ringtonePickerDefault": "Par défaut ({name})",
+  "alarmRingtoneLabel": "Sonnerie",
+  "alarmVibrateLabel": "Vibrer",
+  "alarmVibrationDescription": "Vibre pendant que l'alarme sonne",
+  "settingsVibration": "Vibration",
+  "settingsRingtones": "Sonneries",
+  "settingsRingtonesDescription": "Gérez et ajoutez des sonneries",
+  "settingsDeleteAllAlarms": "Supprimer toutes les alarmes",
+  "deleteAllAlarmsConfirmationDescription": "Cette action supprimera définitivement toutes les alarmes.",
+  "ringtoneLoadFailed": "Impossible de charger les sonneries.",
+  "ringtoneAddFailed": "Impossible d'ajouter la sonnerie.",
+  "ringtoneSectionBuiltIn": "Intégrées",
+  "ringtoneSectionCustom": "Ajoutées par vous",
+  "ringtoneSectionEmpty": "Rien ici pour le moment.",
+  "audioTrimPreview": "Aperçu",
+  "audioTrimStop": "Arrêter",
+  "audioTrimLoadFailed": "Impossible de lire ce fichier audio.",
+  "audioTrimFormatNote": "Ce format ne peut pas être coupé sans perte — la coupe est appliquée à la lecture.",
+  "alarmSoundLabel": "Son",
+  "alarmVibrationPatternLabel": "Modèle de vibration",
+  "vibrationPatternPickerTitle": "Modèle de vibration",
+  "vibrationPatternsTitle": "Vibrations",
+  "vibrationPatternAdd": "Ajouter un modèle",
+  "vibrationPatternNew": "Nouveau modèle",
+  "vibrationPatternNameHint": "Nom du modèle",
+  "vibrationPatternNameRequired": "Entrez un nom.",
+  "vibrationPatternAddSegment": "Ajouter une étape",
+  "vibrationSegmentBuzz": "Vibration",
+  "vibrationSegmentPause": "Pause",
+  "vibrationPatternTest": "Tester",
+  "vibrationPatternEmpty": "Aucun modèle personnalisé.",
+  "settingsVibrations": "Vibrations",
+  "settingsSoundAndVibration": "Son et vibration",
+  "settingsSoundAndVibrationDescription": "Son d'alarme par défaut, retour haptique et modèles personnalisés",
+  "settingsVibrationPatternsCount": "{count, plural, =1{1 modèle disponible} other{{count} modèles disponibles}}",
+  "@settingsVibrationPatternsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDangerZone": "Données et réinitialisation",
+  "settingsDeleteAllAlarmsDescription": "Supprime définitivement toutes les alarmes enregistrées sur cet appareil.",
+  "ringtoneDefaultSection": "Par défaut actif",
+  "ringtoneCustomEmptyDescription": "Importez des fichiers audio MP3, WAV, M4A ou OGG et coupez-les pour vos alarmes.",
+  "ringtoneImporting": "Préparation de la sonnerie…",
+  "deleteRingtoneConfirmationDescription": "Cette action supprimera définitivement cette sonnerie.",
+  "vibrationEnabledTitle": "Vibration des alarmes",
+  "vibrationEnabledDescription": "Fait vibrer l'appareil quand les alarmes sonnent",
+  "vibrationDisabledHint": "La vibration des alarmes est désactivée. Activez-la pour sentir les alarmes.",
+  "vibrationCustomEmptyDescription": "Créez des rythmes de vibrations et de pauses pour vos alarmes.",
+  "vibrationPatternNameLabel": "Nom du modèle",
+  "vibrationPatternPreviewLabel": "Chronologie du modèle",
+  "vibrationPatternTotalDuration": "{ms} ms au total",
+  "@vibrationPatternTotalDuration": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "vibrationPatternStepCount": "{count, plural, =1{1 étape} other{{count} étapes}}",
+  "@vibrationPatternStepCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vibrationPatternEdit": "Modifier le modèle",
+  "vibrationPatternSegmentsLabel": "Étapes",
+  "vibrationPatternNeedBuzz": "Ajoutez au moins une étape de vibration d'une durée supérieure à 0 ms.",
+  "vibrationPatternAddBuzz": "Ajouter une vibration",
+  "vibrationPatternAddPause": "Ajouter une pause",
+  "deleteVibrationConfirmationDescription": "Cette action supprimera définitivement ce modèle de vibration.",
+  "vibrationStepDurationLabel": "Durée (ms)",
+  "vibrationDurationMs": "{ms} ms",
+  "@vibrationDurationMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "vibrationBuzzShort": "Vibration {ms}ms",
+  "@vibrationBuzzShort": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "vibrationPauseShort": "Pause {ms}ms",
+  "@vibrationPauseShort": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "close": "Fermer",
+  "cameraLiveStatus": "En direct",
+  "cameraPausedStatus": "En pause",
+  "cameraStarting": "Démarrage de l'appareil photo…",
+  "cameraScanningHint": "Pointez l'appareil photo vers un objet",
+  "cameraTopMatch": "Meilleure correspondance",
+  "cameraPredictionsLabel": "Détections en direct",
+  "cameraPauseDetection": "Mettre la détection en pause",
+  "cameraResumeDetection": "Reprendre la détection",
+  "cameraSwitch": "Changer d'appareil photo",
+  "cameraModelUnavailable": "La reconnaissance d'objets n'est pas disponible sur cet appareil.",
+  "scanMultiAngleStart": "Démarrer le scan multi-angles",
+  "scanMultiAngleProgress": "Angle {current} sur {total}",
+  "@scanMultiAngleProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "scanMultiAngleHintStart": "Centrez l'objet dans le cadre, puis démarrez.",
+  "scanMultiAngleHintMove": "Tournez ou inclinez lentement l'objet pour l'angle suivant…",
+  "scanMultiAngleHintComplete": "Tous les angles capturés ! Nommez cet objet pour enregistrer.",
+  "scanAngleFront": "Vue de face",
+  "scanAngleLeft": "Tournez légèrement à gauche",
+  "scanAngleRight": "Tournez légèrement à droite",
+  "scanAngleTop": "Inclinez depuis légèrement au-dessus",
+  "scanCaptureManual": "Capturer l'angle",
+  "scanRetakeAll": "Recommencer",
+  "scanShotsCount": "{count, plural, =1{1 angle} other{{count} angles}}",
+  "@scanShotsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanVerifyTitle": "Vérifier l'objet",
+  "scanVerifyLookingFor": "Montrez : {name}",
+  "@scanVerifyLookingFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scanVerifyPositionHint": "Alignez l'objet dans le cadre — vérification automatique",
+  "scanVerifyAlmostThere": "Restez stable… comparaison en cours",
+  "scanVerifyMatched": "Objet vérifié !",
+  "scanVerifyTestAction": "Tester le scan",
+  "scanVerifySuccessMessage": "Objet reconnu avec succès !",
+  "scanVerifyEmbeddingUnavailable": "La reconnaissance d'objets n'est pas disponible sur cet appareil.",
+  "scanGuidanceHoldSteady": "Restez stable dans le cadre…",
+  "scanGuidanceMoveHorizontally": "Déplacez-vous horizontalement (gauche ou droite)",
+  "scanGuidanceMoveVertically": "Inclinez ou surélevez légèrement l'appareil",
+  "scanGuidanceAngleTooSimilar": "L'angle semble trop similaire — éloignez-vous un peu plus",
+  "scanGuidanceDarkFrame": "L'image est trop sombre — visez un objet éclairé",
+  "challengePickObjectTitle": "Choisissez un objet",
+  "challengePickObjectDescription": "Réutilisez un objet enregistré ou scannez-en un nouveau avec l'appareil photo.",
+  "challengeScanNewObject": "Scanner un nouvel objet",
+  "challengeScanNewObjectHint": "Capturez plusieurs angles avec l'appareil photo",
+  "challengeRegisteredObjectsLabel": "Objets enregistrés",
+  "alarmRingingTitle": "Alarme en cours",
+  "alarmRingingScanPrompt": "Scannez votre objet enregistré pour arrêter l'alarme.",
+  "alarmRingingMathPrompt": "Résolvez le problème de maths pour arrêter l'alarme.",
+  "alarmRingingStartScan": "Scanner pour arrêter",
+  "alarmRingingStartMath": "Résoudre pour arrêter",
+  "alarmRingingDismiss": "Fermer l'alarme",
+  "alarmRingingChallengeStep": "Défi {current} sur {total}",
+  "@alarmRingingChallengeStep": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
+}

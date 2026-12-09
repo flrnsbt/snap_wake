@@ -320,6 +320,7 @@ Future<T?> showAppAdaptiveDialog<T>({
         description: description,
         actions: actions,
         constraints: BoxConstraints(maxWidth: maxDialogWidth),
+        radius: const BorderRadius.all(Radius.circular(16)),
         scrollable: true,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxDialogWidth),
@@ -365,6 +366,7 @@ Future<bool> showAppConfirmDialog({
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: ShadDialog.alert(
         constraints: const BoxConstraints(maxWidth: 420),
+        radius: const BorderRadius.all(Radius.circular(16)),
         title: Text(title),
         description: Text(description),
         actions: [

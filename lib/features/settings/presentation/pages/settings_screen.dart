@@ -177,6 +177,7 @@ class _LanguageSection extends StatelessWidget {
   String _localeLabel(Locale locale) {
     return switch (locale.languageCode) {
       'en' => 'English',
+      'fr' => 'Français',
       _ => locale.languageCode.toUpperCase(),
     };
   }
@@ -244,7 +245,9 @@ class _SoundAndVibrationSectionState extends State<_SoundAndVibrationSection> {
                       child: Icon(LucideIcons.music),
                     ),
                     title: Text(localizations.settingsRingtones),
-                    description: Text(localizations.settingsRingtonesDescription),
+                    description: Text(
+                      localizations.settingsRingtonesDescription,
+                    ),
                     actions: Row(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 8,
@@ -285,7 +288,9 @@ class _SoundAndVibrationSectionState extends State<_SoundAndVibrationSection> {
                       ),
                     ),
                     title: Text(localizations.vibrationEnabledTitle),
-                    description: Text(localizations.vibrationEnabledDescription),
+                    description: Text(
+                      localizations.vibrationEnabledDescription,
+                    ),
                     actions: ShadSwitch(
                       value: enabled,
                       onChanged: (value) =>
@@ -365,9 +370,8 @@ class _DangerSection extends StatelessWidget {
       );
     } catch (_) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.tr.alarmDeleteFailed)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.tr.alarmDeleteFailed)));
     }
   }
 }

@@ -72,7 +72,7 @@ void main() {
     });
 
     test('ignores unsupported locales', () async {
-      await cubit.setLocale(const Locale('fr'));
+      await cubit.setLocale(const Locale('de'));
 
       expect(cubit.state, isNull);
       expect(LocalizationRepository(storageService).locale, isNull);

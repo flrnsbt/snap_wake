@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
+import 'app_localizations_fr.dart';
 
 // ignore_for_file: type=lint
 
@@ -89,7 +90,10 @@ abstract class AppLocalizations {
       ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[Locale('en')];
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('fr'),
+  ];
 
   /// No description provided for @appTitle.
   ///
@@ -156,6 +160,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Time'**
   String get alarmTimeLabel;
+
+  /// No description provided for @alarmTimeChangeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to change the time'**
+  String get alarmTimeChangeHint;
 
   /// No description provided for @alarmRepeatLabel.
   ///
@@ -462,6 +472,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Answer a quick calculation to prove you\'re awake.'**
   String get challengeMathDescription;
+
+  /// No description provided for @mathChallengeInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Solve the problem to continue'**
+  String get mathChallengeInstruction;
+
+  /// No description provided for @mathChallengeWrongAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect — here\'s a new problem:'**
+  String get mathChallengeWrongAnswer;
 
   /// No description provided for @challengeShakeTitle.
   ///
@@ -1129,11 +1151,23 @@ abstract class AppLocalizations {
   /// **'Scan your registered object to stop the alarm.'**
   String get alarmRingingScanPrompt;
 
+  /// No description provided for @alarmRingingMathPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Solve the math problem to stop the alarm.'**
+  String get alarmRingingMathPrompt;
+
   /// No description provided for @alarmRingingStartScan.
   ///
   /// In en, this message translates to:
   /// **'Scan object to stop'**
   String get alarmRingingStartScan;
+
+  /// No description provided for @alarmRingingStartMath.
+  ///
+  /// In en, this message translates to:
+  /// **'Solve to stop'**
+  String get alarmRingingStartMath;
 
   /// No description provided for @alarmRingingDismiss.
   ///
@@ -1159,7 +1193,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['en'].contains(locale.languageCode);
+      <String>['en', 'fr'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -1170,6 +1204,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   switch (locale.languageCode) {
     case 'en':
       return AppLocalizationsEn();
+    case 'fr':
+      return AppLocalizationsFr();
   }
 
   throw FlutterError(
