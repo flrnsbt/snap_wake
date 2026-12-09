@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:ai_alarm/core/ml/classification_result.dart';
 import 'package:ai_alarm/core/ml/image_tensor.dart';
 import 'package:camera/camera.dart' show CameraImage;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 
@@ -52,6 +53,16 @@ class ImageClassifierService {
         .map((line) => line.trim())
         .where((line) => line.isNotEmpty)
         .toList();
+
+    if (kIsWeb) {
+      // Flutter Web serves pubspec assets under `assets/<assetKey>`.
+      try {
+        _session = await _ort.createSession('assets/$_modelAsset');
+      } catch (_) {
+        _session = await _ort.createSession(_modelAsset);
+      }
+      return;
+    }
 
     _session = await _ort.createSessionFromAsset(
       _modelAsset,

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:ai_alarm/core/ml/image_tensor.dart';
 import 'package:camera/camera.dart' show CameraImage;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 
 /// Extracts 576-dim instance-level embeddings from MobileNetV3-Small via
@@ -44,6 +45,15 @@ class ObjectEmbeddingService {
 
   Future<void> initialize() async {
     if (_session != null) return;
+    if (kIsWeb) {
+      // Flutter Web serves pubspec assets under `assets/<assetKey>`.
+      try {
+        _session = await _ort.createSession('assets/$modelAsset');
+      } catch (_) {
+        _session = await _ort.createSession(modelAsset);
+      }
+      return;
+    }
     _session = await _ort.createSessionFromAsset(
       modelAsset,
       options: OrtSessionOptions(intraOpNumThreads: 4),

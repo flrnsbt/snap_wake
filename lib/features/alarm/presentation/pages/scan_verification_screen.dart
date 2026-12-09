@@ -329,33 +329,41 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
         ? widget.challenge.name
         : widget.challenge.detectedLabel ?? l10n.challengeScanObject;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          CameraPreviewFrame(controller: _cameraService.controller),
-          ScanOverlayFrame(
-            isScanning: _embeddingReady && !_verified,
-            verified: _verified,
-            matchProgress: _matchProgress,
-            topBanner: _TargetHeaderPill(
-              thumbnailBytes: _thumbnailBytes,
-              label: l10n.scanVerifyLookingFor(displayName),
-              matchPercent: (_matchProgress * 100).round(),
-              verified: _verified,
-            ),
-            bottomContent: _VerificationStatusCard(
-              verified: _verified,
-              embeddingReady: _embeddingReady,
-              almostThere:
-                  !_verified &&
-                  (_consecutiveMatches > 0 || _matchProgress >= 0.65),
-              matchProgress: _matchProgress,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CameraPreviewFrame(controller: _cameraService.controller),
+                ScanOverlayFrame(
+                  isScanning: _embeddingReady && !_verified,
+                  verified: _verified,
+                  matchProgress: _matchProgress,
+                  topBanner: _TargetHeaderPill(
+                    thumbnailBytes: _thumbnailBytes,
+                    label: l10n.scanVerifyLookingFor(displayName),
+                    matchPercent: (_matchProgress * 100).round(),
+                    verified: _verified,
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+        _VerificationStatusCard(
+          verified: _verified,
+          embeddingReady: _embeddingReady,
+          almostThere:
+              !_verified &&
+              (_consecutiveMatches > 0 || _matchProgress >= 0.65),
+          matchProgress: _matchProgress,
+        ),
+      ],
     );
   }
 }

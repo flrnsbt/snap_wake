@@ -14,26 +14,20 @@ import 'package:shadcn_ui/shadcn_ui.dart'
     show LucideIcons, ShadButton, ShadButtonSize, ShadIconButton, ShadTheme;
 
 class CameraScreen extends StatelessWidget {
-  const CameraScreen({super.key, this.cubit});
-
-  /// Optional injected [CameraCubit] for testing; when null, creates and owns
-  /// a live instance.
-  final CameraCubit? cubit;
+  const CameraScreen({
+    super.key,
+    required this.cameraService,
+    required this.imageClassifierService,
+  });
+  final CameraService cameraService;
+  final ImageClassifierService imageClassifierService;
 
   @override
   Widget build(BuildContext context) {
-    final injected = cubit;
-    if (injected != null) {
-      return BlocProvider<CameraCubit>.value(
-        value: injected,
-        child: const _CameraView(),
-      );
-    }
-
     return BlocProvider(
       create: (_) => CameraCubit(
-        service: CameraService(),
-        imageClassifier: ImageClassifierService(),
+        service: cameraService,
+        imageClassifier: imageClassifierService,
       )..add(const CameraStarted()),
       child: const _CameraView(),
     );
@@ -101,13 +95,10 @@ class _CameraView extends StatelessWidget {
                         child: ShadIconButton.ghost(
                           foregroundColor: Colors.white,
                           icon: Icon(
-                            state.isLive
-                                ? LucideIcons.pause
-                                : LucideIcons.play,
+                            state.isLive ? LucideIcons.pause : LucideIcons.play,
                             size: 19,
                           ),
-                          onPressed: () =>
-                              cubit.add(const CameraLiveToggled()),
+                          onPressed: () => cubit.add(const CameraLiveToggled()),
                         ),
                       ),
                     const SizedBox(width: 4),
@@ -126,9 +117,8 @@ class _CameraView extends StatelessWidget {
                 ),
                 CameraFailure(:final message) => _CameraError(
                   message: _errorMessage(localizations, message),
-                  onRetry: () => context.read<CameraCubit>().add(
-                    const CameraStarted(),
-                  ),
+                  onRetry: () =>
+                      context.read<CameraCubit>().add(const CameraStarted()),
                 ),
                 CameraReady() => _CameraReadyView(state: state),
                 _ => const SizedBox.shrink(),
@@ -372,10 +362,7 @@ class _CameraPreviewArea extends StatelessWidget {
           return Image.memory(capture, fit: BoxFit.cover);
         }
 
-        final controller = context
-            .read<CameraCubit>()
-            .cameraService
-            .controller;
+        final controller = context.read<CameraCubit>().cameraService.controller;
         if (controller == null || !controller.value.isInitialized) {
           return const Center(
             child: CircularProgressIndicator(color: Colors.white),
@@ -386,8 +373,9 @@ class _CameraPreviewArea extends StatelessWidget {
           builder: (context, constraints) {
             final sensorRatio = controller.value.aspectRatio;
             final isPortraitBox = constraints.maxHeight > constraints.maxWidth;
-            final displayRatio =
-                isPortraitBox && sensorRatio > 1 ? 1 / sensorRatio : sensorRatio;
+            final displayRatio = isPortraitBox && sensorRatio > 1
+                ? 1 / sensorRatio
+                : sensorRatio;
 
             final previewHeight = 1000.0;
             final previewWidth = previewHeight * displayRatio;
@@ -525,9 +513,7 @@ class _LivePredictionsPanel extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    isLive
-                        ? l10n.cameraScanningHint
-                        : l10n.cameraPausedStatus,
+                    isLive ? l10n.cameraScanningHint : l10n.cameraPausedStatus,
                     style: const TextStyle(color: Colors.white70, fontSize: 14),
                   ),
                 ),

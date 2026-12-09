@@ -231,5 +231,10 @@
   "scanGuidanceMoveHorizontally": "Move horizontally (left or right)",
   "scanGuidanceMoveVertically": "Tilt or raise camera slightly above",
   "scanGuidanceAngleTooSimilar": "Angle looks too similar — move a bit further",
-  "scanGuidanceDarkFrame": "Frame is too dark — aim at a lit object"
+  "scanGuidanceDarkFrame": "Frame is too dark — aim at a lit object",
+  "challengePickObjectTitle": "Choose an object",
+  "challengePickObjectDescription": "Reuse a registered item or scan a new one with the camera.",
+  "challengeScanNewObject": "Scan new object",
+  "challengeScanNewObjectHint": "Capture multiple angles with the camera",
+  "challengeRegisteredObjectsLabel": "Registered objects"
 }

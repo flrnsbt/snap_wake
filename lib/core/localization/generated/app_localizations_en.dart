@@ -574,4 +574,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanGuidanceDarkFrame => 'Frame is too dark — aim at a lit object';
+
+  @override
+  String get challengePickObjectTitle => 'Choose an object';
+
+  @override
+  String get challengePickObjectDescription =>
+      'Reuse a registered item or scan a new one with the camera.';
+
+  @override
+  String get challengeScanNewObject => 'Scan new object';
+
+  @override
+  String get challengeScanNewObjectHint =>
+      'Capture multiple angles with the camera';
+
+  @override
+  String get challengeRegisteredObjectsLabel => 'Registered objects';
 }

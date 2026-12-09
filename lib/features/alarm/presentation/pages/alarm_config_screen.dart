@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/utils/app_dialogs.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
+import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repository.dart';
+import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_edit_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/scan_reference_capture_screen.dart';
@@ -165,7 +169,7 @@ class _AlarmConfigBody extends StatelessWidget {
                           _AlarmTimeField(alarm: alarm),
                           _AlarmRepeatField(alarm: alarm),
                           _AlarmSoundSection(alarm: alarm),
-                                                    _AlarmChallengesField(alarm: alarm),
+                          _AlarmChallengesField(alarm: alarm),
 
                           ShadSwitch(
                             value: alarm.isEnabled,
@@ -293,56 +297,62 @@ class _AlarmRepeatField extends StatelessWidget {
       spacing: 10,
       children: [
         Text(localizations.alarmRepeatLabel, style: theme.textTheme.small),
-        ShadToggleGroup<String>(
-          key: ValueKey('alarm-repeat-preset-${alarm.uID}'),
-          variant: ShadToggleVariant.outline,
-          size: ShadButtonSize.sm,
-          spacing: 4,
-          initialValue: _activePreset(),
-          allowDeselection: false,
-          onChanged: (preset) {
-            if (preset == null) return;
-            context.read<AlarmEditBloc>().add(
-              AlarmEditRepeatDaysChanged(_presetDays[preset]!),
-            );
-          },
-          items: [
-            ShadToggleGroupItem(
-              value: 'none',
-              child: Text(localizations.alarmDoesNotRepeat),
-            ),
-            ShadToggleGroupItem(
-              value: 'daily',
-              child: Text(localizations.alarmEveryDay),
-            ),
-            ShadToggleGroupItem(
-              value: 'weekdays',
-              child: Text(localizations.alarmWeekdays),
-            ),
-            ShadToggleGroupItem(
-              value: 'weekend',
-              child: Text(localizations.alarmWeekend),
-            ),
-          ],
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ShadToggleGroup<String>(
+            key: ValueKey('alarm-repeat-preset-${alarm.uID}'),
+            variant: ShadToggleVariant.outline,
+            size: ShadButtonSize.sm,
+            spacing: 4,
+            initialValue: _activePreset(),
+            allowDeselection: false,
+            onChanged: (preset) {
+              if (preset == null) return;
+              context.read<AlarmEditBloc>().add(
+                AlarmEditRepeatDaysChanged(_presetDays[preset]!),
+              );
+            },
+            items: [
+              ShadToggleGroupItem(
+                value: 'none',
+                child: Text(localizations.alarmDoesNotRepeat),
+              ),
+              ShadToggleGroupItem(
+                value: 'daily',
+                child: Text(localizations.alarmEveryDay),
+              ),
+              ShadToggleGroupItem(
+                value: 'weekdays',
+                child: Text(localizations.alarmWeekdays),
+              ),
+              ShadToggleGroupItem(
+                value: 'weekend',
+                child: Text(localizations.alarmWeekend),
+              ),
+            ],
+          ),
         ),
-        ShadToggleGroup<int>.multiple(
-          key: ValueKey('alarm-repeat-${alarm.uID}'),
-          variant: ShadToggleVariant.outline,
-          size: ShadButtonSize.sm,
-          spacing: 4,
-          initialValues: alarm.repeatDays.toSet(),
-          onChanged: (repeatDays) {
-            context.read<AlarmEditBloc>().add(
-              AlarmEditRepeatDaysChanged(repeatDays),
-            );
-          },
-          items: List.generate(7, (index) {
-            final day = index + 1;
-            return ShadToggleGroupItem<int>(
-              value: day,
-              child: Text(materialLocalizations.narrowWeekdays[day % 7]),
-            );
-          }),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ShadToggleGroup<int>.multiple(
+            key: ValueKey('alarm-repeat-${alarm.uID}'),
+            variant: ShadToggleVariant.outline,
+            size: ShadButtonSize.sm,
+            spacing: 4,
+            initialValues: alarm.repeatDays.toSet(),
+            onChanged: (repeatDays) {
+              context.read<AlarmEditBloc>().add(
+                AlarmEditRepeatDaysChanged(repeatDays),
+              );
+            },
+            items: List.generate(7, (index) {
+              final day = index + 1;
+              return ShadToggleGroupItem<int>(
+                value: day,
+                child: Text(materialLocalizations.narrowWeekdays[day % 7]),
+              );
+            }),
+          ),
         ),
       ],
     );
@@ -562,7 +572,10 @@ class _VibrationPatternPickerContent extends StatelessWidget {
                 title: Text(pattern.name),
                 description: Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: VibrationTimeline(segments: pattern.segments, height: 6),
+                  child: VibrationTimeline(
+                    segments: pattern.segments,
+                    height: 6,
+                  ),
                 ),
                 actions: pattern.id == selectedId
                     ? Icon(
@@ -676,49 +689,49 @@ class _AlarmChallengesField extends StatelessWidget {
     final localizations = context.tr;
     final theme = ShadTheme.of(context);
 
-    return Row(
-      spacing: 12,
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 6,
-            children: [
-              Text(
+        Row(
+          spacing: 8,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Text(
                 localizations.alarmChallengesLabel,
                 style: theme.textTheme.small,
               ),
-              if (alarm.challenges.isEmpty)
-                Text(
-                  localizations.alarmChallengesEmpty,
-                  style: theme.textTheme.small.copyWith(fontSize: 11.5),
-                )
-              else
-                for (var i = 0; i < alarm.challenges.length; i++)
-                  _ChallengeTile(
-                    index: i,
-                    challenge: alarm.challenges[i],
-                    onTest: alarm.challenges[i] is AlarmScanChallenge
-                        ? () => _testScanChallenge(
-                            context,
-                            alarm.challenges[i] as AlarmScanChallenge,
-                          )
-                        : null,
-                    onRemove: () => _updateChallenges(
+            ),
+            ShadButton.outline(
+              size: ShadButtonSize.sm,
+              onPressed: () => _addChallenge(context, alarm),
+              leading: const Icon(LucideIcons.plus),
+              child: Text(localizations.alarmAddChallenge),
+            ),
+          ],
+        ),
+        if (alarm.challenges.isEmpty)
+          Text(
+            localizations.alarmChallengesEmpty,
+            style: theme.textTheme.small.copyWith(fontSize: 11.5),
+          )
+        else
+          for (var i = 0; i < alarm.challenges.length; i++)
+            _ChallengeTile(
+              index: i,
+              challenge: alarm.challenges[i],
+              onTest: alarm.challenges[i] is AlarmScanChallenge
+                  ? () => _testScanChallenge(
                       context,
-                      [...alarm.challenges]..removeAt(i),
-                    ),
-                  ),
-            ],
-          ),
-        ),
-        ShadButton.outline(
-          size: ShadButtonSize.sm,
-          onPressed: () => _addChallenge(context, alarm),
-          leading: const Icon(LucideIcons.plus),
-          child: Text(localizations.alarmAddChallenge),
-        ),
+                      alarm.challenges[i] as AlarmScanChallenge,
+                    )
+                  : null,
+              onRemove: () => _updateChallenges(
+                context,
+                [...alarm.challenges]..removeAt(i),
+              ),
+            ),
       ],
     );
   }
@@ -749,12 +762,106 @@ class _AlarmChallengesField extends StatelessWidget {
     final type = await _showChallengePicker(context);
     if (type != 'scan' || !context.mounted) return;
 
-    final challenge = await Navigator.of(context).push<AlarmScanChallenge>(
-      MaterialPageRoute(builder: (_) => const ScanReferenceCaptureScreen()),
+    final registeredRepo = _optionalRegisteredRepo(context);
+    final availableObjects = await _loadRegisteredObjects(
+      context,
+      alarm,
+      registeredRepo,
     );
-    if (challenge == null || !context.mounted) return;
+    if (!context.mounted) return;
 
-    _updateChallenges(context, [...alarm.challenges, challenge]);
+    AlarmScanChallenge? selectedChallenge;
+    var shouldScanNew = availableObjects.isEmpty;
+
+    if (availableObjects.isNotEmpty) {
+      final pickResult = await _showRegisteredObjectPicker(
+        context,
+        availableObjects,
+        registeredRepo,
+      );
+      if (pickResult == null || !context.mounted) return;
+      final (scanNew, picked) = pickResult;
+      shouldScanNew = scanNew;
+      if (!scanNew && picked != null) {
+        selectedChallenge = AlarmScanChallenge(
+          id: AlarmChallenge.newId('scan'),
+          name: picked.name,
+          referenceImageBase64: picked.primaryReferenceImageBase64,
+          referenceImagesBase64: picked.effectiveReferenceImagesBase64,
+          referenceEmbeddings: picked.referenceEmbeddings,
+          detectedLabel: picked.detectedLabel,
+        );
+      }
+    }
+
+    if (shouldScanNew) {
+      final captured = await Navigator.of(context).push<AlarmScanChallenge>(
+        MaterialPageRoute(builder: (_) => const ScanReferenceCaptureScreen()),
+      );
+      if (captured == null || !context.mounted) return;
+      await registeredRepo?.saveObject(captured);
+      selectedChallenge = captured;
+    }
+
+    if (selectedChallenge == null || !context.mounted) return;
+    _updateChallenges(context, [...alarm.challenges, selectedChallenge]);
+  }
+
+  RegisteredObjectRepository? _optionalRegisteredRepo(BuildContext context) {
+    try {
+      return context.read<RegisteredObjectRepository>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<AlarmScanChallenge>> _loadRegisteredObjects(
+    BuildContext context,
+    AlarmConfig alarm,
+    RegisteredObjectRepository? registeredRepo,
+  ) async {
+    if (registeredRepo != null) {
+      return registeredRepo.getAvailableObjects(
+        alarmRepository: context.read<AlarmRepository>(),
+        draftChallenges: alarm.challenges,
+      );
+    }
+
+    final collected = <AlarmScanChallenge>[
+      for (final c in alarm.challenges)
+        if (c is AlarmScanChallenge) c,
+    ];
+    try {
+      final alarms = await context.read<AlarmRepository>().getAlarms();
+      for (final stored in alarms) {
+        for (final c in stored.challenges) {
+          if (c is AlarmScanChallenge) collected.add(c);
+        }
+      }
+    } catch (_) {}
+    return RegisteredObjectRepository.deduplicateObjects(collected);
+  }
+
+  /// Shows available registered objects or lets the user scan a new one.
+  /// Returns `(true, null)` to scan a new object, or `(false, picked)` to reuse
+  /// an existing registered item.
+  Future<(bool, AlarmScanChallenge?)?> _showRegisteredObjectPicker(
+    BuildContext context,
+    List<AlarmScanChallenge> objects,
+    RegisteredObjectRepository? registeredRepo,
+  ) {
+    final l10n = context.tr;
+    return showAppAdaptiveDialog<(bool, AlarmScanChallenge?)>(
+      context: context,
+      title: Text(l10n.challengePickObjectTitle),
+      description: Text(l10n.challengePickObjectDescription),
+      contentBuilder: (_) => _RegisteredObjectPickerContent(
+        initialObjects: objects,
+        onDeleteObject: registeredRepo == null
+            ? null
+            : (obj) => registeredRepo.deleteObject(obj),
+      ),
+    );
   }
 
   /// Shows the challenge type picker as a centered dialog on wide screens
@@ -763,6 +870,168 @@ class _AlarmChallengesField extends StatelessWidget {
     return showAppAdaptiveDialog<String>(
       context: context,
       contentBuilder: (_) => const _ChallengePickerContent(),
+    );
+  }
+}
+
+class _RegisteredObjectPickerContent extends StatefulWidget {
+  const _RegisteredObjectPickerContent({
+    required this.initialObjects,
+    this.onDeleteObject,
+  });
+
+  final List<AlarmScanChallenge> initialObjects;
+  final Future<void> Function(AlarmScanChallenge object)? onDeleteObject;
+
+  @override
+  State<_RegisteredObjectPickerContent> createState() =>
+      _RegisteredObjectPickerContentState();
+}
+
+class _RegisteredObjectPickerContentState
+    extends State<_RegisteredObjectPickerContent> {
+  late List<AlarmScanChallenge> _objects;
+
+  @override
+  void initState() {
+    super.initState();
+    _objects = List.of(widget.initialObjects);
+  }
+
+  Future<void> _deleteObject(AlarmScanChallenge item) async {
+    await widget.onDeleteObject?.call(item);
+    if (!mounted) return;
+    setState(() => _objects.removeWhere((o) => o.id == item.id));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.tr;
+    final theme = ShadTheme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          ShadItem.outline(
+            onPressed: () => Navigator.of(context).pop((true, null)),
+            media: const ShadItemMedia.icon(child: Icon(LucideIcons.camera)),
+            title: Text(l10n.challengeScanNewObject),
+            description: Text(l10n.challengeScanNewObjectHint),
+            actions: Icon(
+              LucideIcons.chevronRight,
+              size: 16,
+              color: theme.colorScheme.mutedForeground,
+            ),
+          ),
+          if (_objects.isNotEmpty) ...[
+            Text(
+              l10n.challengeRegisteredObjectsLabel,
+              style: theme.textTheme.small,
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: theme.colorScheme.border),
+                borderRadius: theme.radius,
+              ),
+              child: ShadItemGroup(
+                children: [
+                  for (var i = 0; i < _objects.length; i++) ...[
+                    if (i > 0) const ShadItemSeparator(),
+                    _RegisteredObjectTile(
+                      object: _objects[i],
+                      onSelect: () =>
+                          Navigator.of(context).pop((false, _objects[i])),
+                      onDelete: widget.onDeleteObject != null
+                          ? () => _deleteObject(_objects[i])
+                          : null,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RegisteredObjectTile extends StatelessWidget {
+  const _RegisteredObjectTile({
+    required this.object,
+    required this.onSelect,
+    this.onDelete,
+  });
+
+  final AlarmScanChallenge object;
+  final VoidCallback onSelect;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.tr;
+    final theme = ShadTheme.of(context);
+
+    Widget thumbnail = const ShadItemMedia.icon(
+      child: Icon(LucideIcons.scanLine),
+    );
+    final b64 = object.primaryReferenceImageBase64;
+    if (b64.isNotEmpty) {
+      try {
+        final bytes = base64Decode(b64);
+        thumbnail = ClipRRect(
+          borderRadius: theme.radius,
+          child: Image.memory(
+            bytes,
+            width: 40,
+            height: 40,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => const ShadItemMedia.icon(
+              child: Icon(LucideIcons.scanLine),
+            ),
+          ),
+        );
+      } catch (_) {}
+    }
+
+    final title = object.name.isNotEmpty
+        ? object.name
+        : object.detectedLabel ?? l10n.challengeScanObject;
+    final details = [
+      if (object.detectedLabel != null && object.detectedLabel!.isNotEmpty)
+        object.detectedLabel!,
+      if (object.shotCount > 0) l10n.scanShotsCount(object.shotCount),
+    ].join(' • ');
+
+    return ShadItem(
+      onPressed: onSelect,
+      media: thumbnail,
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      description: details.isNotEmpty ? Text(details) : null,
+      actions: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          if (onDelete != null)
+            ShadIconButton.ghost(
+              width: 32,
+              height: 32,
+              iconSize: 15,
+              foregroundColor: theme.colorScheme.destructive,
+              icon: const Icon(LucideIcons.trash2),
+              onPressed: onDelete,
+            ),
+          Icon(
+            LucideIcons.chevronRight,
+            size: 16,
+            color: theme.colorScheme.mutedForeground,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -790,10 +1059,7 @@ class _ChallengePickerContent extends StatelessWidget {
                 color: theme.colorScheme.primary.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                LucideIcons.target,
-                color: theme.colorScheme.primary,
-              ),
+              child: Icon(LucideIcons.target, color: theme.colorScheme.primary),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -903,44 +1169,43 @@ class _ChallengeOptionTile extends StatelessWidget {
     return ShadItem.outline(
       onPressed: onTap,
       // borderRadius: BorderRadius.circular(8),
-      child:  Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            Icon(
-              icon,
-              color: enabled
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.muted,
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: theme.textTheme.small.copyWith(
-                            color: enabled
-                                ? theme.colorScheme.foreground
-                                : theme.colorScheme.muted,
-                          ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          Icon(
+            icon,
+            color: enabled
+                ? theme.colorScheme.primary
+                : theme.colorScheme.muted,
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: theme.textTheme.small.copyWith(
+                          color: enabled
+                              ? theme.colorScheme.foreground
+                              : theme.colorScheme.muted,
                         ),
                       ),
-                      if (badge != null)
-                        Text(badge!, style: theme.textTheme.muted),
-                    ],
-                  ),
-                  Text(description, style: theme.textTheme.muted),
-                ],
-              ),
+                    ),
+                    if (badge != null)
+                      Text(badge!, style: theme.textTheme.muted),
+                  ],
+                ),
+                Text(description, style: theme.textTheme.muted),
+              ],
             ),
-            if (enabled) Icon(LucideIcons.chevronRight, size: 18),
-          ],
-        
+          ),
+          if (enabled) Icon(LucideIcons.chevronRight, size: 18),
+        ],
       ),
     );
   }
@@ -970,7 +1235,8 @@ class _ChallengeTile extends StatelessWidget {
           LucideIcons.scanLine,
           name.isNotEmpty ? name : localizations.challengeScanObject,
           [
-            if (detectedLabel != null && detectedLabel.isNotEmpty) detectedLabel,
+            if (detectedLabel != null && detectedLabel.isNotEmpty)
+              detectedLabel,
             if (shotCount > 0) localizations.scanShotsCount(shotCount),
           ].join(' • '),
         ),

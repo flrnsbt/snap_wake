@@ -1086,6 +1086,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Frame is too dark — aim at a lit object'**
   String get scanGuidanceDarkFrame;
+
+  /// No description provided for @challengePickObjectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an object'**
+  String get challengePickObjectTitle;
+
+  /// No description provided for @challengePickObjectDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Reuse a registered item or scan a new one with the camera.'**
+  String get challengePickObjectDescription;
+
+  /// No description provided for @challengeScanNewObject.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan new object'**
+  String get challengeScanNewObject;
+
+  /// No description provided for @challengeScanNewObjectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture multiple angles with the camera'**
+  String get challengeScanNewObjectHint;
+
+  /// No description provided for @challengeRegisteredObjectsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered objects'**
+  String get challengeRegisteredObjectsLabel;
 }
 
 class _AppLocalizationsDelegate
