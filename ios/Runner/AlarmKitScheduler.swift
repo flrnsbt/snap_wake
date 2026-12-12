@@ -52,7 +52,7 @@ final class AlarmKitScheduler {
         init(alarmID: String) { self.alarmID = alarmID }
 
         func perform() async throws -> some IntentResult {
-            AlarmNativeManager.shared.handleAlarmIntent(alarmID)
+            await AlarmNativeManager.shared.handleAlarmIntent(alarmID)
             return .result()
         }
     }
@@ -133,7 +133,7 @@ final class AlarmKitScheduler {
         let alarmIdKit = alarmKitId(for: alarmId)
         // Re-scheduling an existing id may throw; replace it explicitly.
         try? AlarmManager.shared.cancel(id: alarmIdKit)
-        let hasChallenge = parsed.challengeType?.isEmpty == false
+        let hasChallenge = challengeType?.isEmpty == false
         let openIntent = SnapWakeOpenAppIntent(alarmID: alarmId)
         // iOS 26.0 init — `appEntityIdentifier` and the `.alarm`/`.timer`
         // factories are iOS 27+. countdownDuration nil + schedule set.
@@ -145,7 +145,7 @@ final class AlarmKitScheduler {
             schedule: schedule,
             attributes: attributes,
             stopIntent: hasChallenge ? openIntent : nil,
-            // secondaryIntent: openIntent,
+            secondaryIntent: nil,
             sound: soundName != nil ? .named(soundName!) : .default
         )
 
