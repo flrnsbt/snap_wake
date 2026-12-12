@@ -71,7 +71,6 @@ Future<void> main() async {
     alarmCoordinator: alarmCoordinator,
     navigatorKey: rootNavigatorKey,
   );
-  
 
   final permissionsMonitor = PermissionsMonitor(
     permissionService: permissionService,

@@ -1342,13 +1342,6 @@ class _ChallengePickerContent extends StatelessWidget {
           badge: null,
           onTap: () => Navigator.of(context).pop(AlarmMathChallenge.typeValue),
         ),
-        _ChallengeOptionTile(
-          icon: LucideIcons.vibrate,
-          title: localizations.challengeShakeTitle,
-          description: localizations.challengeShakeDescription,
-          badge: localizations.challengeComingSoon,
-          onTap: null,
-        ),
       ],
     );
   }
