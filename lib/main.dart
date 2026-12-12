@@ -4,6 +4,7 @@ import 'package:ai_alarm/app/app.dart';
 import 'package:ai_alarm/app/router.dart';
 import 'package:ai_alarm/core/localization/localization_repository.dart';
 import 'package:ai_alarm/core/services/permission_service.dart';
+import 'package:ai_alarm/core/services/quick_actions_service.dart';
 import 'package:ai_alarm/core/services/storage_service.dart';
 import 'package:ai_alarm/core/theme/theme_repository.dart';
 import 'package:ai_alarm/features/alarm/data/datasources/alarm_local_data_source.dart';
@@ -29,6 +30,7 @@ Future<void> main() async {
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
     StorageService.initialize().then((s) => storageService = s),
   ]);
+  final quickActionsService = QuickActionsService();
   final permissionService = PermissionService();
   final vibrationRepository = VibrationRepository(storageService);
   final alarmPreferencesRepository = AlarmPreferencesRepository(storageService);
@@ -69,6 +71,7 @@ Future<void> main() async {
     alarmCoordinator: alarmCoordinator,
     navigatorKey: rootNavigatorKey,
   );
+  
 
   final permissionsMonitor = PermissionsMonitor(
     permissionService: permissionService,
@@ -99,5 +102,6 @@ Future<void> main() async {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(alarmCoordinator.initialize());
     unawaited(permissionsMonitor.initialize());
+    unawaited(quickActionsService.initialize(routerConfig));
   });
 }
