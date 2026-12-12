@@ -52,7 +52,8 @@ final class AlarmKitScheduler {
         init(alarmID: String) { self.alarmID = alarmID }
 
         func perform() async throws -> some IntentResult {
-            .result()
+            AlarmNativeManager.shared.handleAlarmIntent(alarmID)
+            return .result()
         }
     }
 
@@ -96,15 +97,11 @@ final class AlarmKitScheduler {
             triggerAtMillis: triggerAtMillis
         )
 
-        // iOS 26.0 only has the deprecated Alert initializer (the
-        // stopButton-less variant requires iOS 26.1). The secondary "Open"
-        // button runs a custom intent that foregrounds the app so the
-        // in-app challenge flow can finish the alarm.
-        let openButton = AlarmButton(
-            text: "Open",
-            textColor: .white,
-            systemImageName: "arrow.right.circle.fill"
-        )
+        // let openButton = AlarmButton(
+        //     text: "Open",
+        //     textColor: .white,
+        //     systemImageName: "arrow.right.circle.fill"
+        // )
         let alert = AlarmPresentation.Alert(
             title: "\(title)",
             stopButton: AlarmButton(
@@ -112,8 +109,8 @@ final class AlarmKitScheduler {
                 textColor: .white,
                 systemImageName: "stop.fill"
             ),
-            secondaryButton: openButton,
-            secondaryButtonBehavior: .custom
+            // secondaryButton: openButton,
+            // secondaryButtonBehavior: .custom
         )
         let presentation = AlarmPresentation(alert: alert)
         let attributes = AlarmAttributes<SnapWakeMetadata>(
@@ -136,7 +133,7 @@ final class AlarmKitScheduler {
         let alarmIdKit = alarmKitId(for: alarmId)
         // Re-scheduling an existing id may throw; replace it explicitly.
         try? AlarmManager.shared.cancel(id: alarmIdKit)
-        let hasChallenge = challengeType == "scan" || challengeType == "math"
+        let hasChallenge = parsed.challengeType?.isEmpty == false
         let openIntent = SnapWakeOpenAppIntent(alarmID: alarmId)
         // iOS 26.0 init — `appEntityIdentifier` and the `.alarm`/`.timer`
         // factories are iOS 27+. countdownDuration nil + schedule set.
@@ -148,7 +145,7 @@ final class AlarmKitScheduler {
             schedule: schedule,
             attributes: attributes,
             stopIntent: hasChallenge ? openIntent : nil,
-            secondaryIntent: openIntent,
+            // secondaryIntent: openIntent,
             sound: soundName != nil ? .named(soundName!) : .default
         )
 

@@ -116,50 +116,68 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         }
         let parsed = parseScheduleArgs(record)
         let hasChallenge =
-            parsed.challengeType == "scan" || parsed.challengeType == "math"
-        let rearmKey = "snapwake_alarmkit_rearm_\(alarmId)"
-        let rearmCount = UserDefaults.standard.integer(forKey: rearmKey)
-        guard hasChallenge, rearmCount < 12 else {
-            UserDefaults.standard.removeObject(forKey: rearmKey)
-            emitAlarmKitStopped(alarmId)
+            parsed.challengeType?.isEmpty == false
+
+        if hasChallenge {
             return
         }
-        UserDefaults.standard.set(rearmCount + 1, forKey: rearmKey)
 
-        let soundPath = record["soundPath"] as? String
-        let soundName = alarmKitSoundName(
-            soundId: parsed.soundId,
-            soundPath: soundPath
-        )
-        let nowMillis = Int64(Date().timeIntervalSince1970 * 1000.0)
-        // One-shot alarms get a fresh near-future trigger; repeating alarms
-        // keep their weekly schedule (the relative schedule ignores this).
-        let triggerAt = parsed.repeatDays.isEmpty
-            ? nowMillis + 5000
-            : parsed.triggerAtMillis
-        #if canImport(AlarmKit)
-        if #available(iOS 26.0, *) {
-            Task { @MainActor in
-                _ = await AlarmKitScheduler.shared.scheduleAlarm(
-                    alarmId: alarmId,
-                    title: parsed.title,
-                    challengeType: parsed.challengeType,
-                    targetName: parsed.targetName,
-                    soundId: parsed.soundId,
-                    soundPath: soundPath,
-                    hour: parsed.hour,
-                    minute: parsed.minute,
-                    repeatDays: parsed.repeatDays,
-                    triggerAtMillis: triggerAt,
-                    soundName: soundName
-                )
-            }
-        } else {
-            emitAlarmKitStopped(alarmId)
-        }
-        #else
         emitAlarmKitStopped(alarmId)
-        #endif
+        // let rearmKey = "snapwake_alarmkit_rearm_\(alarmId)"
+        // let rearmCount = UserDefaults.standard.integer(forKey: rearmKey)
+        // guard hasChallenge, rearmCount < 12 else {
+        //     UserDefaults.standard.removeObject(forKey: rearmKey)
+        //     emitAlarmKitStopped(alarmId)
+        //     return
+        // }
+        // UserDefaults.standard.set(rearmCount + 1, forKey: rearmKey)
+
+        // let soundPath = record["soundPath"] as? String
+        // let soundName = alarmKitSoundName(
+        //     soundId: parsed.soundId,
+        //     soundPath: soundPath
+        // )
+        // let nowMillis = Int64(Date().timeIntervalSince1970 * 1000.0)
+        // // One-shot alarms get a fresh near-future trigger; repeating alarms
+        // // keep their weekly schedule (the relative schedule ignores this).
+        // let triggerAt = parsed.repeatDays.isEmpty
+        //     ? nowMillis + 5000
+        //     : parsed.triggerAtMillis
+        // #if canImport(AlarmKit)
+        // if #available(iOS 26.0, *) {
+        //     Task { @MainActor in
+        //         _ = await AlarmKitScheduler.shared.scheduleAlarm(
+        //             alarmId: alarmId,
+        //             title: parsed.title,
+        //             challengeType: parsed.challengeType,
+        //             targetName: parsed.targetName,
+        //             soundId: parsed.soundId,
+        //             soundPath: soundPath,
+        //             hour: parsed.hour,
+        //             minute: parsed.minute,
+        //             repeatDays: parsed.repeatDays,
+        //             triggerAtMillis: triggerAt,
+        //             soundName: soundName
+        //         )
+        //     }
+        // } else {
+        //     emitAlarmKitStopped(alarmId)
+        // }
+        // #else
+        // emitAlarmKitStopped(alarmId)
+        // #endif
+    }
+
+    @MainActor
+    func handleAlarmIntent(_ alarmId: String) {
+        guard let record = loadScheduledAlarm(alarmId: alarmId)
+        else { return }
+
+        saveActiveRingingAlarm(record)
+
+        var event = bridgePayload(from: record, isRinging: true)
+        event["type"] = "fired"
+        emitEvent(event)
     }
 
     /// If an AlarmKit alarm is currently firing (e.g. the user tapped its

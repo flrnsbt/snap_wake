@@ -32,7 +32,8 @@ Future<void> main() async {
   final permissionService = PermissionService();
   final vibrationRepository = VibrationRepository(storageService);
   final alarmPreferencesRepository = AlarmPreferencesRepository(storageService);
-  final ringtoneRepository = RingtoneRepositoryImpl(RingtoneLocalDataSource());
+  final ringtoneLocalDataSource = RingtoneLocalDataSource();
+  final ringtoneRepository = RingtoneRepositoryImpl(ringtoneLocalDataSource);
   final customSoundStore = CustomSoundFileStore(ringtoneRepository);
   final alarmBridge = AlarmPlatformBridge(
     permissionService: permissionService,
@@ -41,14 +42,15 @@ Future<void> main() async {
     customSoundPathResolver: customSoundStore.pathForSoundId,
   );
   final alarmAudioService = AlarmAudioService(alarmBridge);
+  final alarmLocalDataSource = AlarmLocalDataSource();
   final alarmRepository = AlarmRepositoryImpl(
-    AlarmLocalDataSource(),
+    alarmLocalDataSource,
     scheduler: alarmBridge,
   );
   final registeredObjectRepository = RegisteredObjectRepository(storageService);
   final localizationRepository = LocalizationRepository(storageService);
   final themeRepository = ThemeRepository(storageService);
-  GoRouter? routerConfig;
+  late final GoRouter routerConfig;
   final AlarmCoordinator alarmCoordinator = AlarmCoordinator(
     scheduler: alarmBridge,
     alarmRepository: alarmRepository,
@@ -57,7 +59,7 @@ Future<void> main() async {
       final challengeQuery = active.challengeType != null
           ? '?challengeType=${Uri.encodeComponent(active.challengeType!)}'
           : '';
-      routerConfig?.go('/ringing/$encodedId$challengeQuery');
+      routerConfig.go('/ringing/$encodedId$challengeQuery');
     },
   );
   final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -94,7 +96,8 @@ Future<void> main() async {
     ),
   );
 
-  // Restore any active ringing/scan challenge once the router is mounted.
-  unawaited(alarmCoordinator.initialize());
-  unawaited(permissionsMonitor.initialize());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(alarmCoordinator.initialize());
+    unawaited(permissionsMonitor.initialize());
+  });
 }
