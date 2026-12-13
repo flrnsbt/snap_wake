@@ -369,5 +369,10 @@
   "permissionItemCamera": "camera access",
   "cameraPermissionRequired": "Allow camera access to scan objects.",
   "cameraGrantAccess": "Allow camera access",
-  "alarmRequiresPermissions": "Enable the missing permissions to activate this alarm."
+  "alarmRequiresPermissions": "Enable the missing permissions to activate this alarm.",
+  "donateTitle": "Support SnapWake",
+  "donateDescription": "If you enjoy SnapWake, consider supporting its development.",
+  "donateSupportKofi": "Support on Ko-fi",
+  "donateSupportGithub": "Sponsor on GitHub",
+  "donateOpenLinkFailed": "Could not open the link."
 }

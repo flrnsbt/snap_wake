@@ -8,6 +8,7 @@ import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_edit_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/alarm_overview_screen.dart';
+import 'package:ai_alarm/features/donate/presentation/pages/donate_screen.dart';
 import 'package:ai_alarm/features/ringtone/presentation/pages/ringtone_settings_screen.dart';
 import 'package:ai_alarm/features/ringtone/presentation/pages/vibration_settings_screen.dart';
 import 'package:ai_alarm/features/settings/presentation/pages/settings_screen.dart';
@@ -105,6 +106,11 @@ GoRouter generateRouterConfig({
             },
           ),
         ],
+      ),
+      GoRoute(
+        path: '/donate',
+        pageBuilder: (context, state) =>
+            appPage(const DonateScreen(), key: state.pageKey),
       ),
     ],
   );

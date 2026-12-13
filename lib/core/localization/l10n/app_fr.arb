@@ -369,5 +369,10 @@
   "permissionItemCamera": "accès à la caméra",
   "cameraPermissionRequired": "Autorisez l’accès à la caméra pour scanner des objets.",
   "cameraGrantAccess": "Autoriser l’accès à la caméra",
-  "alarmRequiresPermissions": "Activez les autorisations manquantes pour activer cette alarme."
+  "alarmRequiresPermissions": "Activez les autorisations manquantes pour activer cette alarme.",
+  "donateTitle": "Soutenir SnapWake",
+  "donateDescription": "Si SnapWake vous plaît, pensez à soutenir son développement.",
+  "donateSupportKofi": "Soutenir sur Ko-fi",
+  "donateSupportGithub": "Devenir sponsor sur GitHub",
+  "donateOpenLinkFailed": "Impossible d’ouvrir le lien."
 }

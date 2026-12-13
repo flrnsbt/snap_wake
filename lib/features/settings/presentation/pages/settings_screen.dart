@@ -56,6 +56,7 @@ class SettingsScreen extends StatelessWidget {
                       _AppearanceSection(),
                       _LanguageSection(),
                       _SoundAndVibrationSection(),
+                      _SupportSection(),
                       _DangerSection(),
                     ],
                   ),
@@ -355,6 +356,32 @@ class _SoundAndVibrationSectionState extends State<_SoundAndVibrationSection> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SupportSection extends StatelessWidget {
+  const _SupportSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = context.tr;
+    final theme = ShadTheme.of(context);
+
+    return ShadCard(
+      title: Text(localizations.donateTitle, style: theme.textTheme.large),
+      description: Text(localizations.donateDescription),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: ShadButton.outline(
+            leading: const Icon(LucideIcons.heart, size: 16),
+            onPressed: () => context.push('/donate'),
+            child: Text(localizations.donateTitle),
           ),
         ),
       ),
