@@ -17,7 +17,7 @@ val projectDebugKeystore = file("debug.keystore")
 
 android {
     namespace = "top.floriansabate.snapwake"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
