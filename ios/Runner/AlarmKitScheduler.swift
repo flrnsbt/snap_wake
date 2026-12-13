@@ -18,6 +18,13 @@ final class AlarmKitScheduler {
 
     /// AlarmKit ids are UUIDs; this maps them back to SnapWake alarm ids.
     private static let idMapKey = "snapwake_alarmkit_id_map_v1"
+    /// Backup (re-fire) AlarmKit ids per SnapWake alarm id.
+    private static let backupMapKey = "snapwake_alarmkit_backup_map_v1"
+    /// One-shot backup alarms scheduled after each trigger. When the app is
+    /// dead the in-process re-arm logic cannot run, so each backup is an
+    /// independent AlarmKit alarm that fires automatically after the
+    /// previous alert is stopped — the only dead-app retrigger iOS allows.
+    private static let backupOffsetsSeconds: [TimeInterval] = [45, 120, 300, 600, 900]
 
     private var observingTask: Task<Void, Never>?
     /// AlarmKit ids we stopped ourselves during handoff — their subsequent
@@ -137,6 +144,7 @@ final class AlarmKitScheduler {
         // re-arm the alarm we are deliberately replacing).
         markHandedOffIfAlerting(alarmIdKit)
         try? AlarmManager.shared.cancel(id: alarmIdKit)
+        cancelBackupAlarms(snapId: alarmId)
         let hasChallenge = challengeType?.isEmpty == false
         let openIntent = SnapWakeOpenAppIntent(alarmID: alarmId)
         // iOS 26.0 init — `appEntityIdentifier` and the `.alarm`/`.timer`
@@ -155,6 +163,13 @@ final class AlarmKitScheduler {
 
         do {
             _ = try await AlarmManager.shared.schedule(id: alarmIdKit, configuration: configuration)
+            await scheduleBackupAlarms(
+                snapId: alarmId,
+                baseDate: Date(timeIntervalSince1970: TimeInterval(triggerAtMillis) / 1000.0),
+                hasChallenge: hasChallenge,
+                soundName: soundName,
+                attributes: attributes
+            )
             startObserving()
             return true
         } catch {
@@ -162,11 +177,57 @@ final class AlarmKitScheduler {
         }
     }
 
+    /// Schedules independent one-shot backup alarms after [baseDate] so a
+    /// stopped/dismissed alert re-fires automatically even while the app is
+    /// dead. They carry the same metadata, so a fired backup restores the
+    /// same SnapWake alarm. Best-effort: individual failures are skipped.
+    private func scheduleBackupAlarms(
+        snapId: String,
+        baseDate: Date,
+        hasChallenge: Bool,
+        soundName: String?,
+        attributes: AlarmAttributes<SnapWakeMetadata>
+    ) async {
+        var ids: [String] = []
+        let openIntent = SnapWakeOpenAppIntent(alarmID: snapId)
+        for offset in Self.backupOffsetsSeconds {
+            let backupId = UUID()
+            let configuration = AlarmManager.AlarmConfiguration<SnapWakeMetadata>(
+                countdownDuration: nil,
+                schedule: .fixed(baseDate.addingTimeInterval(offset)),
+                attributes: attributes,
+                stopIntent: hasChallenge ? openIntent : nil,
+                secondaryIntent: nil,
+                sound: soundName != nil ? .named(soundName!) : .default
+            )
+            if (try? await AlarmManager.shared.schedule(id: backupId, configuration: configuration)) != nil {
+                ids.append(backupId.uuidString)
+            }
+        }
+        var map = backupIdMap()
+        map[snapId] = ids
+        UserDefaults.standard.set(map, forKey: Self.backupMapKey)
+    }
+
     func cancelAlarm(alarmId: String) {
-        guard let uuid = uuidForAlarmKitId(alarmId) else { return }
-        markHandedOffIfAlerting(uuid)
-        try? AlarmManager.shared.cancel(id: uuid)
+        if let uuid = uuidForAlarmKitId(alarmId) {
+            markHandedOffIfAlerting(uuid)
+            try? AlarmManager.shared.cancel(id: uuid)
+        }
+        cancelBackupAlarms(snapId: alarmId)
         removeIdMapping(alarmId: alarmId)
+    }
+
+    /// Cancels every backup alarm registered for [snapId].
+    private func cancelBackupAlarms(snapId: String) {
+        for raw in backupIdMap()[snapId] ?? [] {
+            guard let uuid = UUID(uuidString: raw) else { continue }
+            markHandedOffIfAlerting(uuid)
+            try? AlarmManager.shared.cancel(id: uuid)
+        }
+        var map = backupIdMap()
+        map.removeValue(forKey: snapId)
+        UserDefaults.standard.set(map, forKey: Self.backupMapKey)
     }
 
     /// Records [id] as handed-off only while it is actually alerting, so a
@@ -183,23 +244,24 @@ final class AlarmKitScheduler {
 
     // MARK: - State observation & restore
 
-    /// Emits the SnapWake alarmId of any AlarmKit alarm currently in the
-    /// `.alerting` state, so the app can open the ringing UI and take over
-    /// playback (stopping the system alert to avoid double audio).
-    func alertingAlarmIds() -> [String] {
+    /// Emits `(SnapWake alarmId, AlarmKit id)` for every AlarmKit alarm
+    /// currently in the `.alerting` state — primary and backup alarms alike —
+    /// so the app can open the ringing UI and take over playback.
+    func alertingAlarms() -> [(snapWakeId: String, kitId: Alarm.ID)] {
         let all = (try? AlarmManager.shared.alarms) ?? []
         return all.compactMap { alarm in
-            guard alarm.state == .alerting else { return nil }
-            return snapWakeId(for: alarm.id)
+            guard alarm.state == .alerting,
+                  let snapId = snapWakeId(for: alarm.id)
+            else { return nil }
+            return (snapId, alarm.id)
         }
     }
 
-    /// Stops the AlarmKit alert for [alarmId] once the in-app ringing flow
+    /// Stops the AlarmKit alert for [kitId] once the in-app ringing flow
     /// takes over, preventing double audio.
-    func stopAlerting(alarmId: String) {
-        guard let uuid = uuidForAlarmKitId(alarmId) else { return }
-        handedOffIds.insert(uuid)
-        try? AlarmManager.shared.stop(id: uuid)
+    func stopAlerting(kitId: Alarm.ID) {
+        handedOffIds.insert(kitId)
+        try? AlarmManager.shared.stop(id: kitId)
     }
 
     /// Starts observing alarm state changes if not already doing so. Called
@@ -267,11 +329,19 @@ final class AlarmKitScheduler {
     }
 
     private func snapWakeId(for alarmKitId: Alarm.ID) -> String? {
-        idMap().first { $0.value == alarmKitId.uuidString }?.key
+        let raw = alarmKitId.uuidString
+        if let snapId = idMap().first(where: { $0.value == raw })?.key {
+            return snapId
+        }
+        return backupIdMap().first { $0.value.contains(raw) }?.key
     }
 
     private func idMap() -> [String: String] {
         UserDefaults.standard.dictionary(forKey: Self.idMapKey) as? [String: String] ?? [:]
+    }
+
+    private func backupIdMap() -> [String: [String]] {
+        UserDefaults.standard.dictionary(forKey: Self.backupMapKey) as? [String: [String]] ?? [:]
     }
 
     private func removeIdMapping(alarmId: String) {

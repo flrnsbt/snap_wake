@@ -191,7 +191,11 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
                     soundPath: soundPath,
                     hour: parsed.hour,
                     minute: parsed.minute,
-                    repeatDays: parsed.repeatDays,
+                    // Re-arms must be one-shot .fixed alarms at triggerAt —
+                    // passing repeatDays would rebuild the weekly schedule
+                    // and the re-fire would land days away. Dart restores
+                    // the real recurrence when the challenge completes.
+                    repeatDays: [],
                     triggerAtMillis: triggerAt,
                     soundName: alarmKitSoundName(
                         soundId: parsed.soundId,
@@ -247,13 +251,14 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         if #available(iOS 26.0, *) {
             Task { @MainActor in
                 AlarmKitScheduler.shared.ensureObserving()
-                for snapId in AlarmKitScheduler.shared.alertingAlarmIds() {
+                for entry in AlarmKitScheduler.shared.alertingAlarms() {
+                    let snapId = entry.snapWakeId
                     guard let record = loadScheduledAlarm(alarmId: snapId) else { continue }
                     if snapId == activeAlarmId {
                         // A re-armed alert firing while the in-app challenge
                         // is already ringing — silence the duplicate system
                         // alert instead of restarting the flow.
-                        AlarmKitScheduler.shared.stopAlerting(alarmId: snapId)
+                        AlarmKitScheduler.shared.stopAlerting(kitId: entry.kitId)
                         continue
                     }
                     saveActiveRingingAlarm(record)
@@ -263,7 +268,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
                         soundPath: record["soundPath"] as? String,
                         fadeIn: record["fadeIn"] as? Bool ?? false
                     )
-                    AlarmKitScheduler.shared.stopAlerting(alarmId: snapId)
+                    AlarmKitScheduler.shared.stopAlerting(kitId: entry.kitId)
                     var fired = bridgePayload(from: record, isRinging: true)
                     fired["type"] = "fired"
                     emitEvent(fired)
@@ -770,130 +775,108 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
 
     // MARK: - AVAudioSession & Playback
 
-    /// File extensions AVAudioPlayer decodes natively. Anything else is
-    /// transcoded to CAF before playback.
-    private static let nativeAudioExtensions: Set<String> = [
-        "mp3", "m4a", "mp4", "m4b", "aac", "wav", "caf", "aif", "aiff",
-    ]
-
     private func notificationSound(for soundId: String?, soundPath: String? = nil) -> UNNotificationSound {
-        if let name = systemCAFName(soundId: soundId, soundPath: soundPath) {
+        if let name = systemSoundName(soundId: soundId, soundPath: soundPath) {
             return UNNotificationSound(named: UNNotificationSoundName(rawValue: name))
         }
         return .default
     }
 
-    /// Resolves the file name (inside `Library/Sounds`) of a ≤30s PCM CAF
-    /// suitable for `UNNotificationSound` and AlarmKit `AlertSound.named`.
-    /// Those APIs only reliably support CAF/AIFF/WAV — MP3/M4A custom
-    /// ringtones must be transcoded or they are silently ignored.
-    private func systemCAFName(soundId: String?, soundPath: String?) -> String? {
+    /// Resolves the file name (inside `Library/Sounds`) for
+    /// `UNNotificationSound` and AlarmKit `AlertSound.named`. Both APIs
+    /// resolve sounds by filename extension, not content — the source is
+    /// copied under the extension sniffed from its magic bytes.
+    private func systemSoundName(soundId: String?, soundPath: String?) -> String? {
+        let sourceUrl: URL?
         if let soundPath, !soundPath.isEmpty {
-            guard let playable = playableAudioURL(soundPath: soundPath) else {
-                return nil
-            }
-            return ensureCAFInLibrarySounds(sourceUrl: playable)
+            sourceUrl = URL(fileURLWithPath: soundPath)
+        } else {
+            sourceUrl = flutterAssetUrl(for: bundledSoundFilename(for: soundId))
         }
-        let filename = bundledSoundFilename(for: soundId)
-        guard let assetUrl = flutterAssetUrl(for: filename) else { return nil }
-        return ensureCAFInLibrarySounds(sourceUrl: assetUrl)
+        guard let sourceUrl,
+              FileManager.default.fileExists(atPath: sourceUrl.path),
+              let ext = sniffedAudioExtension(for: sourceUrl)
+        else { return nil }
+        return ensureSystemSoundInLibrarySounds(sourceUrl: sourceUrl, ext: ext)
     }
 
-    /// Returns [soundPath] directly when its container is natively playable,
-    /// or a cached CAF transcode for formats AVAudioFile can read but
-    /// AVAudioPlayer cannot (e.g. ogg). Nil when missing/unreadable.
-    private func playableAudioURL(soundPath: String) -> URL? {
-        let url = URL(fileURLWithPath: soundPath)
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        if Self.nativeAudioExtensions.contains(url.pathExtension.lowercased()) {
-            return url
+    /// Copies [sourceUrl] into `Library/Sounds/<base>.<ext>`, returning the
+    /// file name for `named` APIs, or nil on failure.
+    private func ensureSystemSoundInLibrarySounds(sourceUrl: URL, ext: String) -> String? {
+        guard let libraryDir = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first else {
+            return nil
         }
-        let dest = cafCacheURL(for: url)
-        if FileManager.default.fileExists(atPath: dest.path) {
-            return dest
+        let soundsDir = libraryDir.appendingPathComponent("Sounds", isDirectory: true)
+        let name = "\(sourceUrl.deletingPathExtension().lastPathComponent).\(ext)"
+        let destUrl = soundsDir.appendingPathComponent(name)
+        if FileManager.default.fileExists(atPath: destUrl.path) {
+            return name
         }
-        return transcodeToCAF(sourceUrl: url, destUrl: dest, maxSeconds: nil) ? dest : nil
+        do {
+            try FileManager.default.createDirectory(at: soundsDir, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: sourceUrl, to: destUrl)
+            return name
+        } catch {
+            return nil
+        }
     }
 
-    private func cafCacheURL(for sourceUrl: URL) -> URL {
-        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        let dir = caches.appendingPathComponent("snapwake_audio", isDirectory: true)
+    /// Maps magic bytes to the file extension iOS sound APIs expect.
+    /// Returns nil for containers they can't decode (ogg, flac, ADTS).
+    private func sniffedAudioExtension(for url: URL) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: url),
+              let data = try? handle.read(upToCount: 16),
+              data.count >= 12
+        else { return nil }
+        try? handle.close()
+        let b = [UInt8](data)
+        func tag(_ o: Int) -> String {
+            String(bytes: b[o..<o + 4], encoding: .ascii) ?? ""
+        }
+        if tag(0) == "RIFF" { return "wav" }
+        if tag(0) == "FORM" { return "aif" }
+        if tag(0) == "caff" || tag(0) == "kuki" { return "caf" }
+        if tag(4) == "ftyp" { return "m4a" }
+        if tag(0) == "ID3" { return "mp3" }
+        if b[0] == 0xFF {
+            // AAC ADTS sync (0xFFFx) isn't decodable by the sound APIs.
+            if (b[1] & 0xF6) == 0xF0 { return nil }
+            if (b[1] & 0xE0) == 0xE0 { return "mp3" }
+        }
+        return nil
+    }
+
+    /// Extensions AVAudioPlayer is known to accept. Anything else (e.g. the
+    /// bundled `.audio` assets, which are AAC/MP4 content) is copied to a
+    /// temp file under the extension sniffed from its magic bytes — a pure
+    /// rename, no transcoding.
+    private static let avAudioPlayerExtensions: Set<String> = [
+        "mp3", "m4a", "mp4", "m4b", "aac", "wav", "caf", "aif", "aiff",
+    ]
+
+    private func playableURL(for sourceUrl: URL) -> URL {
+        if Self.avAudioPlayerExtensions.contains(sourceUrl.pathExtension.lowercased()) {
+            return sourceUrl
+        }
+        guard let ext = sniffedAudioExtension(for: sourceUrl) else { return sourceUrl }
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("snapwake_audio", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let name = sourceUrl.deletingPathExtension().lastPathComponent
-        return dir.appendingPathComponent("\(name).caf")
-    }
-
-    /// Transcodes [sourceUrl] into a PCM16 CAF at [destUrl], optionally
-    /// capped at [maxSeconds]. `UNNotificationSound` and AlarmKit require
-    /// linear PCM/IMA4 in CAF/AIFF/WAVE and a ~30s maximum.
-    private func transcodeToCAF(sourceUrl: URL, destUrl: URL, maxSeconds: Double?) -> Bool {
-        guard let srcFile = try? AVAudioFile(forReading: sourceUrl) else { return false }
-        let srcFormat = srcFile.processingFormat
-        guard srcFormat.channelCount > 0, srcFormat.sampleRate > 0 else { return false }
-
-        let settings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatLinearPCM,
-            AVSampleRateKey: srcFormat.sampleRate,
-            AVNumberOfChannelsKey: Int(srcFormat.channelCount),
-            AVLinearPCMBitDepthKey: 16,
-            AVLinearPCMIsFloatKey: false,
-            AVLinearPCMIsBigEndianKey: false,
-            AVLinearPCMIsNonInterleaved: false,
-        ]
-        guard let dstFile = try? AVAudioFile(forWriting: destUrl, settings: settings),
-              let converter = AVAudioConverter(from: srcFormat, to: dstFile.processingFormat)
-        else { return false }
-
-        let capacity: AVAudioFrameCount = 8192
-        guard let srcBuf = AVAudioPCMBuffer(pcmFormat: srcFormat, frameCapacity: capacity),
-              let dstBuf = AVAudioPCMBuffer(pcmFormat: dstFile.processingFormat, frameCapacity: capacity)
-        else { return false }
-
-        let maxFrames = maxSeconds.map { AVAudioFramePosition($0 * srcFormat.sampleRate) }
-        var consumed: AVAudioFramePosition = 0
-        var iterations = 0
-
-        while iterations < 100000 {
-            iterations += 1
-            dstBuf.frameLength = 0
-            var convertError: NSError?
-            let status = converter.convert(to: dstBuf, error: &convertError) { _, outStatus in
-                if let maxFrames, consumed >= maxFrames {
-                    outStatus.pointee = .endOfStream
-                    return nil
-                }
-                srcBuf.frameLength = 0
-                do {
-                    try srcFile.read(into: srcBuf, frameCount: capacity)
-                } catch {
-                    outStatus.pointee = .endOfStream
-                    return nil
-                }
-                guard srcBuf.frameLength > 0 else {
-                    outStatus.pointee = .endOfStream
-                    return nil
-                }
-                consumed += AVAudioFramePosition(srcBuf.frameLength)
-                outStatus.pointee = .haveData
-                return srcBuf
-            }
-            if dstBuf.frameLength > 0 {
-                try? dstFile.write(from: dstBuf)
-            }
-            if status == .endOfStream || status == .error || convertError != nil {
-                break
-            }
+        let dest = dir.appendingPathComponent(
+            "\(sourceUrl.deletingPathExtension().lastPathComponent).\(ext)"
+        )
+        if !FileManager.default.fileExists(atPath: dest.path) {
+            try? FileManager.default.copyItem(at: sourceUrl, to: dest)
         }
-        return dstFile.length > 0
+        return FileManager.default.fileExists(atPath: dest.path) ? dest : sourceUrl
     }
 
     private func bundledSoundFilename(for soundId: String?) -> String {
-        // Built-in ids follow `builtin_<file>` and map to `assets/ringtones/<file>.mp3`.
+        // Built-in ids follow `builtin_<file>` and map to `assets/ringtones/<file>.audio`.
         if let soundId, soundId.hasPrefix("builtin_") {
-            return "\(soundId.dropFirst("builtin_".count)).mp3"
+            return "\(soundId.dropFirst("builtin_".count)).audio"
         }
-        return "miku_alarm.mp3"
+        return "miku_alarm.audio"
     }
 
     private func flutterAssetUrl(for filename: String) -> URL? {
@@ -919,28 +902,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     /// Resolves the AlarmKit alert sound to a file name inside
     /// `Library/Sounds` (or nil for the system default).
     private func alarmKitSoundName(soundId: String?, soundPath: String?) -> String? {
-        systemCAFName(soundId: soundId, soundPath: soundPath)
-    }
-
-    /// Transcodes [sourceUrl] into `Library/Sounds/<name>.caf` (capped at
-    /// [maxSeconds], default 30s — the UNNotificationSound limit) and returns
-    /// the file name for `named` APIs, or nil on failure.
-    private func ensureCAFInLibrarySounds(sourceUrl: URL, maxSeconds: Double = 30) -> String? {
-        guard let libraryDir = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        let soundsDir = libraryDir.appendingPathComponent("Sounds", isDirectory: true)
-        let name = sourceUrl.deletingPathExtension().lastPathComponent + ".caf"
-        let destUrl = soundsDir.appendingPathComponent(name)
-        if FileManager.default.fileExists(atPath: destUrl.path) {
-            return name
-        }
-        do {
-            try FileManager.default.createDirectory(at: soundsDir, withIntermediateDirectories: true)
-        } catch {
-            return nil
-        }
-        return transcodeToCAF(sourceUrl: sourceUrl, destUrl: destUrl, maxSeconds: maxSeconds) ? name : nil
+        systemSoundName(soundId: soundId, soundPath: soundPath)
     }
 
     private static let fadeInDuration: TimeInterval = 2.5
@@ -977,11 +939,12 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
 
         // Custom ringtones are materialized to a stable file path by the Dart
         // side at schedule time; prefer it over the bundled fallbacks.
-        // Containers AVAudioPlayer can't decode are transcoded to CAF first.
         if let soundPath = soundPath, !soundPath.isEmpty,
-           let playableUrl = playableAudioURL(soundPath: soundPath) {
+           FileManager.default.fileExists(atPath: soundPath) {
             do {
-                let player = try AVAudioPlayer(contentsOf: playableUrl)
+                let player = try AVAudioPlayer(
+                    contentsOf: playableURL(for: URL(fileURLWithPath: soundPath))
+                )
                 player.numberOfLoops = -1
                 player.prepareToPlay()
                 audioPlayer = player
@@ -992,12 +955,12 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         }
 
         let filename = bundledSoundFilename(for: soundId)
-        guard let url = flutterAssetUrl(for: filename) ?? flutterAssetUrl(for: "miku_alarm.mp3") else {
+        guard let url = flutterAssetUrl(for: filename) ?? flutterAssetUrl(for: "miku_alarm.audio") else {
             return false
         }
 
         do {
-            let player = try AVAudioPlayer(contentsOf: url)
+            let player = try AVAudioPlayer(contentsOf: playableURL(for: url))
             player.numberOfLoops = -1
             player.prepareToPlay()
             audioPlayer = player
