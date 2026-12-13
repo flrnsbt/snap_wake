@@ -66,9 +66,9 @@ flutter:
       transformers:
         - package: ffmpeg_asset_transformer
           args:
-            - --format=caf
-            - --audio-codec=libopus
-            - --audio-bitrate=48k
+            - --format=ipod
+            - --audio-codec=aac
+            - --audio-bitrate=64k
             - --sample-rate=48000
             - --channels=1
 

@@ -41,7 +41,7 @@ class RingtonePreviewController extends ChangeNotifier {
         final cachePath = assetPath.startsWith('assets/')
             ? assetPath.substring('assets/'.length)
             : assetPath;
-        source = AssetSource(cachePath);
+        source = AssetSource(cachePath, mimeType: Ringtone.mimeType);
       } else {
         final bytes = await _repository.audioBytes(ringtone);
         source = BytesSource(bytes, mimeType: audioMimeTypeFor(bytes));

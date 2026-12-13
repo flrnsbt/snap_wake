@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 
 /// A selectable alarm sound.
 ///
@@ -28,13 +29,13 @@ class Ringtone extends Equatable {
 
   static const _fileExtension = 'audio';
 
-  // static final _fileExtension = kIsWeb
-  //     ? 'aac'
-  //     : switch (defaultTargetPlatform) {
-  //         TargetPlatform.android => 'opus',
-  //         TargetPlatform.iOS => 'caf',
-  //         _ => throw UnimplementedError(),
-  //       };
+  static final mimeType = kIsWeb
+      ? 'audio/mp4'
+      : switch (defaultTargetPlatform) {
+          TargetPlatform.android => 'audio/ogg',
+          TargetPlatform.iOS => 'audio/mp4',
+          _ => throw UnimplementedError(),
+        };
 
   /// True for user-added ringtones stored on device.
   final bool isCustom;
