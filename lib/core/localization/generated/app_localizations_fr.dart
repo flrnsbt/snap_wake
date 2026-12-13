@@ -19,7 +19,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsTitle => 'Réglages';
 
   @override
-  String get cameraTitle => 'Appareil photo';
+  String get cameraTitle => 'Caméra';
 
   @override
   String get addAlarm => 'Ajouter une alarme';
@@ -31,19 +31,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get systemDefaultLanguage => 'Langue du système';
 
   @override
-  String get alarmDetails => 'Détails de l\'alarme';
+  String get alarmDetails => 'Détails de l’alarme';
 
   @override
-  String get alarmLabel => 'Libellé';
+  String get alarmLabel => 'Nom';
 
   @override
-  String get alarmLabelHint => 'ex. Réveil';
+  String get alarmLabelHint => 'Ex. : Réveil';
 
   @override
   String get alarmTimeLabel => 'Heure';
 
   @override
-  String get alarmTimeChangeHint => 'Touchez pour changer l\'heure';
+  String get alarmTimeChangeHint => 'Touchez pour changer l’heure';
 
   @override
   String get alarmRepeatLabel => 'Répétition';
@@ -52,13 +52,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get alarmEnabledLabel => 'Activée';
 
   @override
-  String get alarmDoesNotRepeat => 'Ne se répète pas';
+  String get alarmDoesNotRepeat => 'Sans répétition';
 
   @override
   String get alarmEveryDay => 'Tous les jours';
 
   @override
-  String get alarmWeekdays => 'Semaine';
+  String get alarmWeekdays => 'Du lundi au vendredi';
 
   @override
   String get saveAlarm => 'Enregistrer';
@@ -68,7 +68,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get deleteAlarmConfirmationDescription =>
-      'Cette action supprimera définitivement l\'alarme.';
+      'Cette action supprimera définitivement l’alarme.';
 
   @override
   String get cancel => 'Annuler';
@@ -84,30 +84,29 @@ class AppLocalizationsFr extends AppLocalizations {
   String get newAlarm => 'Nouvelle alarme';
 
   @override
-  String get editAlarm => 'Modifier l\'alarme';
+  String get editAlarm => 'Modifier l’alarme';
 
   @override
   String get noAlarmsTitle => 'Aucune alarme';
 
   @override
-  String get noAlarmsDescription =>
-      'Créez votre première alarme pour commencer.';
+  String get noAlarmsDescription => 'Ajoutez votre première alarme.';
 
   @override
   String get alarmLoadFailed => 'Impossible de charger les alarmes.';
 
   @override
-  String get alarmSaveFailed => 'Impossible d\'enregistrer l\'alarme.';
+  String get alarmSaveFailed => 'Impossible d’enregistrer l’alarme.';
 
   @override
-  String get alarmDeleteFailed => 'Impossible de supprimer l\'alarme.';
+  String get alarmDeleteFailed => 'Impossible de supprimer l’alarme.';
 
   @override
   String get alarmChallengesLabel => 'Défis';
 
   @override
   String get alarmChallengesEmpty =>
-      'Aucun défi. L\'alarme peut être reportée librement.';
+      'Aucun défi à relever. Vous pouvez arrêter l’alarme sans défi.';
 
   @override
   String get alarmAddChallenge => 'Ajouter un défi';
@@ -117,47 +116,46 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get challengeScanObjectHint =>
-      'Montrez un objet précis à l\'appareil photo pour reporter';
+      'Montrez un objet précis à la caméra pour arrêter l’alarme';
 
   @override
   String get scanChallengeTitle => 'Scanner un objet';
 
   @override
-  String get scanChallengeNameHint => 'Nommez cet objet';
+  String get scanChallengeNameHint => 'Nom de l’objet';
 
   @override
-  String get scanRetake => 'Reprendre';
+  String get scanRetake => 'Reprendre la photo';
 
   @override
   String get scanUsePhoto => 'Utiliser la photo';
 
   @override
-  String get scanNoCamera => 'Aucun appareil photo trouvé.';
+  String get scanNoCamera => 'Aucune caméra détectée.';
 
   @override
-  String get scanCameraUnavailable =>
-      'L\'appareil photo n\'est pas disponible.';
+  String get scanCameraUnavailable => 'La caméra n’est pas disponible.';
 
   @override
-  String get scanClassifying => 'Identification de l\'objet…';
+  String get scanClassifying => 'Identification de l’objet…';
 
   @override
-  String get scanDetectedAs => 'Ressemble à';
+  String get scanDetectedAs => 'Objet détecté';
 
   @override
   String get scanCaptureFailed => 'Impossible de prendre la photo.';
 
   @override
-  String get cameraUnavailable => 'L\'appareil photo n\'est pas disponible.';
+  String get cameraUnavailable => 'La caméra n’est pas disponible.';
 
   @override
   String get cameraCaptureFailed => 'Impossible de prendre la photo.';
 
   @override
-  String get cameraClassifyFailed => 'Impossible d\'analyser la photo.';
+  String get cameraClassifyFailed => 'Impossible d’analyser la photo.';
 
   @override
-  String get cameraRetake => 'Reprendre';
+  String get cameraRetake => 'Reprendre la photo';
 
   @override
   String get settingsAppearance => 'Apparence';
@@ -180,54 +178,53 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get challengePickerTitle => 'Choisissez un défi';
+  String get challengePickerTitle => 'Choisir un défi';
 
   @override
   String get challengePickerDescription =>
-      'Tous les défis doivent être réussis, dans l\'ordre, avant de pouvoir reporter l\'alarme.';
+      'Réussissez tous les défis dans l’ordre pour arrêter l’alarme.';
 
   @override
   String get challengeHowItWorks => 'Comment ça marche';
 
   @override
-  String get challengeStepCapture =>
-      'Prenez une photo de référence d\'un objet';
+  String get challengeStepCapture => 'Prenez une photo de référence d’un objet';
 
   @override
   String get challengeStepShow =>
-      'Quand l\'alarme sonne, montrez l\'objet à l\'appareil photo';
+      'Lorsque l’alarme sonne, montrez l’objet à la caméra';
 
   @override
   String get challengeStepOrder =>
-      'Tous les défis doivent être réussis dans l\'ordre';
+      'Tous les défis doivent être réussis dans l’ordre';
 
   @override
   String get challengeScanDescription =>
-      'Prenez une photo d\'un objet. À l\'heure de l\'alarme, vous devrez montrer cet objet à l\'appareil photo.';
+      'Prenez un objet en photo, puis montrez-le à la caméra lorsque l’alarme sonne.';
 
   @override
   String get challengeComingSoon => 'Bientôt disponible';
 
   @override
-  String get challengeMathTitle => 'Résoudre un problème de maths';
+  String get challengeMathTitle => 'Faire un calcul';
 
   @override
   String get challengeMathDescription =>
-      'Répondez à un calcul rapide pour prouver que vous êtes réveillé.';
+      'Faites un calcul rapide pour vous assurer d’être bien réveillé.';
 
   @override
-  String get mathChallengeInstruction => 'Résolvez le problème pour continuer';
+  String get mathChallengeInstruction => 'Résolvez le calcul pour continuer';
 
   @override
   String get mathChallengeWrongAnswer =>
-      'Incorrect — voici un nouveau problème :';
+      'Réponse incorrecte. Essayez ce nouveau calcul :';
 
   @override
-  String get challengeShakeTitle => 'Secouer pour fermer';
+  String get challengeShakeTitle => 'Secouer le téléphone';
 
   @override
   String get challengeShakeDescription =>
-      'Secouez le téléphone pour reporter l\'alarme.';
+      'Secouez votre téléphone pour arrêter l’alarme.';
 
   @override
   String get ringtonesTitle => 'Sonneries';
@@ -242,7 +239,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ringtonePreview => 'Écouter';
 
   @override
-  String get ringtoneStopPreview => 'Arrêter l\'aperçu';
+  String get ringtoneStopPreview => 'Arrêter la lecture';
 
   @override
   String get ringtoneAdd => 'Ajouter une sonnerie';
@@ -256,19 +253,20 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get ringtonePickerSettings => 'Paramètres des sonneries';
+  String get ringtonePickerSettings => 'Réglages des sonneries';
 
   @override
   String get alarmRingtoneLabel => 'Sonnerie';
 
   @override
-  String get alarmVibrateLabel => 'Vibrer';
+  String get alarmVibrateLabel => 'Vibration';
 
   @override
-  String get alarmVibrationDescription => 'Vibre pendant que l\'alarme sonne';
+  String get alarmVibrationDescription =>
+      'Faire vibrer l’appareil lorsque l’alarme sonne';
 
   @override
-  String get alarmFadeInLabel => 'Volume progressif';
+  String get alarmFadeInLabel => 'Augmentation progressive du volume';
 
   @override
   String get settingsVibration => 'Vibration';
@@ -277,7 +275,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsRingtones => 'Sonneries';
 
   @override
-  String get settingsRingtonesDescription => 'Gérez et ajoutez des sonneries';
+  String get settingsRingtonesDescription => 'Ajoutez et gérez vos sonneries';
 
   @override
   String get settingsDeleteAllAlarms => 'Supprimer toutes les alarmes';
@@ -290,19 +288,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ringtoneLoadFailed => 'Impossible de charger les sonneries.';
 
   @override
-  String get ringtoneAddFailed => 'Impossible d\'ajouter la sonnerie.';
+  String get ringtoneAddFailed => 'Impossible d’ajouter la sonnerie.';
 
   @override
   String get ringtoneSectionBuiltIn => 'Intégrées';
 
   @override
-  String get ringtoneSectionCustom => 'Ajoutées par vous';
+  String get ringtoneSectionCustom => 'Personnalisées';
 
   @override
-  String get ringtoneSectionEmpty => 'Rien ici pour le moment.';
+  String get ringtoneSectionEmpty => 'Aucune sonnerie pour le moment.';
 
   @override
-  String get audioTrimPreview => 'Aperçu';
+  String get audioTrimPreview => 'Écouter';
 
   @override
   String get audioTrimStop => 'Arrêter';
@@ -312,31 +310,31 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get audioTrimFormatNote =>
-      'Ce format ne peut pas être coupé sans perte — la coupe est appliquée à la lecture.';
+      'Ce format ne peut pas être découpé sans perte de qualité. Seul le passage sélectionné sera lu.';
 
   @override
   String get alarmSoundLabel => 'Son';
 
   @override
-  String get alarmVibrationPatternLabel => 'Modèle de vibration';
+  String get alarmVibrationPatternLabel => 'Rythme de vibration';
 
   @override
-  String get vibrationPatternPickerTitle => 'Modèle de vibration';
+  String get vibrationPatternPickerTitle => 'Rythme de vibration';
 
   @override
-  String get vibrationPatternPickerSettings => 'Paramètres des vibrations';
+  String get vibrationPatternPickerSettings => 'Réglages des vibrations';
 
   @override
   String get vibrationPatternsTitle => 'Vibrations';
 
   @override
-  String get vibrationPatternAdd => 'Ajouter un modèle';
+  String get vibrationPatternAdd => 'Ajouter un rythme';
 
   @override
-  String get vibrationPatternNew => 'Nouveau modèle';
+  String get vibrationPatternNew => 'Nouveau rythme';
 
   @override
-  String get vibrationPatternNameHint => 'Nom du modèle';
+  String get vibrationPatternNameHint => 'Nom du rythme';
 
   @override
   String get vibrationPatternNameRequired => 'Entrez un nom.';
@@ -357,32 +355,32 @@ class AppLocalizationsFr extends AppLocalizations {
   String get vibrationPatternSetDefault => 'Définir par défaut';
 
   @override
-  String get vibrationPatternEmpty => 'Aucun modèle personnalisé.';
+  String get vibrationPatternEmpty => 'Aucun rythme personnalisé.';
 
   @override
   String get settingsVibrations => 'Vibrations';
 
   @override
-  String get settingsSoundAndVibration => 'Son et vibration';
+  String get settingsSoundAndVibration => 'Son et vibrations';
 
   @override
   String get settingsSoundAndVibrationDescription =>
-      'Son d\'alarme par défaut, retour haptique et modèles personnalisés';
+      'Sonnerie par défaut, vibrations et rythmes personnalisés';
 
   @override
-  String get settingsAlarmFadeIn => 'Volume progressif des alarmes';
+  String get settingsAlarmFadeIn => 'Augmentation progressive du volume';
 
   @override
   String get settingsAlarmFadeInDescription =>
-      'Les alarmes démarrent doucement et montent en volume';
+      'Les alarmes commencent à faible volume, puis atteignent progressivement le volume maximal';
 
   @override
   String settingsVibrationPatternsCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count modèles disponibles',
-      one: '1 modèle disponible',
+      other: '$count rythmes disponibles',
+      one: '1 rythme disponible',
     );
     return '$_temp0';
   }
@@ -395,11 +393,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Supprime définitivement toutes les alarmes enregistrées sur cet appareil.';
 
   @override
-  String get ringtoneDefaultSection => 'Par défaut actif';
+  String get ringtoneDefaultSection => 'Sonnerie par défaut';
 
   @override
   String get ringtoneCustomEmptyDescription =>
-      'Importez des fichiers audio MP3, WAV, M4A ou OGG et coupez-les pour vos alarmes.';
+      'Importez des fichiers MP3, WAV, M4A ou OGG et sélectionnez le passage à utiliser comme sonnerie.';
 
   @override
   String get ringtoneImporting => 'Préparation de la sonnerie…';
@@ -413,21 +411,21 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get vibrationEnabledDescription =>
-      'Fait vibrer l\'appareil quand les alarmes sonnent';
+      'Fait vibrer l’appareil quand les alarmes sonnent';
 
   @override
   String get vibrationDisabledHint =>
-      'La vibration des alarmes est désactivée. Activez-la pour sentir les alarmes.';
+      'Les vibrations sont désactivées. Activez-les pour faire vibrer votre appareil lorsque les alarmes sonnent.';
 
   @override
   String get vibrationCustomEmptyDescription =>
-      'Créez des rythmes de vibrations et de pauses pour vos alarmes.';
+      'Créez des rythmes personnalisés en alternant vibrations et pauses.';
 
   @override
-  String get vibrationPatternNameLabel => 'Nom du modèle';
+  String get vibrationPatternNameLabel => 'Nom du rythme';
 
   @override
-  String get vibrationPatternPreviewLabel => 'Chronologie du modèle';
+  String get vibrationPatternPreviewLabel => 'Séquence de vibrations';
 
   @override
   String vibrationPatternTotalDuration(int ms) {
@@ -446,14 +444,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get vibrationPatternEdit => 'Modifier le modèle';
+  String get vibrationPatternEdit => 'Modifier le rythme';
 
   @override
   String get vibrationPatternSegmentsLabel => 'Étapes';
 
   @override
   String get vibrationPatternNeedBuzz =>
-      'Ajoutez au moins une étape de vibration d\'une durée supérieure à 0 ms.';
+      'Ajoutez au moins une vibration d’une durée supérieure à 0 ms.';
 
   @override
   String get vibrationPatternAddBuzz => 'Ajouter une vibration';
@@ -463,7 +461,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get deleteVibrationConfirmationDescription =>
-      'Cette action supprimera définitivement ce modèle de vibration.';
+      'Cette action supprimera définitivement ce rythme de vibration.';
 
   @override
   String get vibrationStepDurationLabel => 'Durée (ms)';
@@ -475,12 +473,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String vibrationBuzzShort(int ms) {
-    return 'Vibration ${ms}ms';
+    return 'Vibration de $ms ms';
   }
 
   @override
   String vibrationPauseShort(int ms) {
-    return 'Pause ${ms}ms';
+    return 'Pause de $ms ms';
   }
 
   @override
@@ -493,13 +491,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get cameraPausedStatus => 'En pause';
 
   @override
-  String get cameraStarting => 'Démarrage de l\'appareil photo…';
+  String get cameraStarting => 'Démarrage de la caméra…';
 
   @override
-  String get cameraScanningHint => 'Pointez l\'appareil photo vers un objet';
+  String get cameraScanningHint => 'Pointez la caméra vers un objet';
 
   @override
-  String get cameraTopMatch => 'Meilleure correspondance';
+  String get cameraTopMatch => 'Résultat le plus probable';
 
   @override
   String get cameraPredictionsLabel => 'Détections en direct';
@@ -511,14 +509,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get cameraResumeDetection => 'Reprendre la détection';
 
   @override
-  String get cameraSwitch => 'Changer d\'appareil photo';
+  String get cameraSwitch => 'Changer de caméra';
 
   @override
   String get cameraModelUnavailable =>
-      'La reconnaissance d\'objets n\'est pas disponible sur cet appareil.';
+      'La reconnaissance d’objets n’est pas disponible sur cet appareil.';
 
   @override
-  String get scanMultiAngleStart => 'Démarrer le scan multi-angles';
+  String get scanMultiAngleStart => 'Scanner sous plusieurs angles';
 
   @override
   String scanMultiAngleProgress(int current, int total) {
@@ -527,19 +525,19 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get scanMultiAngleHintStart =>
-      'Centrez l\'objet dans le cadre puis démarrez. Capturez un maximum d\'angles pour une reconnaissance parfaite.';
+      'Centrez l’objet dans le cadre, puis lancez le scan. Variez les angles de prise de vue pour améliorer la reconnaissance.';
 
   @override
   String get scanMultiAngleHintMove =>
-      'Tournez ou inclinez lentement l\'objet pour l\'angle suivant…';
+      'Tournez ou inclinez lentement l’objet pour le photographier sous un autre angle…';
 
   @override
   String get scanMultiAngleHintComplete =>
-      'Vérifiez les angles et testez l\'éclairage virtuel avant d\'enregistrer.';
+      'Vérifiez les prises de vue et testez les variations d’éclairage avant d’enregistrer.';
 
   @override
   String scanAngleCoverageMin(int count, int min) {
-    return '$count/$min min';
+    return '$count/$min minimum';
   }
 
   @override
@@ -549,12 +547,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String scanAngleCoverageGreat(int count) {
-    return 'Super ($count)';
+    return 'Très bien ($count)';
   }
 
   @override
   String scanAngleCoverageMax(int count) {
-    return 'Max ($count)';
+    return 'Maximum ($count)';
   }
 
   @override
@@ -563,48 +561,49 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get scanAddMoreAngles => 'Ajouter';
+  String get scanAddMoreAngles => 'Ajouter des angles';
 
   @override
-  String get scanSaveObject => 'Enregistrer l\'objet';
+  String get scanSaveObject => 'Enregistrer l’objet';
 
   @override
-  String get scanSavingEmbeddings => 'Génération des variantes virtuelles…';
+  String get scanSavingEmbeddings =>
+      'Génération de variantes d’éclairage et d’angles…';
 
   @override
   String get scanGuidanceMoveToNewAngle =>
-      'Tournez ou déplacez vers un nouvel angle';
+      'Tournez l’objet ou changez l’angle de la caméra';
 
   @override
   String scanEncourageMoreAngles(int current, int max) {
-    return 'Parfait ! Continuez sous d\'autres angles ($current/$max) ou validez.';
+    return 'Continuez à tourner l’objet pour capturer d’autres angles ($current/$max), ou touchez Terminer.';
   }
 
   @override
   String get scanDefaultObjectName => 'Mon objet';
 
   @override
-  String get scanVirtualLabTitle => 'Éclairage & environnement virtuels';
+  String get scanVirtualLabTitle => 'Éclairage et environnement virtuels';
 
   @override
   String scanVirtualLabSubtitle(int count) {
-    return '$count variations virtuelles d\'éclairage et de décor seront générées';
+    return '$count variantes virtuelles d’éclairage et d’arrière-plan seront générées';
   }
 
   @override
   String get scanVirtualPresetOriginal => 'Original';
 
   @override
-  String get scanVirtualPresetDim => 'Pièce sombre';
+  String get scanVirtualPresetDim => 'Pièce peu éclairée';
 
   @override
-  String get scanVirtualPresetLowLight => 'Faible lumière';
+  String get scanVirtualPresetLowLight => 'Faible éclairage';
 
   @override
-  String get scanVirtualPresetBright => 'Lumineux';
+  String get scanVirtualPresetBright => 'Forte luminosité';
 
   @override
-  String get scanVirtualPresetWarm => 'Lampe chaude';
+  String get scanVirtualPresetWarm => 'Lumière chaude';
 
   @override
   String get scanVirtualPresetCool => 'Lumière froide';
@@ -613,19 +612,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get scanVirtualPresetShadow => 'Ombre latérale';
 
   @override
-  String get scanVirtualPresetIsolated => 'Fond isolé';
+  String get scanVirtualPresetIsolated => 'Arrière-plan isolé';
 
   @override
   String get scanVirtualBrightness => 'Luminosité';
 
   @override
-  String get scanVirtualColorTemp => 'Température';
+  String get scanVirtualColorTemp => 'Température de couleur';
 
   @override
   String get scanVirtualDirectional => 'Éclairage latéral';
 
   @override
-  String get scanVirtualBgIsolation => 'Isolation du fond';
+  String get scanVirtualBgIsolation => 'Isolation de l’arrière-plan';
 
   @override
   String get scanVirtualZoom => 'Distance / zoom';
@@ -634,7 +633,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get scanVirtualReset => 'Réinitialiser';
 
   @override
-  String get scanVerifyDarkHint => 'Trop sombre — éclairez légèrement l\'objet';
+  String get scanVerifyDarkHint =>
+      'L’image est trop sombre. Éclairez davantage l’objet.';
 
   @override
   String get scanAngleFront => 'Vue de face';
@@ -646,13 +646,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get scanAngleRight => 'Tournez légèrement à droite';
 
   @override
-  String get scanAngleTop => 'Inclinez depuis légèrement au-dessus';
+  String get scanAngleTop => 'Vue légèrement de dessus';
 
   @override
-  String get scanCaptureManual => 'Capturer l\'angle';
+  String get scanCaptureManual => 'Prendre une photo';
 
   @override
-  String get scanRetakeAll => 'Recommencer';
+  String get scanRetakeAll => 'Recommencer le scan';
 
   @override
   String scanShotsCount(int count) {
@@ -666,19 +666,19 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get scanVerifyTitle => 'Vérifier l\'objet';
+  String get scanVerifyTitle => 'Vérifier l’objet';
 
   @override
   String scanVerifyLookingFor(String name) {
-    return 'Montrez : $name';
+    return 'Objet à montrer : $name';
   }
 
   @override
   String get scanVerifyPositionHint =>
-      'Alignez l\'objet dans le cadre — vérification automatique';
+      'Placez l’objet dans le cadre. La vérification est automatique.';
 
   @override
-  String get scanVerifyAlmostThere => 'Restez stable… comparaison en cours';
+  String get scanVerifyAlmostThere => 'Ne bougez plus… Vérification en cours';
 
   @override
   String get scanVerifyMatched => 'Objet vérifié !';
@@ -687,58 +687,59 @@ class AppLocalizationsFr extends AppLocalizations {
   String get scanVerifyTestAction => 'Tester le scan';
 
   @override
-  String get scanVerifySuccessMessage => 'Objet reconnu avec succès !';
+  String get scanVerifySuccessMessage => 'Objet reconnu !';
 
   @override
   String get scanVerifyEmbeddingUnavailable =>
-      'La reconnaissance d\'objets n\'est pas disponible sur cet appareil.';
+      'La reconnaissance d’objets n’est pas disponible sur cet appareil.';
 
   @override
-  String get scanGuidanceHoldSteady => 'Restez stable dans le cadre…';
+  String get scanGuidanceHoldSteady =>
+      'Maintenez l’objet immobile dans le cadre…';
 
   @override
   String get scanGuidanceMoveHorizontally =>
-      'Déplacez-vous horizontalement (gauche ou droite)';
+      'Déplacez la caméra vers la gauche ou la droite';
 
   @override
   String get scanGuidanceMoveVertically =>
-      'Inclinez ou surélevez légèrement l\'appareil';
+      'Inclinez ou relevez légèrement la caméra';
 
   @override
   String get scanGuidanceAngleTooSimilar =>
-      'L\'angle semble trop similaire — éloignez-vous un peu plus';
+      'Angle trop proche du précédent : changez davantage de point de vue.';
 
   @override
   String get scanGuidanceDarkFrame =>
-      'L\'image est trop sombre — visez un objet éclairé';
+      'L’image est trop sombre. Orientez la caméra vers un objet mieux éclairé.';
 
   @override
   String get scanRecognitionUncertain =>
-      'Impossible d\'identifier cet objet clairement — la reconnaissance risque d\'être peu fiable. Essayez un meilleur éclairage ou une vue plus nette.';
+      'L’objet risque d’être difficile à reconnaître. Essayez de mieux l’éclairer ou de le photographier plus nettement.';
 
   @override
-  String get scanTooManyObjectsTitle => 'Beaucoup d\'objets enregistrés';
+  String get scanTooManyObjectsTitle => 'Nombre élevé d’objets enregistrés';
 
   @override
   String get scanTooManyObjectsMessage =>
-      'Vous avez déjà beaucoup d\'objets scannés enregistrés. La vérification peut ralentir et la liste devient encombrée — pensez à supprimer ceux qui ne servent plus dans les réglages.';
+      'Vous avez enregistré de nombreux objets. Cela peut ralentir la vérification et compliquer la sélection. Pensez à supprimer les objets inutilisés dans les réglages.';
 
   @override
   String get scanTooManyObjectsContinue => 'Scanner quand même';
 
   @override
-  String get challengePickObjectTitle => 'Choisissez un objet';
+  String get challengePickObjectTitle => 'Choisir un objet';
 
   @override
   String get challengePickObjectDescription =>
-      'Réutilisez un objet enregistré ou scannez-en un nouveau avec l\'appareil photo.';
+      'Choisissez un objet déjà enregistré ou scannez-en un nouveau.';
 
   @override
   String get challengeScanNewObject => 'Scanner un nouvel objet';
 
   @override
   String get challengeScanNewObjectHint =>
-      'Capturez plusieurs angles avec l\'appareil photo';
+      'Photographiez l’objet sous plusieurs angles';
 
   @override
   String get challengeRegisteredObjectsLabel => 'Objets enregistrés';
@@ -748,20 +749,20 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get alarmRingingScanPrompt =>
-      'Scannez votre objet enregistré pour arrêter l\'alarme.';
+      'Scannez votre objet enregistré pour arrêter l’alarme.';
 
   @override
   String get alarmRingingMathPrompt =>
-      'Résolvez le problème de maths pour arrêter l\'alarme.';
+      'Résolvez le calcul pour arrêter l’alarme.';
 
   @override
-  String get alarmRingingStartScan => 'Scanner pour arrêter';
+  String get alarmRingingStartScan => 'Scanner l’objet';
 
   @override
-  String get alarmRingingStartMath => 'Résoudre pour arrêter';
+  String get alarmRingingStartMath => 'Faire le calcul';
 
   @override
-  String get alarmRingingDismiss => 'Fermer l\'alarme';
+  String get alarmRingingDismiss => 'Arrêter l’alarme';
 
   @override
   String alarmRingingChallengeStep(int current, int total) {
@@ -769,15 +770,16 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get permissionsRequiredTitle => 'Autorisations d\'alarme requises';
+  String get permissionsRequiredTitle =>
+      'Autorisations requises pour les alarmes';
 
   @override
   String permissionsRequiredDescription(String items) {
-    return 'Ces autorisations sont désactivées, les alarmes risquent de ne pas sonner correctement : $items.';
+    return 'Les alarmes risquent de ne pas fonctionner correctement sans les autorisations suivantes : $items.';
   }
 
   @override
-  String get permissionsFixAction => 'Réactiver';
+  String get permissionsFixAction => 'Gérer les autorisations';
 
   @override
   String get permissionsNotNowAction => 'Plus tard';
@@ -786,24 +788,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String get permissionItemNotifications => 'notifications';
 
   @override
-  String get permissionItemExactAlarms => 'alarmes exactes';
+  String get permissionItemExactAlarms =>
+      'programmation des alarmes à une heure précise';
 
   @override
   String get permissionItemFullScreenIntent => 'alertes plein écran';
 
   @override
   String get permissionItemBatteryOptimization =>
-      'exemption d\'optimisation de la batterie';
+      'utilisation de la batterie sans restriction';
 
   @override
-  String get permissionItemCamera => 'accès à l\'appareil photo';
+  String get permissionItemCamera => 'accès à la caméra';
 
   @override
   String get cameraPermissionRequired =>
-      'L\'accès à l\'appareil photo est désactivé. Activez-le pour utiliser l\'appareil photo.';
+      'Autorisez l’accès à la caméra pour scanner des objets.';
 
   @override
-  String get cameraGrantAccess => 'Autoriser l\'appareil photo';
+  String get cameraGrantAccess => 'Autoriser l’accès à la caméra';
 
   @override
   String get alarmRequiresPermissions =>

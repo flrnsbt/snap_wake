@@ -146,7 +146,7 @@ abstract class AppLocalizations {
   /// No description provided for @alarmLabel.
   ///
   /// In en, this message translates to:
-  /// **'Label'**
+  /// **'Name'**
   String get alarmLabel;
 
   /// No description provided for @alarmLabelHint.
@@ -284,7 +284,7 @@ abstract class AppLocalizations {
   /// No description provided for @alarmChallengesEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No challenges. The alarm can be snoozed freely.'**
+  /// **'No challenges. You can stop the alarm directly.'**
   String get alarmChallengesEmpty;
 
   /// No description provided for @alarmAddChallenge.
@@ -302,25 +302,25 @@ abstract class AppLocalizations {
   /// No description provided for @challengeScanObjectHint.
   ///
   /// In en, this message translates to:
-  /// **'Show a specific item to the camera to snooze'**
+  /// **'Show a specific object to the camera to stop the alarm'**
   String get challengeScanObjectHint;
 
   /// No description provided for @scanChallengeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Scan object'**
+  /// **'Scan an object'**
   String get scanChallengeTitle;
 
   /// No description provided for @scanChallengeNameHint.
   ///
   /// In en, this message translates to:
-  /// **'Name this object'**
+  /// **'Object name'**
   String get scanChallengeNameHint;
 
   /// No description provided for @scanRetake.
   ///
   /// In en, this message translates to:
-  /// **'Retake'**
+  /// **'Retake photo'**
   String get scanRetake;
 
   /// No description provided for @scanUsePhoto.
@@ -350,7 +350,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanDetectedAs.
   ///
   /// In en, this message translates to:
-  /// **'Looks like'**
+  /// **'Detected object'**
   String get scanDetectedAs;
 
   /// No description provided for @scanCaptureFailed.
@@ -380,7 +380,7 @@ abstract class AppLocalizations {
   /// No description provided for @cameraRetake.
   ///
   /// In en, this message translates to:
-  /// **'Retake'**
+  /// **'Retake photo'**
   String get cameraRetake;
 
   /// No description provided for @settingsAppearance.
@@ -428,7 +428,7 @@ abstract class AppLocalizations {
   /// No description provided for @challengePickerDescription.
   ///
   /// In en, this message translates to:
-  /// **'Challenges must all be completed, in order, before the alarm can be snoozed.'**
+  /// **'Complete each challenge in the specified order to stop the alarm.'**
   String get challengePickerDescription;
 
   /// No description provided for @challengeHowItWorks.
@@ -440,7 +440,7 @@ abstract class AppLocalizations {
   /// No description provided for @challengeStepCapture.
   ///
   /// In en, this message translates to:
-  /// **'Capture a reference photo of any object'**
+  /// **'Take a reference photo of an object'**
   String get challengeStepCapture;
 
   /// No description provided for @challengeStepShow.
@@ -458,7 +458,7 @@ abstract class AppLocalizations {
   /// No description provided for @challengeScanDescription.
   ///
   /// In en, this message translates to:
-  /// **'Capture a photo of an object. At alarm time you must show that object to the camera.'**
+  /// **'Take a photo of an object, then show it to the camera when the alarm rings.'**
   String get challengeScanDescription;
 
   /// No description provided for @challengeComingSoon.
@@ -476,7 +476,7 @@ abstract class AppLocalizations {
   /// No description provided for @challengeMathDescription.
   ///
   /// In en, this message translates to:
-  /// **'Answer a quick calculation to prove you\'re awake.'**
+  /// **'Solve a quick math problem to make sure you’re awake.'**
   String get challengeMathDescription;
 
   /// No description provided for @mathChallengeInstruction.
@@ -488,19 +488,19 @@ abstract class AppLocalizations {
   /// No description provided for @mathChallengeWrongAnswer.
   ///
   /// In en, this message translates to:
-  /// **'Incorrect — here\'s a new problem:'**
+  /// **'Incorrect answer. Try this new problem:'**
   String get mathChallengeWrongAnswer;
 
   /// No description provided for @challengeShakeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Shake to dismiss'**
+  /// **'Shake your phone'**
   String get challengeShakeTitle;
 
   /// No description provided for @challengeShakeDescription.
   ///
   /// In en, this message translates to:
-  /// **'Shake the phone to snooze the alarm.'**
+  /// **'Shake your phone to stop the alarm.'**
   String get challengeShakeDescription;
 
   /// No description provided for @ringtonesTitle.
@@ -530,7 +530,7 @@ abstract class AppLocalizations {
   /// No description provided for @ringtoneStopPreview.
   ///
   /// In en, this message translates to:
-  /// **'Stop preview'**
+  /// **'Stop playback'**
   String get ringtoneStopPreview;
 
   /// No description provided for @ringtoneAdd.
@@ -554,7 +554,7 @@ abstract class AppLocalizations {
   /// No description provided for @ringtonePickerSettings.
   ///
   /// In en, this message translates to:
-  /// **'Ringtone Settings'**
+  /// **'Ringtone settings'**
   String get ringtonePickerSettings;
 
   /// No description provided for @alarmRingtoneLabel.
@@ -566,19 +566,19 @@ abstract class AppLocalizations {
   /// No description provided for @alarmVibrateLabel.
   ///
   /// In en, this message translates to:
-  /// **'Vibrate'**
+  /// **'Vibration'**
   String get alarmVibrateLabel;
 
   /// No description provided for @alarmVibrationDescription.
   ///
   /// In en, this message translates to:
-  /// **'Vibrate while the alarm rings'**
+  /// **'Vibrate when the alarm rings'**
   String get alarmVibrationDescription;
 
   /// No description provided for @alarmFadeInLabel.
   ///
   /// In en, this message translates to:
-  /// **'Fade in volume'**
+  /// **'Gradually increase volume'**
   String get alarmFadeInLabel;
 
   /// No description provided for @settingsVibration.
@@ -596,7 +596,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRingtonesDescription.
   ///
   /// In en, this message translates to:
-  /// **'Manage and add ringtones'**
+  /// **'Add and manage ringtones'**
   String get settingsRingtonesDescription;
 
   /// No description provided for @settingsDeleteAllAlarms.
@@ -632,13 +632,13 @@ abstract class AppLocalizations {
   /// No description provided for @ringtoneSectionCustom.
   ///
   /// In en, this message translates to:
-  /// **'Added by you'**
+  /// **'Custom'**
   String get ringtoneSectionCustom;
 
   /// No description provided for @ringtoneSectionEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Nothing here yet.'**
+  /// **'No ringtones yet.'**
   String get ringtoneSectionEmpty;
 
   /// No description provided for @audioTrimPreview.
@@ -662,7 +662,7 @@ abstract class AppLocalizations {
   /// No description provided for @audioTrimFormatNote.
   ///
   /// In en, this message translates to:
-  /// **'This format can\'t be cut losslessly — the trim is applied when the ringtone plays.'**
+  /// **'This format cannot be trimmed without quality loss. The selected portion will be used during playback.'**
   String get audioTrimFormatNote;
 
   /// No description provided for @alarmSoundLabel.
@@ -686,7 +686,7 @@ abstract class AppLocalizations {
   /// No description provided for @vibrationPatternPickerSettings.
   ///
   /// In en, this message translates to:
-  /// **'Vibration Settings'**
+  /// **'Vibration settings'**
   String get vibrationPatternPickerSettings;
 
   /// No description provided for @vibrationPatternsTitle.
@@ -728,7 +728,7 @@ abstract class AppLocalizations {
   /// No description provided for @vibrationSegmentBuzz.
   ///
   /// In en, this message translates to:
-  /// **'Buzz'**
+  /// **'Vibration'**
   String get vibrationSegmentBuzz;
 
   /// No description provided for @vibrationSegmentPause.
@@ -764,25 +764,25 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSoundAndVibration.
   ///
   /// In en, this message translates to:
-  /// **'Sound & Vibration'**
+  /// **'Sound & vibration'**
   String get settingsSoundAndVibration;
 
   /// No description provided for @settingsSoundAndVibrationDescription.
   ///
   /// In en, this message translates to:
-  /// **'Default alarm tone, haptics, and custom patterns'**
+  /// **'Default ringtone, vibration and custom patterns'**
   String get settingsSoundAndVibrationDescription;
 
   /// No description provided for @settingsAlarmFadeIn.
   ///
   /// In en, this message translates to:
-  /// **'Fade in alarm volume'**
+  /// **'Gradually increase alarm volume'**
   String get settingsAlarmFadeIn;
 
   /// No description provided for @settingsAlarmFadeInDescription.
   ///
   /// In en, this message translates to:
-  /// **'Alarms start quietly and ramp up to full volume'**
+  /// **'Alarms start at a low volume and gradually reach full volume'**
   String get settingsAlarmFadeInDescription;
 
   /// No description provided for @settingsVibrationPatternsCount.
@@ -794,7 +794,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDangerZone.
   ///
   /// In en, this message translates to:
-  /// **'Data & Reset'**
+  /// **'Data & reset'**
   String get settingsDangerZone;
 
   /// No description provided for @settingsDeleteAllAlarmsDescription.
@@ -806,13 +806,13 @@ abstract class AppLocalizations {
   /// No description provided for @ringtoneDefaultSection.
   ///
   /// In en, this message translates to:
-  /// **'Active default'**
+  /// **'Default ringtone'**
   String get ringtoneDefaultSection;
 
   /// No description provided for @ringtoneCustomEmptyDescription.
   ///
   /// In en, this message translates to:
-  /// **'Import MP3, WAV, M4A, or OGG audio and trim it for your alarms.'**
+  /// **'Import MP3, WAV, M4A or OGG files and trim them for your alarms.'**
   String get ringtoneCustomEmptyDescription;
 
   /// No description provided for @ringtoneImporting.
@@ -842,13 +842,13 @@ abstract class AppLocalizations {
   /// No description provided for @vibrationDisabledHint.
   ///
   /// In en, this message translates to:
-  /// **'Alarm vibration is currently off. Turn it on to feel alarms when they ring.'**
+  /// **'Alarm vibration is off. Enable it to make your device vibrate when alarms ring.'**
   String get vibrationDisabledHint;
 
   /// No description provided for @vibrationCustomEmptyDescription.
   ///
   /// In en, this message translates to:
-  /// **'Create custom buzz and pause rhythms for your alarms.'**
+  /// **'Create custom vibration patterns by combining vibrations and pauses.'**
   String get vibrationCustomEmptyDescription;
 
   /// No description provided for @vibrationPatternNameLabel.
@@ -890,13 +890,13 @@ abstract class AppLocalizations {
   /// No description provided for @vibrationPatternNeedBuzz.
   ///
   /// In en, this message translates to:
-  /// **'Add at least one buzz step with duration above 0 ms.'**
+  /// **'Add at least one vibration lasting more than 0 ms.'**
   String get vibrationPatternNeedBuzz;
 
   /// No description provided for @vibrationPatternAddBuzz.
   ///
   /// In en, this message translates to:
-  /// **'Add buzz'**
+  /// **'Add vibration'**
   String get vibrationPatternAddBuzz;
 
   /// No description provided for @vibrationPatternAddPause.
@@ -926,13 +926,13 @@ abstract class AppLocalizations {
   /// No description provided for @vibrationBuzzShort.
   ///
   /// In en, this message translates to:
-  /// **'Buzz {ms}ms'**
+  /// **'Vibrate for {ms} ms'**
   String vibrationBuzzShort(int ms);
 
   /// No description provided for @vibrationPauseShort.
   ///
   /// In en, this message translates to:
-  /// **'Pause {ms}ms'**
+  /// **'Pause for {ms} ms'**
   String vibrationPauseShort(int ms);
 
   /// No description provided for @close.
@@ -968,7 +968,7 @@ abstract class AppLocalizations {
   /// No description provided for @cameraTopMatch.
   ///
   /// In en, this message translates to:
-  /// **'Top match'**
+  /// **'Best match'**
   String get cameraTopMatch;
 
   /// No description provided for @cameraPredictionsLabel.
@@ -1004,7 +1004,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanMultiAngleStart.
   ///
   /// In en, this message translates to:
-  /// **'Start multi-angle scan'**
+  /// **'Scan from multiple angles'**
   String get scanMultiAngleStart;
 
   /// No description provided for @scanMultiAngleProgress.
@@ -1016,25 +1016,25 @@ abstract class AppLocalizations {
   /// No description provided for @scanMultiAngleHintStart.
   ///
   /// In en, this message translates to:
-  /// **'Center your item inside the frame, then start. Capture as many angles as possible for best recognition.'**
+  /// **'Center the object in the frame and start scanning. Capture as many different angles as possible for better recognition.'**
   String get scanMultiAngleHintStart;
 
   /// No description provided for @scanMultiAngleHintMove.
   ///
   /// In en, this message translates to:
-  /// **'Slowly turn or tilt the object for the next angle…'**
+  /// **'Slowly rotate or tilt the object to capture another angle…'**
   String get scanMultiAngleHintMove;
 
   /// No description provided for @scanMultiAngleHintComplete.
   ///
   /// In en, this message translates to:
-  /// **'Review angles & test virtual lighting before saving.'**
+  /// **'Review the captured angles and test virtual lighting before saving.'**
   String get scanMultiAngleHintComplete;
 
   /// No description provided for @scanAngleCoverageMin.
   ///
   /// In en, this message translates to:
-  /// **'{count}/{min} min'**
+  /// **'{count}/{min} minimum'**
   String scanAngleCoverageMin(int count, int min);
 
   /// No description provided for @scanAngleCoverageGood.
@@ -1064,7 +1064,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanAddMoreAngles.
   ///
   /// In en, this message translates to:
-  /// **'Add angles'**
+  /// **'Add more angles'**
   String get scanAddMoreAngles;
 
   /// No description provided for @scanSaveObject.
@@ -1076,19 +1076,19 @@ abstract class AppLocalizations {
   /// No description provided for @scanSavingEmbeddings.
   ///
   /// In en, this message translates to:
-  /// **'Generating virtual lighting & angles…'**
+  /// **'Generating virtual lighting and angle variations…'**
   String get scanSavingEmbeddings;
 
   /// No description provided for @scanGuidanceMoveToNewAngle.
   ///
   /// In en, this message translates to:
-  /// **'Rotate or move around to a new angle'**
+  /// **'Rotate the object or move the camera to a new angle'**
   String get scanGuidanceMoveToNewAngle;
 
   /// No description provided for @scanEncourageMoreAngles.
   ///
   /// In en, this message translates to:
-  /// **'Nice! Keep turning for more angles ({current}/{max}) or tap Done.'**
+  /// **'Keep rotating to capture more angles ({current}/{max}), or tap Done.'**
   String scanEncourageMoreAngles(int current, int max);
 
   /// No description provided for @scanDefaultObjectName.
@@ -1100,13 +1100,13 @@ abstract class AppLocalizations {
   /// No description provided for @scanVirtualLabTitle.
   ///
   /// In en, this message translates to:
-  /// **'Virtual light & environment'**
+  /// **'Virtual lighting & environment'**
   String get scanVirtualLabTitle;
 
   /// No description provided for @scanVirtualLabSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'{count} virtual lighting & background variations will be trained'**
+  /// **'{count} virtual lighting and background variations will be generated'**
   String scanVirtualLabSubtitle(int count);
 
   /// No description provided for @scanVirtualPresetOriginal.
@@ -1136,7 +1136,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanVirtualPresetWarm.
   ///
   /// In en, this message translates to:
-  /// **'Warm lamp'**
+  /// **'Warm light'**
   String get scanVirtualPresetWarm;
 
   /// No description provided for @scanVirtualPresetCool.
@@ -1166,7 +1166,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanVirtualColorTemp.
   ///
   /// In en, this message translates to:
-  /// **'Color temp'**
+  /// **'Color temperature'**
   String get scanVirtualColorTemp;
 
   /// No description provided for @scanVirtualDirectional.
@@ -1220,7 +1220,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanAngleTop.
   ///
   /// In en, this message translates to:
-  /// **'Tilt from slightly above'**
+  /// **'View from slightly above'**
   String get scanAngleTop;
 
   /// No description provided for @scanCaptureManual.
@@ -1232,7 +1232,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanRetakeAll.
   ///
   /// In en, this message translates to:
-  /// **'Rescan'**
+  /// **'Scan again'**
   String get scanRetakeAll;
 
   /// No description provided for @scanShotsCount.
@@ -1256,13 +1256,13 @@ abstract class AppLocalizations {
   /// No description provided for @scanVerifyPositionHint.
   ///
   /// In en, this message translates to:
-  /// **'Align the object inside the frame — checking automatically'**
+  /// **'Align the object within the frame. Verification is automatic.'**
   String get scanVerifyPositionHint;
 
   /// No description provided for @scanVerifyAlmostThere.
   ///
   /// In en, this message translates to:
-  /// **'Hold steady… matching'**
+  /// **'Hold still… verifying object'**
   String get scanVerifyAlmostThere;
 
   /// No description provided for @scanVerifyMatched.
@@ -1280,7 +1280,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanVerifySuccessMessage.
   ///
   /// In en, this message translates to:
-  /// **'Object matched successfully!'**
+  /// **'Object recognized!'**
   String get scanVerifySuccessMessage;
 
   /// No description provided for @scanVerifyEmbeddingUnavailable.
@@ -1292,25 +1292,25 @@ abstract class AppLocalizations {
   /// No description provided for @scanGuidanceHoldSteady.
   ///
   /// In en, this message translates to:
-  /// **'Hold steady inside the frame…'**
+  /// **'Hold the object steady within the frame…'**
   String get scanGuidanceHoldSteady;
 
   /// No description provided for @scanGuidanceMoveHorizontally.
   ///
   /// In en, this message translates to:
-  /// **'Move horizontally (left or right)'**
+  /// **'Move the camera left or right'**
   String get scanGuidanceMoveHorizontally;
 
   /// No description provided for @scanGuidanceMoveVertically.
   ///
   /// In en, this message translates to:
-  /// **'Tilt or raise camera slightly above'**
+  /// **'Tilt or raise the camera slightly'**
   String get scanGuidanceMoveVertically;
 
   /// No description provided for @scanGuidanceAngleTooSimilar.
   ///
   /// In en, this message translates to:
-  /// **'Angle looks too similar — move a bit further'**
+  /// **'Angle too similar — change the viewing angle a little more'**
   String get scanGuidanceAngleTooSimilar;
 
   /// No description provided for @scanGuidanceDarkFrame.
@@ -1322,19 +1322,19 @@ abstract class AppLocalizations {
   /// No description provided for @scanRecognitionUncertain.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t identify this object clearly — recognition may be unreliable. Try better lighting or a clearer view.'**
+  /// **'Object recognition may be unreliable. Try better lighting or a clearer view.'**
   String get scanRecognitionUncertain;
 
   /// No description provided for @scanTooManyObjectsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Many objects registered'**
+  /// **'Too many saved objects'**
   String get scanTooManyObjectsTitle;
 
   /// No description provided for @scanTooManyObjectsMessage.
   ///
   /// In en, this message translates to:
-  /// **'You already have a lot of registered scan objects. Verification can slow down and the picker gets crowded — consider deleting unused ones in settings.'**
+  /// **'You have many registered objects. This may slow down verification and make objects harder to find. Consider removing unused objects in settings.'**
   String get scanTooManyObjectsMessage;
 
   /// No description provided for @scanTooManyObjectsContinue.
@@ -1352,7 +1352,7 @@ abstract class AppLocalizations {
   /// No description provided for @challengePickObjectDescription.
   ///
   /// In en, this message translates to:
-  /// **'Reuse a registered item or scan a new one with the camera.'**
+  /// **'Choose a saved object or scan a new one.'**
   String get challengePickObjectDescription;
 
   /// No description provided for @challengeScanNewObject.
@@ -1394,19 +1394,19 @@ abstract class AppLocalizations {
   /// No description provided for @alarmRingingStartScan.
   ///
   /// In en, this message translates to:
-  /// **'Scan object to stop'**
+  /// **'Scan object'**
   String get alarmRingingStartScan;
 
   /// No description provided for @alarmRingingStartMath.
   ///
   /// In en, this message translates to:
-  /// **'Solve to stop'**
+  /// **'Solve math problem'**
   String get alarmRingingStartMath;
 
   /// No description provided for @alarmRingingDismiss.
   ///
   /// In en, this message translates to:
-  /// **'Dismiss alarm'**
+  /// **'Stop alarm'**
   String get alarmRingingDismiss;
 
   /// No description provided for @alarmRingingChallengeStep.
@@ -1418,19 +1418,19 @@ abstract class AppLocalizations {
   /// No description provided for @permissionsRequiredTitle.
   ///
   /// In en, this message translates to:
-  /// **'Alarm permissions needed'**
+  /// **'Alarm permissions required'**
   String get permissionsRequiredTitle;
 
   /// No description provided for @permissionsRequiredDescription.
   ///
   /// In en, this message translates to:
-  /// **'These permissions are turned off, so alarms may not ring properly: {items}.'**
+  /// **'Alarms may not work properly without the following permissions: {items}.'**
   String permissionsRequiredDescription(String items);
 
   /// No description provided for @permissionsFixAction.
   ///
   /// In en, this message translates to:
-  /// **'Fix permissions'**
+  /// **'Manage permissions'**
   String get permissionsFixAction;
 
   /// No description provided for @permissionsNotNowAction.
@@ -1448,7 +1448,7 @@ abstract class AppLocalizations {
   /// No description provided for @permissionItemExactAlarms.
   ///
   /// In en, this message translates to:
-  /// **'exact alarms'**
+  /// **'exact alarm scheduling'**
   String get permissionItemExactAlarms;
 
   /// No description provided for @permissionItemFullScreenIntent.
@@ -1460,7 +1460,7 @@ abstract class AppLocalizations {
   /// No description provided for @permissionItemBatteryOptimization.
   ///
   /// In en, this message translates to:
-  /// **'battery optimization exemption'**
+  /// **'unrestricted battery usage'**
   String get permissionItemBatteryOptimization;
 
   /// No description provided for @permissionItemCamera.
@@ -1472,13 +1472,13 @@ abstract class AppLocalizations {
   /// No description provided for @cameraPermissionRequired.
   ///
   /// In en, this message translates to:
-  /// **'Camera access is turned off. Enable it to use the camera.'**
+  /// **'Allow camera access to scan objects.'**
   String get cameraPermissionRequired;
 
   /// No description provided for @cameraGrantAccess.
   ///
   /// In en, this message translates to:
-  /// **'Enable camera access'**
+  /// **'Allow camera access'**
   String get cameraGrantAccess;
 
   /// No description provided for @alarmRequiresPermissions.

@@ -19,7 +19,6 @@ import 'package:shadcn_ui/shadcn_ui.dart'
         ShadBadge,
         ShadButton,
         ShadCard,
-        ShadItem,
         ShadItemGroup,
         ShadItemMedia,
         ShadItemSeparator,
@@ -27,6 +26,7 @@ import 'package:shadcn_ui/shadcn_ui.dart'
         ShadTheme,
         ShadToggleGroup,
         ShadToggleGroupItem;
+import 'package:shadcn_ui/shadcn_ui.dart' as shad show ShadItem;
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -398,6 +398,114 @@ class _DangerSection extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(context.tr.alarmDeleteFailed)));
+    }
+  }
+}
+
+class ShadItem extends StatelessWidget {
+  const new({
+    super.key,
+    this.media,
+    this.title,
+    this.description,
+    this.child,
+    this.actions,
+    this.onPressed,
+    this.link = false,
+  });
+
+  /// {@template ShadItem.media}
+  /// The widget displayed at the start of the item, usually a
+  /// [ShadItemMedia].
+  ///
+  /// When a [description] is provided, the media is aligned to the top of
+  /// the content, otherwise it is vertically centered.
+  /// {@endtemplate}
+  final Widget? media;
+
+  /// {@template ShadItem.title}
+  /// The title of the item, rendered inside a [ShadItemTitle].
+  /// {@endtemplate}
+  final Widget? title;
+
+  /// {@template ShadItem.description}
+  /// The description of the item, rendered inside a [ShadItemDescription].
+  /// {@endtemplate}
+  final Widget? description;
+
+  /// {@template ShadItem.child}
+  /// Additional content displayed below the [description].
+  /// {@endtemplate}
+  final Widget? child;
+
+  /// {@template ShadItem.actions}
+  /// The widget displayed at the end of the item, usually a
+  /// [ShadItemActions].
+  /// {@endtemplate}
+  final Widget? actions;
+
+  /// {@template ShadItem.onPressed}
+  /// Called when the item is tapped or activated with the keyboard.
+  ///
+  /// When null, the item is not interactive: it can't be focused and has no
+  /// hover style.
+  /// {@endtemplate}
+  final VoidCallback? onPressed;
+
+  /// {@template ShadItem.link}
+  /// Whether the item navigates somewhere, like a link on the web, defaults to
+  /// false.
+  ///
+  /// A link item is announced as a link instead of a button and is activated
+  /// with Enter only, not with Space.
+  /// {@endtemplate}
+  final bool link;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width > 500) {
+      return shad.ShadItem(
+        actions: actions,
+        onPressed: onPressed,
+        media: media,
+        title: title,
+        description: description,
+        link: link,
+      );
+    } else {
+      final theme = ShadTheme.of(context);
+      return shad.ShadItem(
+        titleStyle: (theme.primaryItemTheme.titleStyle ?? theme.textTheme.small)
+            .copyWith(fontSize: 14),
+        descriptionStyle:
+            (theme.primaryItemTheme.descriptionStyle ?? theme.textTheme.muted)
+                .copyWith(fontSize: 12),
+        onPressed: onPressed,
+        // media: media,
+        title: Row(
+          spacing: 8,
+          children: [
+            ?media,
+            if (title != null)
+              Expanded(
+                child: FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: 0.75,
+                  child: title!,
+                ),
+              ),
+          ],
+        ),
+        description: Row(
+          spacing: 24,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            if (description != null) Flexible(child: description!),
+            ?actions,
+          ],
+        ),
+        link: link,
+      );
     }
   }
 }

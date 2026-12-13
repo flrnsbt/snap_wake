@@ -252,7 +252,7 @@
     }
   },
   "scanAddMoreAngles": "Ajouter des angles",
-  "scanSaveObject": "Enregistrer l’objet",
+  "scanSaveObject": "Enregistrer",
   "scanSavingEmbeddings": "Génération de variantes d’éclairage et d’angles…",
   "scanGuidanceMoveToNewAngle": "Tournez l’objet ou changez l’angle de la caméra",
   "scanEncourageMoreAngles": "Continuez à tourner l’objet pour capturer d’autres angles ({current}/{max}), ou touchez Terminer.",
@@ -295,7 +295,7 @@
   "scanAngleLeft": "Tournez légèrement à gauche",
   "scanAngleRight": "Tournez légèrement à droite",
   "scanAngleTop": "Vue légèrement de dessus",
-  "scanCaptureManual": "Prendre une photo",
+  "scanCaptureManual": "Capturer",
   "scanRetakeAll": "Recommencer le scan",
   "scanShotsCount": "{count, plural, =1{1 angle} other{{count} angles}}",
   "@scanShotsCount": {

@@ -295,7 +295,7 @@
   "scanAngleLeft": "Turn slightly left",
   "scanAngleRight": "Turn slightly right",
   "scanAngleTop": "View from slightly above",
-  "scanCaptureManual": "Capture angle",
+  "scanCaptureManual": "Capture",
   "scanRetakeAll": "Scan again",
   "scanShotsCount": "{count, plural, =1{1 angle} other{{count} angles}}",
   "@scanShotsCount": {

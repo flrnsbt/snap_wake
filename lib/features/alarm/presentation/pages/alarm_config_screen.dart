@@ -538,14 +538,14 @@ class _AlarmRingtoneField extends StatelessWidget {
           children: [
             Row(
               spacing: 12,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Expanded(
-                  child: Text(
-                    localizations.alarmRingtoneLabel,
-                    style: theme.textTheme.small,
-                  ),
+                Text(
+                  localizations.alarmRingtoneLabel,
+                  style: theme.textTheme.small,
                 ),
+
                 ShadButton.outline(
                   onPressed: () => _pickRingtone(context, alarm),
                   leading: const Icon(LucideIcons.music),
@@ -622,20 +622,35 @@ class _AlarmVibrateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final localizations = context.tr;
+    final theme = ShadTheme.of(context);
 
     return Row(
-      spacing: 12,
+      spacing: 24,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Expanded(child: Text(localizations.alarmVibrateLabel)),
-        _AlarmVibrationPatternField(
-          selectedId: alarm.vibrationPatternId,
-          enabled: alarm.vibrate,
+        Flexible(
+          child: Text(
+            localizations.alarmVibrateLabel,
+            style: theme.textTheme.small,
+          ),
         ),
-        ShadSwitch(
-          value: alarm.vibrate,
-          onChanged: (value) =>
-              context.read<AlarmEditBloc>().add(AlarmEditVibrateChanged(value)),
+        Row(
+          spacing: 12,
+          crossAxisAlignment: CrossAxisAlignment.center,
+
+          children: [
+            _AlarmVibrationPatternField(
+              selectedId: alarm.vibrationPatternId,
+              enabled: alarm.vibrate,
+            ),
+            ShadSwitch(
+              value: alarm.vibrate,
+              onChanged: (value) => context.read<AlarmEditBloc>().add(
+                AlarmEditVibrateChanged(value),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -652,12 +667,18 @@ class _AlarmFadeInField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final localizations = context.tr;
+    final theme = ShadTheme.of(context);
 
     return Row(
-      spacing: 12,
+      spacing: 24,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Expanded(child: Text(localizations.alarmFadeInLabel)),
+        Expanded(
+          child: Text(
+            localizations.alarmFadeInLabel,
+            style: theme.textTheme.small,
+          ),
+        ),
         ShadSwitch(
           value: alarm.fadeIn,
           onChanged: (value) =>
@@ -1475,11 +1496,7 @@ class _ChallengeTile extends StatelessWidget {
         (
           LucideIcons.scanLine,
           name.isNotEmpty ? name : localizations.challengeScanObject,
-          [
-            if (detectedLabel != null && detectedLabel.isNotEmpty)
-              detectedLabel,
-            if (shotCount > 0) localizations.scanShotsCount(shotCount),
-          ].join(' • '),
+          detectedLabel,
         ),
       AlarmMathChallenge() => (
         LucideIcons.calculator,
@@ -1500,8 +1517,12 @@ class _ChallengeTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('${index + 1}. $title', style: theme.textTheme.small),
-                if (subtitle.isNotEmpty)
-                  Text(subtitle, style: theme.textTheme.muted),
+                if (subtitle != null && subtitle.isNotEmpty)
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.muted.copyWith(fontSize: 10),
+                    maxLines: 1,
+                  ),
               ],
             ),
           ),

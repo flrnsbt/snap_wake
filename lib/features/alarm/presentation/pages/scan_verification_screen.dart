@@ -525,11 +525,36 @@ class _TargetHeaderPill extends StatelessWidget {
           if (thumbnailBytes != null)
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: Image.memory(
-                thumbnailBytes!,
-                width: 36,
-                height: 36,
-                fit: BoxFit.cover,
+              child: GestureDetector(
+                onTap: () {
+                  showGeneralDialog(
+                    context: context,
+                    pageBuilder: ((context, animation, secondaryAnimation) {
+                      return Dialog(
+                        child: Stack(
+                          children: [
+                            Image.memory(
+                              thumbnailBytes!,
+                              width: 512,
+                              fit: BoxFit.cover,
+                            ),
+                            Positioned(
+                              top: 12,
+                              right: 12,
+                              child: CloseButton(),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  );
+                },
+                child: Image.memory(
+                  thumbnailBytes!,
+                  width: 36,
+                  height: 36,
+                  fit: BoxFit.cover,
+                ),
               ),
             )
           else

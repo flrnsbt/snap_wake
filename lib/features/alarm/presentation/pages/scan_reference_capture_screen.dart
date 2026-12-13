@@ -657,19 +657,19 @@ class _ScanReferenceCaptureScreenState
     };
   }
 
-  String _coverageLabel(AppLocalizations l10n) {
-    final count = _shots.length;
-    if (count < _effectiveMinShots) {
-      return l10n.scanAngleCoverageMin(count, _effectiveMinShots);
-    }
-    if (count >= _effectiveMaxShots) {
-      return l10n.scanAngleCoverageMax(count);
-    }
-    if (count >= (_effectiveMaxShots * 0.65).round()) {
-      return l10n.scanAngleCoverageGreat(count);
-    }
-    return l10n.scanAngleCoverageGood(count);
-  }
+  // String _coverageLabel(AppLocalizations l10n) {
+  //   final count = _shots.length;
+  //   if (count < _effectiveMinShots) {
+  //     return l10n.scanAngleCoverageMin(count, _effectiveMinShots);
+  //   }
+  //   if (count >= _effectiveMaxShots) {
+  //     return l10n.scanAngleCoverageMax(count);
+  //   }
+  //   if (count >= (_effectiveMaxShots * 0.65).round()) {
+  //     return l10n.scanAngleCoverageGreat(count);
+  //   }
+  //   return l10n.scanAngleCoverageGood(count);
+  // }
 
   @override
   Widget build(BuildContext context) {
@@ -685,55 +685,30 @@ class _ScanReferenceCaptureScreenState
             backgroundColor: canvasColor,
             foregroundColor: Colors.white,
             surfaceTintColor: Colors.transparent,
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 10,
-              children: [
-                Text(l10n.scanChallengeTitle),
-                if (_cameraReady)
-                  ShadBadge.secondary(
-                    child: Text('${_shots.length}/$_effectiveMaxShots'),
-                  ),
-                if (_shots.isNotEmpty && widget.targetShots == null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _hasMinShots
-                          ? const Color(0xFF22C55E).withValues(alpha: 0.18)
-                          : Colors.white.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      _coverageLabel(l10n),
-                      style: TextStyle(
-                        color: _hasMinShots
-                            ? const Color(0xFF86EFAC)
-                            : Colors.white70,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            title: Text(l10n.scanChallengeTitle),
+
             actions: [
+              if (_cameraReady)
+                ShadBadge.secondary(
+                  child: Text('${_shots.length}/$_effectiveMaxShots'),
+                ),
               if (_cameraReady &&
                   _cameraService.hasMultipleCameras &&
                   !_inReview)
-                Tooltip(
-                  message: l10n.cameraSwitch,
-                  child: ShadIconButton.ghost(
-                    foregroundColor: Colors.white,
-                    icon: const Icon(LucideIcons.switchCamera, size: 19),
-                    onPressed: () async {
-                      await _stopAutoScan();
-                      _tracker.reset();
-                      await _cameraService.switchCamera();
-                      if (mounted) setState(() {});
-                    },
+                Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: Tooltip(
+                    message: l10n.cameraSwitch,
+                    child: ShadIconButton.ghost(
+                      foregroundColor: Colors.white,
+                      icon: const Icon(LucideIcons.switchCamera, size: 19),
+                      onPressed: () async {
+                        await _stopAutoScan();
+                        _tracker.reset();
+                        await _cameraService.switchCamera();
+                        if (mounted) setState(() {});
+                      },
+                    ),
                   ),
                 ),
             ],
@@ -1150,13 +1125,13 @@ class _ScanReferenceCaptureScreenState
                     enabled: _cameraReady,
                     onPressed: _startAutoScan,
                     leading: const Icon(LucideIcons.scanEye, size: 16),
-                    child: Text(l10n.scanMultiAngleStart),
+                    child: Text(l10n.scanMultiAngleStart, overflow: TextOverflow.ellipsis,),
                   ),
                 ),
                 if (_hasMinShots)
                   ShadButton.outline(
                     onPressed: _enterReview,
-                    child: Text(l10n.scanDoneAction(_shots.length)),
+                    child: Text(l10n.scanDoneAction(_shots.length), overflow: TextOverflow.ellipsis,),
                   ),
               ],
             )
@@ -1169,7 +1144,7 @@ class _ScanReferenceCaptureScreenState
                     size: ShadButtonSize.sm,
                     onPressed: _captureManualAngle,
                     leading: const Icon(LucideIcons.camera, size: 15),
-                    child: Text(l10n.scanCaptureManual),
+                    child: Text(l10n.scanCaptureManual, overflow: TextOverflow.ellipsis,),
                   ),
                 ),
                 if (_hasMinShots)
@@ -1178,7 +1153,7 @@ class _ScanReferenceCaptureScreenState
                       size: ShadButtonSize.sm,
                       onPressed: _enterReview,
                       leading: const Icon(LucideIcons.check, size: 15),
-                      child: Text(l10n.scanDoneAction(_shots.length)),
+                      child: Text(l10n.scanDoneAction(_shots.length), overflow: TextOverflow.ellipsis,),
                     ),
                   ),
               ],
