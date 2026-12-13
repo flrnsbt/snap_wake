@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/utils/audio_mime.dart';
+import 'package:ai_alarm/core/widgets/shad_app_bar.dart';
+import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/audio_editor/data/models/audio_trim_result.dart';
 import 'package:ai_alarm/features/audio_editor/data/services/wav_audio.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -160,8 +162,8 @@ class _AudioTrimScreenState extends State<AudioTrimScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.name)),
+    return ShadScaffold(
+      appBar: ShadAppBar(title: widget.name),
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())

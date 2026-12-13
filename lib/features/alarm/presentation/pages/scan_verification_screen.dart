@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
@@ -7,6 +8,8 @@ import 'package:ai_alarm/core/ml/image_tensor.dart';
 import 'package:ai_alarm/core/ml/object_embedding_service.dart';
 import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
+import 'package:ai_alarm/core/widgets/shad_app_bar.dart';
+import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/presentation/widgets/scan_overlay_frame.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
@@ -18,7 +21,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart'
-    show LucideIcons, ShadButton, ShadIconButton;
+    show LucideIcons, ShadButton, ShadIconButton, ShadTooltip;
 
 /// Live hands-free verification screen for an [AlarmScanChallenge].
 ///
@@ -389,19 +392,18 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
         maxWidth: 720,
         child: PopScope(
           canPop: !widget.blockDismiss || _verified || _error != null,
-          child: Scaffold(
+          child: ShadScaffold(
             backgroundColor: canvasColor,
-            appBar: AppBar(
+            appBar: ShadAppBar(
+              title: l10n.scanVerifyTitle,
               backgroundColor: canvasColor,
               foregroundColor: Colors.white,
-              surfaceTintColor: Colors.transparent,
-              title: Text(l10n.scanVerifyTitle),
               actions: [
                 if (_cameraReady &&
                     _cameraService.hasMultipleCameras &&
                     !_verified)
-                  Tooltip(
-                    message: l10n.cameraSwitch,
+                  ShadTooltip(
+                    builder: (_) => Text(l10n.cameraSwitch),
                     child: ShadIconButton.ghost(
                       foregroundColor: Colors.white,
                       icon: const Icon(LucideIcons.switchCamera, size: 19),
@@ -527,24 +529,58 @@ class _TargetHeaderPill extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               child: GestureDetector(
                 onTap: () {
+                  const blurSigma = 10.0;
                   showGeneralDialog(
+                    barrierDismissible: true,
+                    barrierLabel: 'image-dialog-barrier',
                     context: context,
                     pageBuilder: ((context, animation, secondaryAnimation) {
-                      return Dialog(
-                        child: Stack(
-                          children: [
-                            Image.memory(
-                              thumbnailBytes!,
-                              width: 512,
-                              fit: BoxFit.cover,
+                      return AnimatedBuilder(
+                        animation: animation,
+                        builder: (context, _) {
+                          final sigma =
+                              blurSigma *
+                              Curves.easeOut.transform(animation.value);
+                          final opacity = Curves.easeOut.transform(
+                            animation.value,
+                          );
+                          if (sigma <= 0.01) {
+                            return const SizedBox.shrink();
+                          }
+                          return ClipRect(
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(
+                                sigmaX: sigma,
+                                sigmaY: sigma,
+                              ),
+                              child: Opacity(
+                                opacity: opacity,
+                                child: Dialog(
+                                  clipBehavior: Clip.hardEdge,
+                                  child: Stack(
+                                    children: [
+                                      Image.memory(
+                                        thumbnailBytes!,
+                                        width: 512,
+                                        fit: BoxFit.cover,
+                                      ),
+                                      Positioned(
+                                        top: 12,
+                                        right: 12,
+                                        child: ShadIconButton.ghost(
+                                          onPressed: () {
+                                            Navigator.pop(context);
+                                          },
+                                          icon: const Icon(LucideIcons.x),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                            Positioned(
-                              top: 12,
-                              right: 12,
-                              child: CloseButton(),
-                            ),
-                          ],
-                        ),
+                          );
+                        },
                       );
                     }),
                   );

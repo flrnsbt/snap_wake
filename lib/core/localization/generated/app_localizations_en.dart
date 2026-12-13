@@ -645,7 +645,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanAngleTop => 'View from slightly above';
 
   @override
-  String get scanCaptureManual => 'Capture angle';
+  String get scanCaptureManual => 'Capture';
 
   @override
   String get scanRetakeAll => 'Scan again';

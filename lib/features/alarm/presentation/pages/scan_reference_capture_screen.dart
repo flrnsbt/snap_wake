@@ -9,6 +9,8 @@ import 'package:ai_alarm/core/ml/object_embedding_service.dart';
 import 'package:ai_alarm/core/ml/virtual_environment_augmenter.dart';
 import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
+import 'package:ai_alarm/core/widgets/shad_app_bar.dart';
+import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/services/multi_angle_tracker.dart';
 import 'package:ai_alarm/features/alarm/presentation/widgets/scan_overlay_frame.dart';
@@ -28,7 +30,10 @@ import 'package:shadcn_ui/shadcn_ui.dart'
         ShadButtonSize,
         ShadIconButton,
         ShadInput,
-        ShadTheme;
+        ShadSonner,
+        ShadTheme,
+        ShadToast,
+        ShadTooltip;
 
 class _CapturedAngleShot {
   const _CapturedAngleShot({
@@ -418,9 +423,9 @@ class _ScanReferenceCaptureScreenState
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(context.tr.scanCaptureFailed)));
+        ShadSonner.of(context).show(
+          ShadToast.destructive(title: Text(context.tr.scanCaptureFailed)),
+        );
       }
     } finally {
       _isFrameBusy = false;
@@ -679,14 +684,12 @@ class _ScanReferenceCaptureScreenState
     return AppDarkScope(
       child: MaxWidth(
         maxWidth: 720,
-        child: Scaffold(
+        child: ShadScaffold(
           backgroundColor: canvasColor,
-          appBar: AppBar(
+          appBar: ShadAppBar(
+            title: l10n.scanChallengeTitle,
             backgroundColor: canvasColor,
             foregroundColor: Colors.white,
-            surfaceTintColor: Colors.transparent,
-            title: Text(l10n.scanChallengeTitle),
-
             actions: [
               if (_cameraReady)
                 ShadBadge.secondary(
@@ -697,8 +700,8 @@ class _ScanReferenceCaptureScreenState
                   !_inReview)
                 Padding(
                   padding: const EdgeInsets.only(left: 12),
-                  child: Tooltip(
-                    message: l10n.cameraSwitch,
+                  child: ShadTooltip(
+                    builder: (_) => Text(l10n.cameraSwitch),
                     child: ShadIconButton.ghost(
                       foregroundColor: Colors.white,
                       icon: const Icon(LucideIcons.switchCamera, size: 19),
@@ -1125,13 +1128,19 @@ class _ScanReferenceCaptureScreenState
                     enabled: _cameraReady,
                     onPressed: _startAutoScan,
                     leading: const Icon(LucideIcons.scanEye, size: 16),
-                    child: Text(l10n.scanMultiAngleStart, overflow: TextOverflow.ellipsis,),
+                    child: Text(
+                      l10n.scanMultiAngleStart,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
                 if (_hasMinShots)
                   ShadButton.outline(
                     onPressed: _enterReview,
-                    child: Text(l10n.scanDoneAction(_shots.length), overflow: TextOverflow.ellipsis,),
+                    child: Text(
+                      l10n.scanDoneAction(_shots.length),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
             )
@@ -1144,7 +1153,10 @@ class _ScanReferenceCaptureScreenState
                     size: ShadButtonSize.sm,
                     onPressed: _captureManualAngle,
                     leading: const Icon(LucideIcons.camera, size: 15),
-                    child: Text(l10n.scanCaptureManual, overflow: TextOverflow.ellipsis,),
+                    child: Text(
+                      l10n.scanCaptureManual,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
                 if (_hasMinShots)
@@ -1153,7 +1165,10 @@ class _ScanReferenceCaptureScreenState
                       size: ShadButtonSize.sm,
                       onPressed: _enterReview,
                       leading: const Icon(LucideIcons.check, size: 15),
-                      child: Text(l10n.scanDoneAction(_shots.length), overflow: TextOverflow.ellipsis,),
+                      child: Text(
+                        l10n.scanDoneAction(_shots.length),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
               ],

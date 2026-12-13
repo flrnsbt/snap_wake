@@ -9,7 +9,8 @@ import 'package:flutter/widgets.dart'
         AnimationStatus,
         BackdropFilter,
         ClipRect,
-        IgnorePointer;
+        IgnorePointer,
+        Icon;
 import 'package:material_ui/material_ui.dart'
     show
         BorderRadius,
@@ -38,6 +39,7 @@ import 'package:shadcn_ui/shadcn_ui.dart'
     show
         Animate,
         FadeEffect,
+        LucideIcons,
         ScaleEffect,
         ShadAnimate,
         ShadButton,
@@ -48,7 +50,8 @@ import 'package:shadcn_ui/shadcn_ui.dart'
         ShadSheetInheritedWidget,
         ShadSheetSide,
         ShadTheme,
-        SlideEffect;
+        SlideEffect,
+        ShadPosition;
 
 /// Default blur intensity applied to background content behind dialogs and sheets.
 const double kDefaultDialogBlurSigma = 8.0;
@@ -339,6 +342,7 @@ Future<T?> showAppAdaptiveDialog<T>({
       return SafeArea(
         bottom: false,
         child: ShadSheet(
+          closeIconPosition: ShadPosition(top: 16, right: 16),
           title: title,
           constraints: BoxConstraints(
             maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.9,
@@ -412,6 +416,8 @@ Future<TimeOfDay?> showAppTimePicker({
   return showTimePicker(
     context: context,
     initialTime: initialTime,
+    switchToInputEntryModeIcon: Icon(LucideIcons.keyboard),
+    switchToTimerEntryModeIcon: Icon(LucideIcons.timer),
     barrierColor: kDefaultDialogBarrierColor,
     builder: (pickerContext, child) {
       if (child == null || blurSigma <= 0) {

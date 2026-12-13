@@ -1,7 +1,7 @@
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
+import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart'
-    show CircularProgressIndicator, Scaffold;
+import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
 
 /// Builds [builder] only after [loader] completes, so a Dart library imported
 /// with `deferred as` stays unloaded until its UI is actually needed.
@@ -57,7 +57,7 @@ class _DeferredWidgetState extends State<DeferredWidget> {
   Widget build(BuildContext context) {
     if (_loaded) return widget.builder(context);
 
-    return Scaffold(
+    return ShadScaffold(
       body: Center(
         child: _failed
             ? Column(

@@ -3,6 +3,8 @@ import 'package:ai_alarm/core/utils/app_dialogs.dart';
 import 'package:ai_alarm/core/utils/app_page_route.dart';
 import 'package:ai_alarm/core/widgets/deferred_widget.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
+import 'package:ai_alarm/core/widgets/shad_app_bar.dart';
+import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/audio_editor/audio_editor_feature.dart'
     deferred as audio_editor;
 import 'package:ai_alarm/features/audio_editor/data/models/audio_trim_result.dart';
@@ -24,7 +26,9 @@ import 'package:shadcn_ui/shadcn_ui.dart'
         ShadCard,
         ShadItemGroup,
         ShadItemSeparator,
-        ShadTheme;
+        ShadSonner,
+        ShadTheme,
+        ShadToast;
 
 class RingtoneSettingsScreen extends StatefulWidget {
   const RingtoneSettingsScreen({super.key});
@@ -54,8 +58,8 @@ class _RingtoneSettingsScreenState extends State<RingtoneSettingsScreen> {
     final l10n = context.tr;
 
     return MaxWidth(
-      child: Scaffold(
-        appBar: AppBar(title: Text(l10n.ringtonesTitle)),
+      child: ShadScaffold(
+        appBar: ShadAppBar(title: l10n.ringtonesTitle),
         floatingActionButton: BlocBuilder<RingtoneBloc, RingtoneState>(
           builder: (context, state) {
             // The empty state already offers an add button — only show the
@@ -76,13 +80,13 @@ class _RingtoneSettingsScreenState extends State<RingtoneSettingsScreen> {
           child: BlocConsumer<RingtoneBloc, RingtoneState>(
             listener: (context, state) {
               if (state is RingtoneLoaded && state.error != null) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(l10n.ringtoneAddFailed)));
+                ShadSonner.of(context).show(
+                  ShadToast.destructive(title: Text(l10n.ringtoneAddFailed)),
+                );
               }
               if (state is RingtoneFailure) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.ringtoneLoadFailed)),
+                ShadSonner.of(context).show(
+                  ShadToast.destructive(title: Text(l10n.ringtoneLoadFailed)),
                 );
               }
             },

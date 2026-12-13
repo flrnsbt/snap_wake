@@ -1226,7 +1226,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanCaptureManual.
   ///
   /// In en, this message translates to:
-  /// **'Capture angle'**
+  /// **'Capture'**
   String get scanCaptureManual;
 
   /// No description provided for @scanRetakeAll.

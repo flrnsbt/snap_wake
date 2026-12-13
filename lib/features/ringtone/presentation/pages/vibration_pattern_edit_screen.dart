@@ -1,5 +1,7 @@
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
+import 'package:ai_alarm/core/widgets/shad_app_bar.dart';
+import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/ringtone/data/models/vibration_pattern.dart';
 import 'package:ai_alarm/features/ringtone/presentation/widgets/vibration_timeline.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
@@ -196,11 +198,9 @@ class _VibrationPatternEditScreenState
     );
 
     return MaxWidth(
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            _isEditing ? widget.pattern!.name : l10n.vibrationPatternNew,
-          ),
+      child: ShadScaffold(
+        appBar: ShadAppBar(
+          title: _isEditing ? widget.pattern!.name : l10n.vibrationPatternNew,
         ),
         body: SafeArea(
           child: ListView(

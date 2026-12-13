@@ -4,6 +4,8 @@ import 'package:ai_alarm/core/localization/extensions/build_context_extension.da
 import 'package:ai_alarm/core/utils/app_dialogs.dart';
 import 'package:ai_alarm/core/utils/app_page_route.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
+import 'package:ai_alarm/core/widgets/shad_app_bar.dart';
+import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/ringtone/data/models/vibration_pattern.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
 import 'package:ai_alarm/features/ringtone/presentation/bloc/vibration_cubit.dart';
@@ -71,8 +73,8 @@ class _VibrationSettingsScreenState extends State<VibrationSettingsScreen> {
     final custom = _patterns.where((p) => p.isCustom).toList();
 
     return MaxWidth(
-      child: Scaffold(
-        appBar: AppBar(title: Text(l10n.vibrationPatternsTitle)),
+      child: ShadScaffold(
+        appBar: ShadAppBar(title: l10n.vibrationPatternsTitle),
         floatingActionButton: custom.isEmpty
             ? null
             : ShadButton(

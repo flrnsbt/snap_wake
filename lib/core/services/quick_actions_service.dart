@@ -13,7 +13,7 @@ class QuickActionsService {
   GoRouter? _routerConfig;
 
   Future<void> initialize(GoRouter routerConfig) async {
-    if(kIsWeb){
+    if (kIsWeb) {
       throw UnsupportedError('web platform not supported');
     }
     _routerConfig = routerConfig;

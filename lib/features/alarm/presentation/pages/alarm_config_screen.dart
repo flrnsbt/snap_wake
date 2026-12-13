@@ -26,6 +26,8 @@ import 'package:ai_alarm/features/ringtone/presentation/widgets/ringtone_preview
 import 'package:ai_alarm/features/ringtone/presentation/widgets/ringtone_tile.dart';
 import 'package:ai_alarm/features/ringtone/presentation/widgets/vibration_timeline.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
+import 'package:ai_alarm/core/widgets/shad_app_bar.dart';
+import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,7 +45,9 @@ import 'package:shadcn_ui/shadcn_ui.dart'
         ShadItemMedia,
         ShadItemSeparator,
         ShadSwitch,
+        ShadSonner,
         ShadTheme,
+        ShadToast,
         ShadToggleGroup,
         ShadToggleGroupItem,
         ShadToggleVariant;
@@ -66,9 +70,9 @@ class AlarmConfigScreen extends StatelessWidget {
       },
       builder: (context, state) {
         return MaxWidth(
-          child: Scaffold(
-            appBar: AppBar(
-              title: Text(_title(localizations, state)),
+          child: ShadScaffold(
+            appBar: ShadAppBar(
+              title: _title(localizations, state),
               actions: [
                 if (state is AlarmEditReady && state.isEditing)
                   Padding(
@@ -220,9 +224,8 @@ Future<void> _submitAlarm(BuildContext context) async {
     bloc.add(const AlarmEditSubmitted());
     return;
   }
-  ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(context.tr.alarmRequiresPermissions)));
+  ShadSonner.of(context)
+      .show(ShadToast(title: Text(context.tr.alarmRequiresPermissions)));
 }
 
 class _AlarmLabelField extends StatelessWidget {
@@ -275,42 +278,32 @@ class _AlarmTimeButton extends StatelessWidget {
     return Column(
       spacing: 8,
       children: [
-        Material(
-          color: theme.colorScheme.card,
-          borderRadius: theme.radius,
-          child: InkWell(
-            onTap: () => _pickTime(context),
-            borderRadius: theme.radius,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-              decoration: BoxDecoration(
-                border: Border.all(color: theme.colorScheme.border),
-                borderRadius: theme.radius,
+        ShadButton.outline(
+          height: 64,
+          onPressed: () => _pickTime(context),
+
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                LucideIcons.clock,
+                size: 28,
+                color: theme.colorScheme.primary,
               ),
-              child: Row(
-                children: [
-                  Icon(
-                    LucideIcons.clock,
-                    size: 28,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      time,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.h2,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Icon(
-                    LucideIcons.chevronRight,
-                    color: theme.colorScheme.mutedForeground,
-                  ),
-                ],
+              const SizedBox(width: 16),
+              Flexible(
+                child: Text(
+                  time,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.h2,
+                ),
               ),
-            ),
+              const SizedBox(width: 16),
+              Icon(
+                LucideIcons.chevronRight,
+                color: theme.colorScheme.mutedForeground,
+              ),
+            ],
           ),
         ),
         Center(
@@ -966,9 +959,8 @@ class _AlarmChallengesField extends StatelessWidget {
       ),
     );
     if (verified != true || !context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.tr.scanVerifySuccessMessage)),
-    );
+    ShadSonner.of(context)
+        .show(ShadToast(title: Text(context.tr.scanVerifySuccessMessage)));
   }
 
   static Future<void> _testMathChallenge(
@@ -979,9 +971,8 @@ class _AlarmChallengesField extends StatelessWidget {
       appPageRoute<bool>((_) => MathChallengeScreen(challenge: challenge)),
     );
     if (solved != true || !context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.tr.scanVerifySuccessMessage)),
-    );
+    ShadSonner.of(context)
+        .show(ShadToast(title: Text(context.tr.scanVerifySuccessMessage)));
   }
 
   static Future<void> _addChallenge(

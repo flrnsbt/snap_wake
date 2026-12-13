@@ -3,6 +3,8 @@ import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/localization/localization_cubit.dart';
 import 'package:ai_alarm/core/theme/theme_cubit.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
+import 'package:ai_alarm/core/widgets/shad_app_bar.dart';
+import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/alarm_preferences_repository.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
@@ -23,7 +25,9 @@ import 'package:shadcn_ui/shadcn_ui.dart'
         ShadItemMedia,
         ShadItemSeparator,
         ShadSwitch,
+        ShadSonner,
         ShadTheme,
+        ShadToast,
         ShadToggleGroup,
         ShadToggleGroupItem;
 import 'package:shadcn_ui/shadcn_ui.dart' as shad show ShadItem;
@@ -36,8 +40,8 @@ class SettingsScreen extends StatelessWidget {
     final localizations = context.tr;
 
     return MaxWidth(
-      child: Scaffold(
-        appBar: AppBar(title: Text(localizations.settingsTitle)),
+      child: ShadScaffold(
+        appBar: ShadAppBar(title: localizations.settingsTitle),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(16),
@@ -396,8 +400,9 @@ class _DangerSection extends StatelessWidget {
       );
     } catch (_) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.tr.alarmDeleteFailed)));
+      ShadSonner.of(
+        context,
+      ).show(ShadToast.destructive(title: Text(context.tr.alarmDeleteFailed)));
     }
   }
 }

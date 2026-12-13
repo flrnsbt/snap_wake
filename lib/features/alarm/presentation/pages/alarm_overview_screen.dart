@@ -4,6 +4,8 @@ import 'package:ai_alarm/core/localization/extensions/build_context_extension.da
 import 'package:ai_alarm/core/localization/generated/app_localizations.dart';
 import 'package:ai_alarm/core/services/permission_service.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
+import 'package:ai_alarm/core/widgets/shad_app_bar.dart';
+import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/services/permissions_monitor.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
@@ -22,7 +24,9 @@ import 'package:shadcn_ui/shadcn_ui.dart'
         ShadItemActions,
         ShadItemMedia,
         ShadSwitch,
-        ShadTheme;
+        ShadSonner,
+        ShadTheme,
+        ShadToast;
 
 class AlarmOverviewScreen extends StatelessWidget {
   const AlarmOverviewScreen({super.key});
@@ -32,16 +36,13 @@ class AlarmOverviewScreen extends StatelessWidget {
     final localizations = context.tr;
 
     return MaxWidth(
-      child: Scaffold(
+      child: ShadScaffold(
         extendBodyBehindAppBar: true,
-        appBar: AppBar(
+        appBar: ShadAppBar(
           actions: [
-            Tooltip(
-              message: localizations.settingsTitle,
-              child: ShadIconButton.ghost(
-                icon: const Icon(LucideIcons.settings),
-                onPressed: () => context.push('/settings'),
-              ),
+            ShadIconButton.ghost(
+              icon: const Icon(LucideIcons.settings),
+              onPressed: () => context.push('/settings'),
             ),
           ],
         ),
@@ -399,9 +400,8 @@ Future<void> _toggleAlarm(
     );
     if (!context.mounted) return;
     if (!allowed) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.tr.alarmRequiresPermissions)),
-      );
+      ShadSonner.of(context)
+          .show(ShadToast(title: Text(context.tr.alarmRequiresPermissions)));
       return;
     }
   }

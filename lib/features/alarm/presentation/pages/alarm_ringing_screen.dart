@@ -4,6 +4,7 @@ import 'package:ai_alarm/core/localization/extensions/build_context_extension.da
 import 'package:ai_alarm/core/utils/app_page_route.dart';
 import 'package:ai_alarm/core/widgets/deferred_widget.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
+import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
@@ -200,7 +201,7 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
     return PopScope(
       canPop: !hasPendingChallenge && !_completing,
       child: MaxWidth(
-        child: Scaffold(
+        child: ShadScaffold(
           body: SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(24),

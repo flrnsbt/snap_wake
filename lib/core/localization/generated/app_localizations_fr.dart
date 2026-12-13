@@ -564,7 +564,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get scanAddMoreAngles => 'Ajouter des angles';
 
   @override
-  String get scanSaveObject => 'Enregistrer l’objet';
+  String get scanSaveObject => 'Enregistrer';
 
   @override
   String get scanSavingEmbeddings =>
@@ -649,7 +649,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get scanAngleTop => 'Vue légèrement de dessus';
 
   @override
-  String get scanCaptureManual => 'Prendre une photo';
+  String get scanCaptureManual => 'Capturer';
 
   @override
   String get scanRetakeAll => 'Recommencer le scan';

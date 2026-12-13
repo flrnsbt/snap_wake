@@ -1,5 +1,7 @@
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
+import 'package:ai_alarm/core/widgets/shad_app_bar.dart';
+import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/domain/math_problem.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,8 +53,8 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
     return MaxWidth(
       child: PopScope(
         canPop: !widget.blockDismiss,
-        child: Scaffold(
-          appBar: AppBar(title: Text(localizations.challengeMathTitle)),
+        child: ShadScaffold(
+          appBar: ShadAppBar(title: localizations.challengeMathTitle),
           body: SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(24),
