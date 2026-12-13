@@ -56,7 +56,7 @@ final class AlarmKitScheduler {
     /// How far ahead the heartbeat keeps the sentinel.
     private static let sentinelDelay: TimeInterval = 30
     /// Layer 2: delay of the retry armed by the stop intent.
-    private static let retryDelay: TimeInterval = 10
+    private static let retryDelay: TimeInterval = 5
     /// Chain entries firing within this window of "now" belong to the ring in
     /// progress; entries beyond it belong to the next occurrence and are left alone.
     private static let currentRingWindow: TimeInterval = 2 * 3600
@@ -351,6 +351,7 @@ final class AlarmKitScheduler {
             kind: .retry
         )
         if id == nil { UserDefaults.standard.removeObject(forKey: key) }
+        NSLog("[SnapWake/AlarmKit] retry armed for \(snapId) at +\(Self.retryDelay)s: ok=\(id != nil)")
         return id != nil
     }
 
@@ -506,6 +507,7 @@ final class AlarmKitScheduler {
                 let entered = alerting.subtracting(wasAlerting)
                 let finished = wasAlerting.subtracting(alerting)
                 wasAlerting = alerting
+                for id in entered { self.logFireLatency(id) }
                 if !entered.isEmpty {
                     // Alarm started firing while the app is alive — hand off
                     // to the in-app ringing flow.
@@ -514,6 +516,18 @@ final class AlarmKitScheduler {
                 for id in finished {
                     _ = self.handOffFinished(id: id)
                 }
+            }
+        }
+    }
+
+    /// Diagnostics: how late (seconds) did the system fire a chain alarm vs. the
+    /// date we scheduled? Shows whether AlarmKit honours sub-minute precision.
+    private func logFireLatency(_ id: Alarm.ID) {
+        let raw = id.uuidString
+        for (snapId, entries) in loadChain() {
+            if let e = entries.first(where: { $0.id == raw }) {
+                let late = Date().timeIntervalSince1970 - e.fireAt
+                NSLog("[SnapWake/AlarmKit] \(e.kind.rawValue) alarm for \(snapId) alerting \(String(format: "%.1f", late))s after its scheduled time")
             }
         }
     }

@@ -281,10 +281,30 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         else { return }
 
         saveActiveRingingAlarm(record)
+        resumeInAppAudioIfNeeded()
 
         var event = bridgePayload(from: record, isRinging: true)
         event["type"] = "fired"
         emitEvent(event)
+    }
+
+    /// After the user taps Stop on the system alert, AlarmKit has already
+    /// silenced it, so `restoreAlertingAlarmKitAlarms` finds nothing alerting
+    /// and would never start in-app audio. If a challenge alarm is unresolved
+    /// and nothing is playing, start the in-app audio ourselves.
+    private func resumeInAppAudioIfNeeded() {
+        guard let active = loadActiveRingingAlarm(),
+              let alarmId = active["alarmId"] as? String, !alarmId.isEmpty,
+              (active["challengeType"] as? String)?.isEmpty == false,
+              audioPlayer?.isPlaying != true
+        else { return }
+        let started = startLoopingAudio(
+            alarmId: alarmId,
+            soundId: active["soundId"] as? String,
+            soundPath: active["soundPath"] as? String,
+            fadeIn: active["fadeIn"] as? Bool ?? false
+        )
+        NSLog("[SnapWake/Audio] resume in-app audio for \(alarmId): started=\(started)")
     }
 
     /// If an AlarmKit alarm is currently firing (e.g. the user tapped its
@@ -1010,6 +1030,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
 
         let filename = bundledSoundFilename(for: soundId)
         guard let url = flutterAssetUrl(for: filename) ?? flutterAssetUrl(for: "miku_alarm.audio") else {
+            NSLog("[SnapWake/Audio] bundled sound not found: \(filename)")
             return false
         }
 
@@ -1077,6 +1098,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     }
 
     @objc private func handleAppDidBecomeActive() {
+        resumeInAppAudioIfNeeded()
         restoreAlertingAlarmKitAlarms()
     }
 
