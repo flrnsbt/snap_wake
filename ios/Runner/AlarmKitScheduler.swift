@@ -185,6 +185,13 @@ final class AlarmKitScheduler {
         try? AlarmManager.shared.stop(id: uuid)
     }
 
+    /// Starts observing alarm state changes if not already doing so. Called
+    /// on every app activation so an app relaunched by an alarm intent also
+    /// observes subsequent system stops (and re-arms challenge alarms).
+    func ensureObserving() {
+        startObserving()
+    }
+
     /// Observes alarm state changes so stopping an alarm in the system UI
     /// while the app is running is reflected back to Dart.
     private func startObserving() {

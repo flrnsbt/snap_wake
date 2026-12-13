@@ -22,9 +22,14 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     /// iOS cannot run app code when a notification is merely delivered, so a
     /// terminated app only gets the notification's own sound — these ensure
     /// the alarm keeps re-alerting with audio until the user responds.
-    private static let cascadeOffsetsSeconds: [TimeInterval] = [
-        30, 60, 90, 120, 150, 180, 210, 240,
-    ]
+    /// 40 alerts every 30s cover ~20 minutes of aggressive re-triggering.
+    private static let cascadeOffsetsSeconds: [TimeInterval] = (1...40).map {
+        Double($0) * 30
+    }
+
+    /// How many times a challenge AlarmKit alarm may be re-armed after being
+    /// stopped from the system UI before it is treated as dismissed.
+    private static let maxAlarmKitRearms = 12
 
     private var eventSink: FlutterEventSink?
     private var pendingEvent: [String: Any?]?
@@ -95,11 +100,40 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         }
 
         restoreAlertingAlarmKitAlarms()
+        resumeUnfinishedAlarmReminders()
+    }
+
+    /// If the app was killed while an alarm was still unresolved, re-arm the
+    /// re-alert cascade relative to now. This guarantees that force-quitting
+    /// the app cannot silence the alarm: the pending notifications keep
+    /// firing with sound and re-open the challenge when tapped.
+    private func resumeUnfinishedAlarmReminders() {
+        guard let active = loadActiveRingingAlarm(),
+              let alarmId = active["alarmId"] as? String,
+              !alarmId.isEmpty,
+              let record = loadScheduledAlarm(alarmId: alarmId)
+        else { return }
+
+        let parsed = parseScheduleArgs(record)
+        let nowMillis = Int64(Date().timeIntervalSince1970 * 1000.0)
+        scheduleCascadeNotifications(
+            center: UNUserNotificationCenter.current(),
+            alarmId: alarmId,
+            title: parsed.title,
+            challengeType: parsed.challengeType,
+            targetName: parsed.targetName,
+            soundId: parsed.soundId,
+            userInfo: alarmUserInfo(alarmId: alarmId, args: record, parsed: parsed),
+            triggerAtMillis: nowMillis
+        )
     }
 
     /// Called when an AlarmKit alarm is stopped from the system UI while the
-    /// app is running — forwards a "stopped" event to Dart.
+    /// app is running — forwards a "stopped" event to Dart and drops the
+    /// backup re-alert notifications so a legitimately dismissed alarm
+    /// stays silent.
     func emitAlarmKitStopped(_ alarmId: String) {
+        cancelFollowUpReminders(alarmId: alarmId)
         DispatchQueue.main.async { [weak self] in
             self?.stopLoopingAudio(clearActiveAlarm: true, alarmId: alarmId)
         }
@@ -107,7 +141,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
 
     /// Called by `AlarmKitScheduler` when an alarm leaves `.alerting` without
     /// our handoff — i.e. the user stopped it from the system UI. Alarms with
-    /// challenges re-arm a limited number of times so the challenge cannot be
+    /// challenges are aggressively re-armed so the challenge cannot be
     /// bypassed from the Lock Screen; plain alarms report "stopped" to Dart.
     func handleAlarmKitSystemStop(_ alarmId: String) {
         guard let record = loadScheduledAlarm(alarmId: alarmId) else {
@@ -119,53 +153,70 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             parsed.challengeType?.isEmpty == false
 
         if hasChallenge {
+            // When the stop intent already opened the app, the in-app
+            // ringing flow owns dismissal — don't schedule a competing
+            // AlarmKit alert on top of it.
+            if (loadActiveRingingAlarm()?["alarmId"] as? String) == alarmId {
+                return
+            }
+            rearmAlarmKitAlarm(alarmId: alarmId, record: record, parsed: parsed)
             return
         }
 
         emitAlarmKitStopped(alarmId)
-        // let rearmKey = "snapwake_alarmkit_rearm_\(alarmId)"
-        // let rearmCount = UserDefaults.standard.integer(forKey: rearmKey)
-        // guard hasChallenge, rearmCount < 12 else {
-        //     UserDefaults.standard.removeObject(forKey: rearmKey)
-        //     emitAlarmKitStopped(alarmId)
-        //     return
-        // }
-        // UserDefaults.standard.set(rearmCount + 1, forKey: rearmKey)
+    }
 
-        // let soundPath = record["soundPath"] as? String
-        // let soundName = alarmKitSoundName(
-        //     soundId: parsed.soundId,
-        //     soundPath: soundPath
-        // )
-        // let nowMillis = Int64(Date().timeIntervalSince1970 * 1000.0)
-        // // One-shot alarms get a fresh near-future trigger; repeating alarms
-        // // keep their weekly schedule (the relative schedule ignores this).
-        // let triggerAt = parsed.repeatDays.isEmpty
-        //     ? nowMillis + 5000
-        //     : parsed.triggerAtMillis
-        // #if canImport(AlarmKit)
-        // if #available(iOS 26.0, *) {
-        //     Task { @MainActor in
-        //         _ = await AlarmKitScheduler.shared.scheduleAlarm(
-        //             alarmId: alarmId,
-        //             title: parsed.title,
-        //             challengeType: parsed.challengeType,
-        //             targetName: parsed.targetName,
-        //             soundId: parsed.soundId,
-        //             soundPath: soundPath,
-        //             hour: parsed.hour,
-        //             minute: parsed.minute,
-        //             repeatDays: parsed.repeatDays,
-        //             triggerAtMillis: triggerAt,
-        //             soundName: soundName
-        //         )
-        //     }
-        // } else {
-        //     emitAlarmKitStopped(alarmId)
-        // }
-        // #else
-        // emitAlarmKitStopped(alarmId)
-        // #endif
+    /// Re-arms a challenge AlarmKit alarm after it was stopped from the
+    /// system UI. Each stop escalates the delay (15s, 30s, 45s, …) up to
+    /// [maxAlarmKitRearms] times — roughly 23 minutes of coverage — after
+    /// which the alarm is treated as dismissed.
+    private func rearmAlarmKitAlarm(
+        alarmId: String,
+        record: [String: Any],
+        parsed: ParsedScheduleArgs
+    ) {
+        let rearmKey = "snapwake_alarmkit_rearm_\(alarmId)"
+        let rearmCount = UserDefaults.standard.integer(forKey: rearmKey)
+        guard rearmCount < Self.maxAlarmKitRearms else {
+            UserDefaults.standard.removeObject(forKey: rearmKey)
+            emitAlarmKitStopped(alarmId)
+            return
+        }
+        UserDefaults.standard.set(rearmCount + 1, forKey: rearmKey)
+
+        let soundPath = record["soundPath"] as? String
+        let soundName = alarmKitSoundName(
+            soundId: parsed.soundId,
+            soundPath: soundPath
+        )
+        let delaySeconds = TimeInterval(rearmCount + 1) * 15.0
+        let triggerAt =
+            Int64(Date().timeIntervalSince1970 * 1000.0)
+            + Int64(delaySeconds * 1000.0)
+
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            Task { @MainActor in
+                _ = await AlarmKitScheduler.shared.scheduleAlarm(
+                    alarmId: alarmId,
+                    title: parsed.title,
+                    challengeType: parsed.challengeType,
+                    targetName: parsed.targetName,
+                    soundId: parsed.soundId,
+                    soundPath: soundPath,
+                    hour: parsed.hour,
+                    minute: parsed.minute,
+                    repeatDays: parsed.repeatDays,
+                    triggerAtMillis: triggerAt,
+                    soundName: soundName
+                )
+            }
+        } else {
+            emitAlarmKitStopped(alarmId)
+        }
+        #else
+        emitAlarmKitStopped(alarmId)
+        #endif
     }
 
     @MainActor
@@ -188,9 +239,16 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
             Task { @MainActor in
-                for snapId in AlarmKitScheduler.shared.alertingAlarmIds()
-                where snapId != activeAlarmId {
+                AlarmKitScheduler.shared.ensureObserving()
+                for snapId in AlarmKitScheduler.shared.alertingAlarmIds() {
                     guard let record = loadScheduledAlarm(alarmId: snapId) else { continue }
+                    if snapId == activeAlarmId {
+                        // A re-armed alert firing while the in-app challenge
+                        // is already ringing — silence the duplicate system
+                        // alert instead of restarting the flow.
+                        AlarmKitScheduler.shared.stopAlerting(alarmId: snapId)
+                        continue
+                    }
                     saveActiveRingingAlarm(record)
                     _ = startLoopingAudio(
                         alarmId: snapId,
@@ -394,6 +452,24 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
                     )
                 )
                 if scheduled {
+                    // AlarmKit alerts are stopped the moment the user
+                    // dismisses them, so layer the notification cascade on
+                    // top: it keeps re-alerting with sound until the alarm
+                    // is completed or cancelled, even if the app is dead.
+                    scheduleCascadeNotifications(
+                        center: UNUserNotificationCenter.current(),
+                        alarmId: alarmId,
+                        title: parsed.title,
+                        challengeType: parsed.challengeType,
+                        targetName: parsed.targetName,
+                        soundId: parsed.soundId,
+                        userInfo: alarmUserInfo(
+                            alarmId: alarmId,
+                            args: args,
+                            parsed: parsed
+                        ),
+                        triggerAtMillis: parsed.triggerAtMillis
+                    )
                     completion(true)
                 } else {
                     self.scheduleAlarmViaNotifications(
@@ -414,6 +490,27 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             parsed: parsed,
             completion: completion
         )
+    }
+
+    /// Shared payload stored in notification `userInfo` and reused by the
+    /// cascade/follow-up reminders so any delivered alert can rebuild the
+    /// full ringing record.
+    private func alarmUserInfo(
+        alarmId: String,
+        args: [String: Any],
+        parsed: ParsedScheduleArgs
+    ) -> [AnyHashable: Any] {
+        return [
+            "alarmId": alarmId,
+            "challengeType": parsed.challengeType ?? "",
+            "targetObjectId": (args["targetObjectId"] as? String) ?? "",
+            "soundId": parsed.soundId ?? "",
+            "triggerAtMillis": parsed.triggerAtMillis,
+            "targetObjectName": parsed.targetName ?? "",
+            "label": parsed.title,
+            "soundPath": (args["soundPath"] as? String) ?? "",
+            "fadeIn": (args["fadeIn"] as? Bool) ?? false,
+        ]
     }
 
     private func scheduleAlarmViaNotifications(
@@ -442,17 +539,11 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             content.categoryIdentifier = Self.categoryDefault
         }
         content.sound = notificationSound(for: soundId)
-        content.userInfo = [
-            "alarmId": alarmId,
-            "challengeType": challengeType ?? "",
-            "targetObjectId": (args["targetObjectId"] as? String) ?? "",
-            "soundId": soundId ?? "",
-            "triggerAtMillis": triggerAtMillis,
-            "targetObjectName": targetName ?? "",
-            "label": title,
-            "soundPath": (args["soundPath"] as? String) ?? "",
-            "fadeIn": (args["fadeIn"] as? Bool) ?? false,
-        ]
+        content.userInfo = alarmUserInfo(
+            alarmId: alarmId,
+            args: args,
+            parsed: parsed
+        )
         if #available(iOS 15.0, *) {
             content.interruptionLevel = .timeSensitive
         }

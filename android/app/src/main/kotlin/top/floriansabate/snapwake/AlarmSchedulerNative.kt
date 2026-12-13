@@ -18,7 +18,7 @@ object AlarmSchedulerNative {
     /// While an alarm is ringing, a watchdog alarm re-fires this often so a
     /// killed app/process is forced back to the ringing UI via the
     /// full-screen intent notification.
-    const val RINGING_WATCHDOG_INTERVAL_MS = 45_000L
+    const val RINGING_WATCHDOG_INTERVAL_MS = 20_000L
 
     fun scheduleAlarm(context: Context, record: NativeAlarmRecord): Boolean {
         val now = System.currentTimeMillis()
@@ -109,12 +109,29 @@ object AlarmSchedulerNative {
         pendingIntent.cancel()
     }
 
+    /// How far in the past a missed trigger may be and still re-fire shortly
+    /// after boot/reschedule instead of being skipped or pushed to next week.
+    const val MISSED_ALARM_REFIRE_WINDOW_MS = 12L * 60 * 60 * 1000
+    private const val MISSED_ALARM_REFIRE_DELAY_MS = 5_000L
+
     fun rescheduleAll(context: Context) {
         val alarms = AlarmNativeStore.getAllScheduledAlarms(context)
         val now = System.currentTimeMillis()
         for (alarm in alarms) {
-            if (alarm.repeatDays.isEmpty() && alarm.triggerAtMillis <= now - 60_000L) {
-                // Past one-shot alarm: skip stale firing after prolonged power-off.
+            val missedBy = now - alarm.triggerAtMillis
+            if (alarm.triggerAtMillis <= now && missedBy < MISSED_ALARM_REFIRE_WINDOW_MS) {
+                // Phone was off or the process was dead at trigger time:
+                // re-fire shortly after boot instead of silently skipping.
+                // For repeating alarms the trigger receiver reschedules the
+                // next occurrence once this one fires.
+                scheduleAlarm(
+                    context,
+                    alarm.copy(triggerAtMillis = now + MISSED_ALARM_REFIRE_DELAY_MS),
+                )
+                continue
+            }
+            if (alarm.repeatDays.isEmpty() && alarm.triggerAtMillis <= now) {
+                // Stale one-shot alarm: skip firing long after the fact.
                 AlarmNativeStore.removeScheduledAlarm(context, alarm.alarmId)
                 continue
             }

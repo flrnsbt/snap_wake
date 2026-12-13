@@ -110,6 +110,7 @@ class AlarmRingingService : Service() {
         activeRecord = record
         AlarmNativeStore.setActiveRingingAlarm(this, record)
         AlarmSchedulerNative.scheduleRingingWatchdog(this, record.alarmId)
+        AlarmVolumeGuard.engage(this)
         ensureChannel()
         acquireWakeLock()
 
@@ -407,6 +408,7 @@ class AlarmRingingService : Service() {
 
     private fun stopRinging(alarmId: String?, clearActiveStore: Boolean) {
         stopAudioPlayer()
+        AlarmVolumeGuard.release(this)
         stopAlarmVibration()
         releaseWakeLock()
         val id = alarmId ?: activeRecord?.alarmId
@@ -441,6 +443,7 @@ class AlarmRingingService : Service() {
         val strayRecord = activeRecord
         activeRecord = null
         stopAudioPlayer()
+        AlarmVolumeGuard.release(this)
         stopAlarmVibration()
         releaseWakeLock()
         if (strayRecord != null) {

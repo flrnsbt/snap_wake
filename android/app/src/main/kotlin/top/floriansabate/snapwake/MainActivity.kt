@@ -68,15 +68,16 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // Challenge alarms must be solved to dismiss, so silencing them via
-        // the volume keys is not allowed while they ring.
+        // Alarms cannot be silenced via the volume keys while they ring —
+        // the volume guard forces STREAM_ALARM to max and restores it on
+        // stop, so key presses are swallowed for every active alarm.
         val isVolumeKey = when (event.keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP,
             KeyEvent.KEYCODE_VOLUME_DOWN,
             KeyEvent.KEYCODE_VOLUME_MUTE -> true
             else -> false
         }
-        if (isVolumeKey && AlarmNativeStore.isChallengeAlarmRinging(this)) {
+        if (isVolumeKey && AlarmNativeStore.getActiveRingingAlarm(this) != null) {
             return true
         }
         return super.dispatchKeyEvent(event)
