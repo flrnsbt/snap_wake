@@ -18,15 +18,17 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     private static let categoryScan = "SNAPWAKE_ALARM_SCAN"
     private static let actionOpenScan = "SNAPWAKE_OPEN_SCAN"
 
-    /// Backup re-alert offsets after the trigger: every 30s for the first
-    /// 5 minutes, every 60s until ~25 minutes, then every 2 minutes until
-    /// ~55 minutes — 45 notifications total, sized to stay under the ~64
+    /// Backup re-alert offsets after the trigger: every 5s for the first
+    /// 2 minutes, every 15s until ~4 minutes, then every 1 minute until
+    /// ~30 minutes — then every 5 minutes until 60 minutes,
+    /// total: 56 - sized to stay under the ~64
     /// pending-notification cap per alarm.
     private static let cascadeOffsetsSeconds: [TimeInterval] = {
         var offsets: [TimeInterval] = []
-        for i in 1...10 { offsets.append(Double(i) * 30) }
-        for i in 1...20 { offsets.append(300 + Double(i) * 60) }
-        for i in 1...15 { offsets.append(1500 + Double(i) * 120) }
+        for i in 1...12 { offsets.append(Double(i) * 5) }
+        for i in 1...8 { offsets.append(120 + Double(i) * 15) }
+        for i in 1...30 { offsets.append(240 + Double(i) * 60) }
+        for i in 1...6 { offsets.append(1800 + Double(i) * 300) }
         return offsets
     }()
 
@@ -40,6 +42,10 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     private var fadeInTimer: Timer?
     private var activeAlarmId: String?
     private var configuredMessengers = false
+    /// Keeps the AlarmKit "sentinel" alarm pushed forward while the app is
+    /// actively ringing. If the process dies this stops and the sentinel fires.
+    private var chainHeartbeat: Timer?
+    private static let heartbeatInterval: TimeInterval = 10
 
     private override init() {
         super.init()
@@ -130,6 +136,16 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             userInfo: alarmUserInfo(alarmId: alarmId, args: record, parsed: parsed),
             triggerAtMillis: nowMillis
         )
+
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            // The alarm is unresolved: make sure an AlarmKit chain exists from
+            // now, so killing the app again still cannot silence it.
+            Task { @MainActor in
+                await AlarmKitScheduler.shared.engage(snapId: alarmId)
+            }
+        }
+        #endif
     }
 
     /// Called when an AlarmKit alarm is stopped from the system UI while the
@@ -143,15 +159,16 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         }
     }
 
-    /// Called by `AlarmKitScheduler` when an alarm leaves `.alerting` without
-    /// our handoff — i.e. the user stopped it from the system UI. EVERY stop
-    /// is aggressively re-armed after a few seconds: dismissing from the Lock
-    /// Screen must never silence the alarm — the only way out is resolving it
-    /// through the app. Plain "stopped" is only reported for alarms we have
-    /// no record of.
+    /// Called by `AlarmKitScheduler` (only while the app process is alive) when
+    /// an alarm leaves `.alerting` without our handoff — i.e. the user stopped
+    /// it from the system UI. Challenge alarms are re-armed a few seconds out;
+    /// alarms without a challenge are simply reported as stopped.
+    ///
+    /// This is only the in-process fast path. The guarantee that does NOT
+    /// depend on a live process is the pre-scheduled chain in AlarmKitScheduler.
     func handleAlarmKitSystemStop(_ alarmId: String) {
         // When the stop intent already opened the app, the in-app ringing
-        // flow owns dismissal — don't schedule a competing AlarmKit alert.
+        // flow owns dismissal (and the intent already armed a retry).
         if (loadActiveRingingAlarm()?["alarmId"] as? String) == alarmId {
             return
         }
@@ -160,51 +177,29 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             return
         }
         let parsed = parseScheduleArgs(record)
+        guard parsed.challengeType?.isEmpty == false else {
+            // No challenge -> a stop is a legitimate dismissal.
+            emitAlarmKitStopped(alarmId)
+            return
+        }
         rearmAlarmKitAlarm(alarmId: alarmId, record: record, parsed: parsed)
     }
 
-    /// Re-arms an AlarmKit alarm shortly after it was stopped from the
-    /// system UI. There is no give-up: every stop schedules the next alert
-    /// ~[rearmDelaySeconds] out, so the alarm keeps coming back until the
-    /// user resolves it in-app. If AlarmKit rejects the re-arm, the
-    /// notification cascade takes over as the re-alert mechanism.
+    /// Arms a one-shot retry alarm ~10 s out. It is an extra chain member, so
+    /// the primary (possibly weekly) alarm is left untouched and everything is
+    /// cancelled together when the challenge is completed. If AlarmKit rejects
+    /// it, the notification cascade takes over.
     private func rearmAlarmKitAlarm(
         alarmId: String,
         record: [String: Any],
         parsed: ParsedScheduleArgs
     ) {
-        let soundPath = record["soundPath"] as? String
-        let triggerAt =
-            Int64(Date().timeIntervalSince1970 * 1000.0)
-            + Int64(Self.rearmDelaySeconds * 1000.0)
-
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
             Task { @MainActor [weak self] in
                 guard let self = self else { return }
-                let scheduled = await AlarmKitScheduler.shared.scheduleAlarm(
-                    alarmId: alarmId,
-                    title: parsed.title,
-                    challengeType: parsed.challengeType,
-                    targetName: parsed.targetName,
-                    soundId: parsed.soundId,
-                    soundPath: soundPath,
-                    hour: parsed.hour,
-                    minute: parsed.minute,
-                    // Re-arms must be one-shot .fixed alarms at triggerAt —
-                    // passing repeatDays would rebuild the weekly schedule
-                    // and the re-fire would land days away. Dart restores
-                    // the real recurrence when the challenge completes.
-                    repeatDays: [],
-                    triggerAtMillis: triggerAt,
-                    soundName: alarmKitSoundName(
-                        soundId: parsed.soundId,
-                        soundPath: soundPath
-                    )
-                )
-                if !scheduled {
-                    // AlarmKit rejected the re-arm — fall back to the
-                    // notification cascade so the alarm still re-alerts.
+                let armed = await AlarmKitScheduler.shared.armImmediateRetry(snapId: alarmId)
+                if !armed {
                     self.scheduleCascadeNotifications(
                         center: UNUserNotificationCenter.current(),
                         alarmId: alarmId,
@@ -212,7 +207,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
                         challengeType: parsed.challengeType,
                         targetName: parsed.targetName,
                         soundId: parsed.soundId,
-                        soundPath: soundPath,
+                        soundPath: record["soundPath"] as? String,
                         userInfo: self.alarmUserInfo(
                             alarmId: alarmId,
                             args: record,
@@ -228,6 +223,56 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         #else
         emitAlarmKitStopped(alarmId)
         #endif
+    }
+
+    /// Called when the in-app challenge is completed: cancels the AlarmKit
+    /// chain (backups, retries, sentinel) of the ring that just ended.
+    private func cancelAlarmKitChain(alarmId: String) {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            Task { @MainActor in
+                AlarmKitScheduler.shared.completeChallenge(alarmId: alarmId)
+            }
+        }
+        #endif
+    }
+
+    /// While audio is actually playing for a challenge alarm, keeps the
+    /// AlarmKit sentinel pushed ~30 s into the future. When the process dies,
+    /// the timer dies, and the sentinel rings.
+    private func startChainHeartbeat(alarmId: String) {
+        #if canImport(AlarmKit)
+        guard #available(iOS 26.0, *) else { return }
+        Task { @MainActor [weak self] in
+            guard let self = self,
+                  AlarmKitScheduler.shared.isChallengeAlarm(alarmId)
+            else { return }
+            self.chainHeartbeat?.invalidate()
+            let tick: @MainActor () -> Void = { [weak self] in
+                guard let self = self,
+                      self.activeAlarmId == alarmId,
+                      self.audioPlayer?.isPlaying == true
+                else { return }
+                Task { @MainActor in
+                    await AlarmKitScheduler.shared.heartbeat(snapId: alarmId)
+                }
+            }
+            tick()
+            self.chainHeartbeat = Timer.scheduledTimer(
+                withTimeInterval: Self.heartbeatInterval,
+                repeats: true
+            ) { _ in
+                Task { @MainActor in tick() }
+            }
+        }
+        #endif
+    }
+
+    private func stopChainHeartbeat() {
+        DispatchQueue.main.async { [weak self] in
+            self?.chainHeartbeat?.invalidate()
+            self?.chainHeartbeat = nil
+        }
     }
 
     @MainActor
@@ -378,6 +423,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             let alarmId = args?["alarmId"] as? String ?? activeAlarmId
             if let alarmId = alarmId, !alarmId.isEmpty {
                 cancelFollowUpReminders(alarmId: alarmId)
+                cancelAlarmKitChain(alarmId: alarmId)
             }
             stopLoopingAudio(clearActiveAlarm: true, alarmId: alarmId)
             result(true)
@@ -437,8 +483,6 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         clearPendingRequests(for: alarmId)
         let parsed = parseScheduleArgs(args)
 
-        // iOS 26+: prefer AlarmKit — the system itself fires the alert,
-        // breaking through silent mode and Focus even when the app is dead.
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
             Task { [weak self] in
@@ -464,6 +508,11 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
                     )
                 )
                 if scheduled {
+                    // Rescheduling replaces chain entries; if this alarm is
+                    // ringing right now, rebuild the engaged chain.
+                    if (self.loadActiveRingingAlarm()?["alarmId"] as? String) == alarmId {
+                        await AlarmKitScheduler.shared.engage(snapId: alarmId)
+                    }
                     // AlarmKit alerts are stopped the moment the user
                     // dismisses them, so layer the notification cascade on
                     // top: it keeps re-alerting with sound until the alarm
@@ -638,6 +687,9 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         userInfo: [AnyHashable: Any],
         triggerAtMillis: Int64
     ) {
+        // Alarms without a challenge may be dismissed normally: no re-alerts.
+        guard challengeType?.isEmpty == false else { return }
+
         let baseDate = Date(timeIntervalSince1970: TimeInterval(triggerAtMillis) / 1000.0)
 
         let body: String
@@ -710,6 +762,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
 
     private func scheduleFollowUpReminders(from userInfo: [AnyHashable: Any], immediateDelay: TimeInterval = 10) {
         guard let alarmId = userInfo["alarmId"] as? String, !alarmId.isEmpty else { return }
+        guard (userInfo["challengeType"] as? String)?.isEmpty == false else { return }
 
         let center = UNUserNotificationCenter.current()
         cancelFollowUpReminders(alarmId: alarmId)
@@ -912,6 +965,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     private func startPlayback(_ player: AVAudioPlayer, fadeIn: Bool) -> Bool {
         player.volume = fadeIn ? 0 : 1.0
         guard player.play() else { return false }
+        if let id = activeAlarmId { startChainHeartbeat(alarmId: id) }
         guard fadeIn else { return true }
         fadeInTimer?.invalidate()
         let startedAt = Date()
@@ -971,6 +1025,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     }
 
     private func stopLoopingAudio(clearActiveAlarm: Bool, alarmId: String?) {
+        stopChainHeartbeat()
         stopAudioPlayerOnly()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
 
