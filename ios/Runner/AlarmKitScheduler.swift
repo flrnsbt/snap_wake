@@ -132,6 +132,10 @@ final class AlarmKitScheduler {
 
         let alarmIdKit = alarmKitId(for: alarmId)
         // Re-scheduling an existing id may throw; replace it explicitly.
+        // If it was alerting, mark it handed-off so the resulting "left
+        // alerting" update isn't treated as a user stop (which would
+        // re-arm the alarm we are deliberately replacing).
+        markHandedOffIfAlerting(alarmIdKit)
         try? AlarmManager.shared.cancel(id: alarmIdKit)
         let hasChallenge = challengeType?.isEmpty == false
         let openIntent = SnapWakeOpenAppIntent(alarmID: alarmId)
@@ -160,8 +164,21 @@ final class AlarmKitScheduler {
 
     func cancelAlarm(alarmId: String) {
         guard let uuid = uuidForAlarmKitId(alarmId) else { return }
+        markHandedOffIfAlerting(uuid)
         try? AlarmManager.shared.cancel(id: uuid)
         removeIdMapping(alarmId: alarmId)
+    }
+
+    /// Records [id] as handed-off only while it is actually alerting, so a
+    /// later "left alerting" update is ignored without leaving stale entries
+    /// that would mask a genuine user stop.
+    private func markHandedOffIfAlerting(_ id: Alarm.ID) {
+        let alerting = ((try? AlarmManager.shared.alarms) ?? []).contains {
+            $0.id == id && $0.state == .alerting
+        }
+        if alerting {
+            handedOffIds.insert(id)
+        }
     }
 
     // MARK: - State observation & restore

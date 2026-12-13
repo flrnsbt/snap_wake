@@ -18,18 +18,21 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     private static let categoryScan = "SNAPWAKE_ALARM_SCAN"
     private static let actionOpenScan = "SNAPWAKE_OPEN_SCAN"
 
-    /// Seconds after the trigger at which backup notifications are scheduled.
-    /// iOS cannot run app code when a notification is merely delivered, so a
-    /// terminated app only gets the notification's own sound — these ensure
-    /// the alarm keeps re-alerting with audio until the user responds.
-    /// 40 alerts every 30s cover ~20 minutes of aggressive re-triggering.
-    private static let cascadeOffsetsSeconds: [TimeInterval] = (1...40).map {
-        Double($0) * 30
-    }
+    /// Backup re-alert offsets after the trigger: every 30s for the first
+    /// 5 minutes, every 60s until ~25 minutes, then every 2 minutes until
+    /// ~55 minutes — 45 notifications total, sized to stay under the ~64
+    /// pending-notification cap per alarm.
+    private static let cascadeOffsetsSeconds: [TimeInterval] = {
+        var offsets: [TimeInterval] = []
+        for i in 1...10 { offsets.append(Double(i) * 30) }
+        for i in 1...20 { offsets.append(300 + Double(i) * 60) }
+        for i in 1...15 { offsets.append(1500 + Double(i) * 120) }
+        return offsets
+    }()
 
-    /// How many times a challenge AlarmKit alarm may be re-armed after being
-    /// stopped from the system UI before it is treated as dismissed.
-    private static let maxAlarmKitRearms = 12
+    /// How soon a stopped AlarmKit alarm is re-armed. Kept short so a
+    /// Lock Screen dismissal feels like the alarm never left.
+    private static let rearmDelaySeconds: TimeInterval = 10
 
     private var eventSink: FlutterEventSink?
     private var pendingEvent: [String: Any?]?
@@ -123,6 +126,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             challengeType: parsed.challengeType,
             targetName: parsed.targetName,
             soundId: parsed.soundId,
+            soundPath: record["soundPath"] as? String,
             userInfo: alarmUserInfo(alarmId: alarmId, args: record, parsed: parsed),
             triggerAtMillis: nowMillis
         )
@@ -140,64 +144,45 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     }
 
     /// Called by `AlarmKitScheduler` when an alarm leaves `.alerting` without
-    /// our handoff — i.e. the user stopped it from the system UI. Alarms with
-    /// challenges are aggressively re-armed so the challenge cannot be
-    /// bypassed from the Lock Screen; plain alarms report "stopped" to Dart.
+    /// our handoff — i.e. the user stopped it from the system UI. EVERY stop
+    /// is aggressively re-armed after a few seconds: dismissing from the Lock
+    /// Screen must never silence the alarm — the only way out is resolving it
+    /// through the app. Plain "stopped" is only reported for alarms we have
+    /// no record of.
     func handleAlarmKitSystemStop(_ alarmId: String) {
+        // When the stop intent already opened the app, the in-app ringing
+        // flow owns dismissal — don't schedule a competing AlarmKit alert.
+        if (loadActiveRingingAlarm()?["alarmId"] as? String) == alarmId {
+            return
+        }
         guard let record = loadScheduledAlarm(alarmId: alarmId) else {
             emitAlarmKitStopped(alarmId)
             return
         }
         let parsed = parseScheduleArgs(record)
-        let hasChallenge =
-            parsed.challengeType?.isEmpty == false
-
-        if hasChallenge {
-            // When the stop intent already opened the app, the in-app
-            // ringing flow owns dismissal — don't schedule a competing
-            // AlarmKit alert on top of it.
-            if (loadActiveRingingAlarm()?["alarmId"] as? String) == alarmId {
-                return
-            }
-            rearmAlarmKitAlarm(alarmId: alarmId, record: record, parsed: parsed)
-            return
-        }
-
-        emitAlarmKitStopped(alarmId)
+        rearmAlarmKitAlarm(alarmId: alarmId, record: record, parsed: parsed)
     }
 
-    /// Re-arms a challenge AlarmKit alarm after it was stopped from the
-    /// system UI. Each stop escalates the delay (15s, 30s, 45s, …) up to
-    /// [maxAlarmKitRearms] times — roughly 23 minutes of coverage — after
-    /// which the alarm is treated as dismissed.
+    /// Re-arms an AlarmKit alarm shortly after it was stopped from the
+    /// system UI. There is no give-up: every stop schedules the next alert
+    /// ~[rearmDelaySeconds] out, so the alarm keeps coming back until the
+    /// user resolves it in-app. If AlarmKit rejects the re-arm, the
+    /// notification cascade takes over as the re-alert mechanism.
     private func rearmAlarmKitAlarm(
         alarmId: String,
         record: [String: Any],
         parsed: ParsedScheduleArgs
     ) {
-        let rearmKey = "snapwake_alarmkit_rearm_\(alarmId)"
-        let rearmCount = UserDefaults.standard.integer(forKey: rearmKey)
-        guard rearmCount < Self.maxAlarmKitRearms else {
-            UserDefaults.standard.removeObject(forKey: rearmKey)
-            emitAlarmKitStopped(alarmId)
-            return
-        }
-        UserDefaults.standard.set(rearmCount + 1, forKey: rearmKey)
-
         let soundPath = record["soundPath"] as? String
-        let soundName = alarmKitSoundName(
-            soundId: parsed.soundId,
-            soundPath: soundPath
-        )
-        let delaySeconds = TimeInterval(rearmCount + 1) * 15.0
         let triggerAt =
             Int64(Date().timeIntervalSince1970 * 1000.0)
-            + Int64(delaySeconds * 1000.0)
+            + Int64(Self.rearmDelaySeconds * 1000.0)
 
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
-            Task { @MainActor in
-                _ = await AlarmKitScheduler.shared.scheduleAlarm(
+            Task { @MainActor [weak self] in
+                guard let self = self else { return }
+                let scheduled = await AlarmKitScheduler.shared.scheduleAlarm(
                     alarmId: alarmId,
                     title: parsed.title,
                     challengeType: parsed.challengeType,
@@ -208,8 +193,30 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
                     minute: parsed.minute,
                     repeatDays: parsed.repeatDays,
                     triggerAtMillis: triggerAt,
-                    soundName: soundName
+                    soundName: alarmKitSoundName(
+                        soundId: parsed.soundId,
+                        soundPath: soundPath
+                    )
                 )
+                if !scheduled {
+                    // AlarmKit rejected the re-arm — fall back to the
+                    // notification cascade so the alarm still re-alerts.
+                    self.scheduleCascadeNotifications(
+                        center: UNUserNotificationCenter.current(),
+                        alarmId: alarmId,
+                        title: parsed.title,
+                        challengeType: parsed.challengeType,
+                        targetName: parsed.targetName,
+                        soundId: parsed.soundId,
+                        soundPath: soundPath,
+                        userInfo: self.alarmUserInfo(
+                            alarmId: alarmId,
+                            args: record,
+                            parsed: parsed
+                        ),
+                        triggerAtMillis: Int64(Date().timeIntervalSince1970 * 1000.0)
+                    )
+                }
             }
         } else {
             emitAlarmKitStopped(alarmId)
@@ -463,6 +470,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
                         challengeType: parsed.challengeType,
                         targetName: parsed.targetName,
                         soundId: parsed.soundId,
+                        soundPath: soundPath,
                         userInfo: alarmUserInfo(
                             alarmId: alarmId,
                             args: args,
@@ -538,7 +546,10 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             content.body = "Alarm ringing"
             content.categoryIdentifier = Self.categoryDefault
         }
-        content.sound = notificationSound(for: soundId)
+        content.sound = notificationSound(
+            for: soundId,
+            soundPath: (args["soundPath"] as? String)
+        )
         content.userInfo = alarmUserInfo(
             alarmId: alarmId,
             args: args,
@@ -556,6 +567,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             challengeType: challengeType,
             targetName: targetName,
             soundId: soundId,
+            soundPath: (args["soundPath"] as? String),
             userInfo: content.userInfo,
             triggerAtMillis: triggerAtMillis
         )
@@ -617,6 +629,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         challengeType: String?,
         targetName: String?,
         soundId: String?,
+        soundPath: String?,
         userInfo: [AnyHashable: Any],
         triggerAtMillis: Int64
     ) {
@@ -643,7 +656,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
             content.title = title
             content.body = body
             content.categoryIdentifier = category
-            content.sound = notificationSound(for: soundId)
+            content.sound = notificationSound(for: soundId, soundPath: soundPath)
             content.userInfo = userInfo
             if #available(iOS 15.0, *) {
                 content.interruptionLevel = .timeSensitive
@@ -711,7 +724,10 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
                 content.body = "Alarm still ringing"
                 content.categoryIdentifier = Self.categoryDefault
             }
-            content.sound = notificationSound(for: userInfo["soundId"] as? String)
+            content.sound = notificationSound(
+                for: userInfo["soundId"] as? String,
+                soundPath: userInfo["soundPath"] as? String
+            )
             content.userInfo = userInfo
             if #available(iOS 15.0, *) {
                 content.interruptionLevel = .timeSensitive
@@ -754,12 +770,122 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
 
     // MARK: - AVAudioSession & Playback
 
-    private func notificationSound(for soundId: String?) -> UNNotificationSound {
-        let filename = bundledSoundFilename(for: soundId)
-        if ensureSoundInLibrarySounds(filename: filename) {
-            return UNNotificationSound(named: UNNotificationSoundName(rawValue: filename))
+    /// File extensions AVAudioPlayer decodes natively. Anything else is
+    /// transcoded to CAF before playback.
+    private static let nativeAudioExtensions: Set<String> = [
+        "mp3", "m4a", "mp4", "m4b", "aac", "wav", "caf", "aif", "aiff",
+    ]
+
+    private func notificationSound(for soundId: String?, soundPath: String? = nil) -> UNNotificationSound {
+        if let name = systemCAFName(soundId: soundId, soundPath: soundPath) {
+            return UNNotificationSound(named: UNNotificationSoundName(rawValue: name))
         }
         return .default
+    }
+
+    /// Resolves the file name (inside `Library/Sounds`) of a ≤30s PCM CAF
+    /// suitable for `UNNotificationSound` and AlarmKit `AlertSound.named`.
+    /// Those APIs only reliably support CAF/AIFF/WAV — MP3/M4A custom
+    /// ringtones must be transcoded or they are silently ignored.
+    private func systemCAFName(soundId: String?, soundPath: String?) -> String? {
+        if let soundPath, !soundPath.isEmpty {
+            guard let playable = playableAudioURL(soundPath: soundPath) else {
+                return nil
+            }
+            return ensureCAFInLibrarySounds(sourceUrl: playable)
+        }
+        let filename = bundledSoundFilename(for: soundId)
+        guard let assetUrl = flutterAssetUrl(for: filename) else { return nil }
+        return ensureCAFInLibrarySounds(sourceUrl: assetUrl)
+    }
+
+    /// Returns [soundPath] directly when its container is natively playable,
+    /// or a cached CAF transcode for formats AVAudioFile can read but
+    /// AVAudioPlayer cannot (e.g. ogg). Nil when missing/unreadable.
+    private func playableAudioURL(soundPath: String) -> URL? {
+        let url = URL(fileURLWithPath: soundPath)
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        if Self.nativeAudioExtensions.contains(url.pathExtension.lowercased()) {
+            return url
+        }
+        let dest = cafCacheURL(for: url)
+        if FileManager.default.fileExists(atPath: dest.path) {
+            return dest
+        }
+        return transcodeToCAF(sourceUrl: url, destUrl: dest, maxSeconds: nil) ? dest : nil
+    }
+
+    private func cafCacheURL(for sourceUrl: URL) -> URL {
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        let dir = caches.appendingPathComponent("snapwake_audio", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let name = sourceUrl.deletingPathExtension().lastPathComponent
+        return dir.appendingPathComponent("\(name).caf")
+    }
+
+    /// Transcodes [sourceUrl] into a PCM16 CAF at [destUrl], optionally
+    /// capped at [maxSeconds]. `UNNotificationSound` and AlarmKit require
+    /// linear PCM/IMA4 in CAF/AIFF/WAVE and a ~30s maximum.
+    private func transcodeToCAF(sourceUrl: URL, destUrl: URL, maxSeconds: Double?) -> Bool {
+        guard let srcFile = try? AVAudioFile(forReading: sourceUrl) else { return false }
+        let srcFormat = srcFile.processingFormat
+        guard srcFormat.channelCount > 0, srcFormat.sampleRate > 0 else { return false }
+
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: srcFormat.sampleRate,
+            AVNumberOfChannelsKey: Int(srcFormat.channelCount),
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false,
+        ]
+        guard let dstFile = try? AVAudioFile(forWriting: destUrl, settings: settings),
+              let converter = AVAudioConverter(from: srcFormat, to: dstFile.processingFormat)
+        else { return false }
+
+        let capacity: AVAudioFrameCount = 8192
+        guard let srcBuf = AVAudioPCMBuffer(pcmFormat: srcFormat, frameCapacity: capacity),
+              let dstBuf = AVAudioPCMBuffer(pcmFormat: dstFile.processingFormat, frameCapacity: capacity)
+        else { return false }
+
+        let maxFrames = maxSeconds.map { AVAudioFramePosition($0 * srcFormat.sampleRate) }
+        var consumed: AVAudioFramePosition = 0
+        var iterations = 0
+
+        while iterations < 100000 {
+            iterations += 1
+            dstBuf.frameLength = 0
+            var convertError: NSError?
+            let status = converter.convert(to: dstBuf, error: &convertError) { _, outStatus in
+                if let maxFrames, consumed >= maxFrames {
+                    outStatus.pointee = .endOfStream
+                    return nil
+                }
+                srcBuf.frameLength = 0
+                do {
+                    try srcFile.read(into: srcBuf, frameCount: capacity)
+                } catch {
+                    outStatus.pointee = .endOfStream
+                    return nil
+                }
+                guard srcBuf.frameLength > 0 else {
+                    outStatus.pointee = .endOfStream
+                    return nil
+                }
+                consumed += AVAudioFramePosition(srcBuf.frameLength)
+                outStatus.pointee = .haveData
+                return srcBuf
+            }
+            if dstBuf.frameLength > 0 {
+                try? dstFile.write(from: dstBuf)
+            }
+            if status == .endOfStream || status == .error || convertError != nil {
+                break
+            }
+        }
+        return dstFile.length > 0
     }
 
     private func bundledSoundFilename(for soundId: String?) -> String {
@@ -791,48 +917,30 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
     }
 
     /// Resolves the AlarmKit alert sound to a file name inside
-    /// `Library/Sounds` (or nil for the system default). Custom ringtones are
-    /// copied from their app-support file; builtins come from the Flutter
-    /// asset bundle.
+    /// `Library/Sounds` (or nil for the system default).
     private func alarmKitSoundName(soundId: String?, soundPath: String?) -> String? {
-        if let soundPath, !soundPath.isEmpty {
-            let sourceUrl = URL(fileURLWithPath: soundPath)
-            let filename = sourceUrl.lastPathComponent
-            return ensureFileInLibrarySounds(sourceUrl: sourceUrl, filename: filename)
-                ? filename
-                : nil
-        }
-        let filename = bundledSoundFilename(for: soundId)
-        return ensureSoundInLibrarySounds(filename: filename) ? filename : nil
+        systemCAFName(soundId: soundId, soundPath: soundPath)
     }
 
-    /// Copies the requested Flutter audio asset into `Library/Sounds/` so iOS
-    /// `UNNotificationSound` can play it directly from the single Flutter asset
-    /// source without duplicating WAVs inside `Runner.app`.
-    private func ensureSoundInLibrarySounds(filename: String) -> Bool {
-        guard let sourceUrl = flutterAssetUrl(for: filename) else { return false }
-        return ensureFileInLibrarySounds(sourceUrl: sourceUrl, filename: filename)
-    }
-
-    /// Copies [sourceUrl] into `Library/Sounds/[filename]`, returning whether
-    /// the file is (now) present there. Used by both UNNotification sounds
-    /// and AlarmKit `AlertSound.named`.
-    private func ensureFileInLibrarySounds(sourceUrl: URL, filename: String) -> Bool {
+    /// Transcodes [sourceUrl] into `Library/Sounds/<name>.caf` (capped at
+    /// [maxSeconds], default 30s — the UNNotificationSound limit) and returns
+    /// the file name for `named` APIs, or nil on failure.
+    private func ensureCAFInLibrarySounds(sourceUrl: URL, maxSeconds: Double = 30) -> String? {
         guard let libraryDir = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first else {
-            return false
+            return nil
         }
         let soundsDir = libraryDir.appendingPathComponent("Sounds", isDirectory: true)
-        let destUrl = soundsDir.appendingPathComponent(filename)
+        let name = sourceUrl.deletingPathExtension().lastPathComponent + ".caf"
+        let destUrl = soundsDir.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: destUrl.path) {
-            return true
+            return name
         }
         do {
             try FileManager.default.createDirectory(at: soundsDir, withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: sourceUrl, to: destUrl)
-            return true
         } catch {
-            return false
+            return nil
         }
+        return transcodeToCAF(sourceUrl: sourceUrl, destUrl: destUrl, maxSeconds: maxSeconds) ? name : nil
     }
 
     private static let fadeInDuration: TimeInterval = 2.5
@@ -869,10 +977,11 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
 
         // Custom ringtones are materialized to a stable file path by the Dart
         // side at schedule time; prefer it over the bundled fallbacks.
+        // Containers AVAudioPlayer can't decode are transcoded to CAF first.
         if let soundPath = soundPath, !soundPath.isEmpty,
-           FileManager.default.fileExists(atPath: soundPath) {
+           let playableUrl = playableAudioURL(soundPath: soundPath) {
             do {
-                let player = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: soundPath))
+                let player = try AVAudioPlayer(contentsOf: playableUrl)
                 player.numberOfLoops = -1
                 player.prepareToPlay()
                 audioPlayer = player
