@@ -9,7 +9,7 @@ class Ringtone extends Equatable {
   const Ringtone({
     required this.id,
     required this.name,
-    this.assetPath,
+    this._assetPath,
     this.isCustom = false,
     this.trimStartMs,
     this.trimEndMs,
@@ -18,8 +18,23 @@ class Ringtone extends Equatable {
   final String id;
   final String name;
 
-  /// Bundled asset path (e.g. `assets/ringtones/loud_alarm.mp3`) for built-ins.
-  final String? assetPath;
+  /// Bundled asset path (e.g. `assets/ringtones/loud_alarm`) for built-ins.
+  final String? _assetPath;
+
+  String? get assetPath {
+    if (_assetPath == null) return null;
+    return '$_assetPath.$_fileExtension';
+  }
+
+  static const _fileExtension = 'audio';
+
+  // static final _fileExtension = kIsWeb
+  //     ? 'aac'
+  //     : switch (defaultTargetPlatform) {
+  //         TargetPlatform.android => 'opus',
+  //         TargetPlatform.iOS => 'caf',
+  //         _ => throw UnimplementedError(),
+  //       };
 
   /// True for user-added ringtones stored on device.
   final bool isCustom;
@@ -30,13 +45,13 @@ class Ringtone extends Equatable {
   final int? trimStartMs;
   final int? trimEndMs;
 
-  bool get isBundled => assetPath != null;
+  bool get isBundled => _assetPath != null;
 
   @override
   List<Object?> get props => [
     id,
     name,
-    assetPath,
+    _assetPath,
     isCustom,
     trimStartMs,
     trimEndMs,

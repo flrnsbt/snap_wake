@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quick_actions/quick_actions.dart';
 
@@ -12,6 +13,9 @@ class QuickActionsService {
   GoRouter? _routerConfig;
 
   Future<void> initialize(GoRouter routerConfig) async {
+    if(kIsWeb){
+      throw UnsupportedError('web platform not supported');
+    }
     _routerConfig = routerConfig;
     _quickActions.initialize((String shortcutType) {
       switch (shortcutType) {

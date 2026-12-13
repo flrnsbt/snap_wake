@@ -36,22 +36,54 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.4
   flutter_lints: ^6.0.0
   flutter_native_splash: ^2.4.8
+  ffmpeg_asset_transformer: ^1.0.0
   flutter_test:
     sdk: flutter
 
-# For information on the generic Dart part of this file, see the
-# following page: https://dart.dev/tools/pub/pubspec
 
-# The following section is specific to Flutter packages.
 flutter:
   generate: true
-
-  # The following line ensures that the Material Icons font is
-  # included with your application, so that you can use the icons in
-  # the material Icons class.
   uses-material-design: true
-
   assets:
     - assets/icons/icon.webp
     - assets/models/dinov2_small_quantized.onnx
-    - assets/ringtones/
+
+    - path: assets/ringtones/
+      platforms:
+        - android
+      transformers:
+        - package: ffmpeg_asset_transformer
+          args:
+            - --format=opus
+            - --audio-codec=libopus
+            - --audio-bitrate=48k
+            - --sample-rate=48000
+            - --channels=1
+
+    - path: assets/ringtones/
+      platforms:
+        - ios
+      transformers:
+        - package: ffmpeg_asset_transformer
+          args:
+            - --format=caf
+            - --audio-codec=libopus
+            - --audio-bitrate=48k
+            - --sample-rate=48000
+            - --channels=1
+
+    - path: assets/ringtones/
+      platforms:
+        - web
+      transformers:
+        - package: ffmpeg_asset_transformer
+          args:
+            - --format=ipod
+            - --audio-codec=aac
+            - --audio-bitrate=64k
+            - --sample-rate=44100
+            - --channels=1
+            - --output-args
+            - -movflags
+            - +faststart
+ 

@@ -19,6 +19,7 @@ import 'package:ai_alarm/features/ringtone/data/datasources/ringtone_local_data_
 import 'package:ai_alarm/features/ringtone/data/repositories/ringtone_repository.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
 import 'package:ai_alarm/features/ringtone/data/services/custom_sound_file_store.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
@@ -101,6 +102,8 @@ Future<void> main() async {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(alarmCoordinator.initialize());
     unawaited(permissionsMonitor.initialize());
-    unawaited(quickActionsService.initialize(routerConfig));
+    if (!kIsWeb) {
+      unawaited(quickActionsService.initialize(routerConfig));
+    }
   });
 }
