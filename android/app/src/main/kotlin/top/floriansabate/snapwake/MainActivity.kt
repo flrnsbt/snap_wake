@@ -2,6 +2,7 @@ package top.floriansabate.snapwake
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,8 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.WindowManager
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -27,10 +30,19 @@ class MainActivity : FlutterActivity() {
         private const val PERMISSIONS_CHANNEL = "top.floriansabate.snapwake/permissions"
     }
 
+    // Registered only while a challenge alarm rings (API 33+), because with
+    // predictive back enabled onBackPressed() is never invoked.
+    private var backGuard: Any? = null
+
+    // Alarm id the keyguard-dismiss request was already made for, so it is
+    // not re-issued on every onResume of the same ringing session.
+    private var keyguardRequestedForAlarmId: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         configureLockScreenWindow(intent)
         super.onCreate(savedInstanceState)
         dispatchIntentLaunchIfAlarm(intent)
+        ensureActiveAlarmRinging()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -38,6 +50,75 @@ class MainActivity : FlutterActivity() {
         setIntent(intent)
         configureLockScreenWindow(intent)
         dispatchIntentLaunchIfAlarm(intent)
+        ensureActiveAlarmRinging()
+    }
+
+    /// When an alarm is actively ringing, make sure the native ringing
+    /// service is running the moment the activity exists — this starts audio
+    /// and vibration immediately on a cold start (full-screen intent launch
+    /// on a killed app) instead of waiting for the Flutter engine to boot.
+    /// The activity is foreground here, so the FGS start is always allowed.
+    private fun ensureActiveAlarmRinging() {
+        updateBackGuard()
+        val active = AlarmNativeStore.getActiveRingingAlarm(this)
+        if (active == null) {
+            // No alarm ringing: recover in case a previous session left the
+            // volume guard engaged (process kill, force-stop edge cases).
+            AlarmVolumeGuard.release(this)
+            return
+        }
+        try {
+            AlarmRingingService.start(this, active)
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // While an alarm is ringing, pull the user past the keyguard so the
+        // challenge/dismiss UI is immediately usable (still requires device
+        // credentials when the lockscreen is secured).
+        updateBackGuard()
+        val active = AlarmNativeStore.getActiveRingingAlarm(this)
+        if (active == null) {
+            keyguardRequestedForAlarmId = null
+            return
+        }
+        if (keyguardRequestedForAlarmId == active.alarmId) return
+        keyguardRequestedForAlarmId = active.alarmId
+        window.decorView.post {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    getSystemService(KeyguardManager::class.java)
+                        ?.requestDismissKeyguard(
+                            this,
+                            object : KeyguardManager.KeyguardDismissCallback() {},
+                        )
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /// Swallows the system Back gesture/button while a challenge alarm rings.
+    /// Overlay priority wins over Flutter's own back callback. Dart should
+    /// still wrap its ringing screen in PopScope(canPop: false).
+    private fun updateBackGuard() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val shouldBlock = AlarmNativeStore.shouldBlockBackDismiss(this)
+        if (shouldBlock && backGuard == null) {
+            val callback = OnBackInvokedCallback { }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_OVERLAY,
+                callback,
+            )
+            backGuard = callback
+        } else if (!shouldBlock && backGuard != null) {
+            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(
+                backGuard as OnBackInvokedCallback,
+            )
+            backGuard = null
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -99,6 +180,14 @@ class MainActivity : FlutterActivity() {
                     WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
                     WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
             )
+        }
+
+        // Keep the screen on for the whole ringing session so the challenge
+        // UI (camera scan, math) never sleeps mid-alarm.
+        if (AlarmNativeStore.getActiveRingingAlarm(this) != null) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 
@@ -171,24 +260,36 @@ class MainActivity : FlutterActivity() {
                         soundPath = soundPath,
                         triggerAtMillis = System.currentTimeMillis(),
                     )
-                AlarmRingingService.start(this, record)
-                result.success(true)
+                try {
+                    AlarmRingingService.start(this, record)
+                    result.success(true)
+                } catch (_: Exception) {
+                    // e.g. ForegroundServiceStartNotAllowedException
+                    result.success(false)
+                }
             }
 
             "stopRingingAudio" -> {
+                // A challenge alarm can only be silenced by
+                // completeAlarmChallenge, never by a plain stop.
+                val active = AlarmNativeStore.getActiveRingingAlarm(this)
+                if (active != null && active.challengeType != null) {
+                    result.success(false)
+                    return
+                }
                 val alarmId = call.argument<String>("alarmId")
-                AlarmRingingService.stop(this, alarmId)
-                AlarmNativeStore.clearActiveRingingAlarm(this, alarmId)
+                val dismissed = AlarmRingingService.dismiss(this, alarmId)
                 configureLockScreenWindow(intent)
-                result.success(true)
+                updateBackGuard()
+                result.success(dismissed)
             }
 
             "completeAlarmChallenge" -> {
                 val alarmId = call.argument<String>("alarmId")
-                AlarmNativeStore.clearActiveRingingAlarm(this, alarmId)
-                AlarmRingingService.stop(this, alarmId)
+                val dismissed = AlarmRingingService.dismiss(this, alarmId)
                 configureLockScreenWindow(intent)
-                result.success(true)
+                updateBackGuard()
+                result.success(dismissed)
             }
 
             "getActiveRingingAlarm" -> {

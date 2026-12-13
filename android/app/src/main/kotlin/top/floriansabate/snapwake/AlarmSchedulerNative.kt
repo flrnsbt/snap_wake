@@ -32,11 +32,10 @@ object AlarmSchedulerNative {
         AlarmNativeStore.saveScheduledAlarm(context, updated)
 
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
-            // Exact alarm capability not yet granted; still keep persisted for recovery once granted.
-            return false
-        }
 
+        // setAlarmClock is exempt from SCHEDULE_EXACT_ALARM / exact-alarm
+        // capability checks — it always schedules, even when the user has
+        // denied exact alarms. Never gate this behind canScheduleExactAlarms.
         val showIntent = buildShowIntent(context, updated)
         val operationIntent = buildTriggerIntent(context, updated)
         val clockInfo = AlarmManager.AlarmClockInfo(triggerAt, showIntent)
@@ -61,12 +60,20 @@ object AlarmSchedulerNative {
         return true
     }
 
-    /// Arms (or re-arms) the ringing watchdog for [alarmId]. Each firing
-    /// reschedules itself while the alarm is still active, so it self-
-    /// terminates once ringing stops.
-    fun scheduleRingingWatchdog(context: Context, alarmId: String) {
+    /// Arms (or re-arms) the ringing watchdog for [alarmId] to fire after
+    /// [delayMs]. Each firing reschedules itself while the alarm is still
+    /// active, so it self-terminates once ringing stops.
+    ///
+    /// Uses setAlarmClock whenever the active record is known: it is exempt
+    /// from Doze rate-limiting and exact-alarm permission checks, so ticks
+    /// are never delayed. (While ringing it may show as the "next alarm".)
+    fun scheduleRingingWatchdog(
+        context: Context,
+        alarmId: String,
+        delayMs: Long = RINGING_WATCHDOG_INTERVAL_MS,
+    ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val triggerAt = System.currentTimeMillis() + RINGING_WATCHDOG_INTERVAL_MS
+        val triggerAt = System.currentTimeMillis() + delayMs
         val intent = Intent(context, AlarmTriggerReceiver::class.java).apply {
             action = ACTION_RINGING_WATCHDOG
             putExtra(EXTRA_ALARM_ID, alarmId)
@@ -77,20 +84,23 @@ object AlarmSchedulerNative {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+
+        val active = AlarmNativeStore.getActiveRingingAlarm(context)
+            ?.takeIf { it.alarmId == alarmId }
+        if (active != null) {
+            alarmManager.setAlarmClock(
+                AlarmManager.AlarmClockInfo(triggerAt, buildShowIntent(context, active)),
+                pendingIntent,
+            )
+            return
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             alarmManager.canScheduleExactAlarms()
         ) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAt,
-                pendingIntent,
-            )
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
         } else {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAt,
-                pendingIntent,
-            )
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
         }
     }
 
@@ -114,10 +124,31 @@ object AlarmSchedulerNative {
     const val MISSED_ALARM_REFIRE_WINDOW_MS = 12L * 60 * 60 * 1000
     private const val MISSED_ALARM_REFIRE_DELAY_MS = 5_000L
 
-    fun rescheduleAll(context: Context) {
+    /// One-shot alarms further out than this keep their stored absolute time
+    /// on wall-clock changes (they were scheduled for a specific date).
+    private const val ONE_SHOT_RECOMPUTE_HORIZON_MS = 25L * 60 * 60 * 1000
+
+    /// Re-arms every stored alarm.
+    ///
+    /// [recomputeFromWallClock] must be true for TIME_SET / TIMEZONE_CHANGED:
+    /// stored absolute timestamps are stale then, so each alarm is recomputed
+    /// from its hour/minute instead of keeping (or re-firing) the old instant.
+    fun rescheduleAll(context: Context, recomputeFromWallClock: Boolean = false) {
         val alarms = AlarmNativeStore.getAllScheduledAlarms(context)
         val now = System.currentTimeMillis()
         for (alarm in alarms) {
+            if (recomputeFromWallClock) {
+                val dateSpecificOneShot = alarm.repeatDays.isEmpty() &&
+                    alarm.triggerAtMillis - now > ONE_SHOT_RECOMPUTE_HORIZON_MS
+                val next = if (dateSpecificOneShot) {
+                    alarm.triggerAtMillis
+                } else {
+                    computeNextTriggerMillis(alarm, now)
+                }
+                scheduleAlarm(context, alarm.copy(triggerAtMillis = next))
+                continue
+            }
+
             val missedBy = now - alarm.triggerAtMillis
             if (alarm.triggerAtMillis <= now && missedBy < MISSED_ALARM_REFIRE_WINDOW_MS) {
                 // Phone was off or the process was dead at trigger time:

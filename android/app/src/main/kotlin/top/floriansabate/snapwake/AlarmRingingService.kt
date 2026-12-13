@@ -3,7 +3,6 @@ package top.floriansabate.snapwake
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -11,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.database.ContentObserver
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -20,6 +20,7 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import org.json.JSONObject
 import java.io.File
@@ -45,7 +46,16 @@ class AlarmRingingService : Service() {
             androidx.core.content.ContextCompat.startForegroundService(context, intent)
         }
 
+        /// Stops ringing and cleans up every piece of native state — volume
+        /// guard, watchdog, notification — even when the service itself is
+        /// not running (e.g. an FGS start was denied and only the fallback
+        /// notification was posted).
         fun stop(context: Context, alarmId: String? = null) {
+            AlarmVolumeGuard.release(context)
+            cancelAlarmNotification(context)
+            if (alarmId != null) {
+                AlarmSchedulerNative.cancelRingingWatchdog(context, alarmId)
+            }
             val intent = Intent(context, AlarmRingingService::class.java).apply {
                 action = ACTION_STOP_RINGING
                 if (alarmId != null) {
@@ -54,13 +64,101 @@ class AlarmRingingService : Service() {
             }
             context.stopService(intent)
         }
+
+        /// The single dismissal path: clears the active record first (so a
+        /// racing watchdog tick sees "not ringing"), then cancels the
+        /// watchdog, releases the volume guard, removes the notification and
+        /// stops the service. Returns false (and does nothing) when a
+        /// *different* alarm than [alarmId] is the one ringing.
+        fun dismiss(context: Context, alarmId: String? = null): Boolean {
+            val active = AlarmNativeStore.getActiveRingingAlarm(context)
+            if (alarmId != null && active != null && active.alarmId != alarmId) return false
+            val id = alarmId ?: active?.alarmId
+            AlarmNativeStore.clearActiveRingingAlarm(context, id)
+            stop(context, id)
+            return true
+        }
+
+        fun cancelAlarmNotification(context: Context) {
+            val manager = context.applicationContext
+                .getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.cancel(NOTIFICATION_ID)
+        }
+
+        /// Posts the alarm notification directly, without the foreground
+        /// service. Used as a fallback when the platform refuses to start a
+        /// foreground service from the background (Android 12+ OEM
+        /// restrictions): the notification still carries the full-screen
+        /// intent, which launches the activity and lets the app take over.
+        fun postAlarmNotification(context: Context, record: NativeAlarmRecord) {
+            val app = context.applicationContext
+            ensureChannel(app)
+            val manager = app.getSystemService(Context.NOTIFICATION_SERVICE)
+                as NotificationManager
+            manager.notify(
+                NOTIFICATION_ID,
+                buildAlarmNotification(app, record),
+            )
+        }
+
+        fun ensureChannel(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val app = context.applicationContext
+            val manager = app.getSystemService(Context.NOTIFICATION_SERVICE)
+                as NotificationManager
+            if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Alarm Ringing",
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = "Active alarm notifications and full-screen wake alerts."
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                setBypassDnd(true)
+                // MediaPlayer outputs directly onto STREAM_ALARM so notification sound stays silent.
+                setSound(null, null)
+                enableVibration(false)
+            }
+            manager.createNotificationChannel(channel)
+        }
+
+        fun buildAlarmNotification(context: Context, record: NativeAlarmRecord): Notification {
+            val app = context.applicationContext
+            val fullScreenIntent = AlarmSchedulerNative.buildShowIntent(app, record)
+            val isScan = record.challengeType == "scan"
+            val title = record.label.ifEmpty { "SnapWake Alarm" }
+            val text = if (isScan) {
+                val target = record.targetObjectName?.takeIf { it.isNotEmpty() } ?: "registered object"
+                "Scan $target to dismiss alarm"
+            } else {
+                "Alarm ringing"
+            }
+
+            // Ongoing + no actions: the alarm can only be silenced from inside
+            // the app (challenge solve or in-app dismiss), never from the shade.
+            return NotificationCompat.Builder(app, CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setContentIntent(fullScreenIntent)
+                .setFullScreenIntent(fullScreenIntent, true)
+                .build()
+        }
     }
 
     private var mediaPlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var activeRecord: NativeAlarmRecord? = null
+    private var vibrationActive = false
     private val fadeInHandler = Handler(Looper.getMainLooper())
     private var fadeInRunnable: Runnable? = null
+    private var volumeObserver: ContentObserver? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -102,19 +200,22 @@ class AlarmRingingService : Service() {
         return AlarmNativeStore.getActiveRingingAlarm(this)
     }
 
-    private fun startRinging(record: NativeAlarmRecord) {
+    private fun startRinging(requested: NativeAlarmRecord) {
+        // A challenge alarm that is already ringing is never displaced by a
+        // later alarm: ring whatever the store says is active.
+        val record = AlarmNativeStore.claimActiveRingingAlarm(this, requested)
         // Watchdog ticks re-enter here while the same alarm is already
         // ringing — re-post the notification (re-fires the full-screen
         // intent) without restarting audio/vibration.
         val alreadyRinging = activeRecord?.alarmId == record.alarmId
         activeRecord = record
-        AlarmNativeStore.setActiveRingingAlarm(this, record)
         AlarmSchedulerNative.scheduleRingingWatchdog(this, record.alarmId)
         AlarmVolumeGuard.engage(this)
-        ensureChannel()
+        registerVolumeObserver()
+        ensureChannel(this)
         acquireWakeLock()
 
-        val notification = buildAlarmNotification(record)
+        val notification = buildAlarmNotification(this, record)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -130,69 +231,31 @@ class AlarmRingingService : Service() {
             if (record.vibrate) {
                 startAlarmVibration()
             }
+        } else {
+            // Watchdog re-entry: audio/vibration may have silently died
+            // (player error, audio-focus loss, OEM killing playback). Verify
+            // and restart so the alarm can never go quiet while "ringing".
+            ensurePlaybackAlive(record)
         }
 
         AlarmEventBus.emit(record.toBridgeMap(isRinging = true, eventType = "ringing"))
     }
 
-    private fun ensureChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Alarm Ringing",
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = "Active alarm notifications and full-screen wake alerts."
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            setBypassDnd(true)
-            // MediaPlayer outputs directly onto STREAM_ALARM so notification sound stays silent.
-            setSound(null, null)
-            enableVibration(false)
+    /// Called on watchdog re-entry while the same alarm is already ringing:
+    /// restarts audio playback if the player died and restarts vibration if
+    /// it was cancelled, so "ringing" state always matches reality.
+    private fun ensurePlaybackAlive(record: NativeAlarmRecord) {
+        val playing = try {
+            mediaPlayer?.isPlaying == true
+        } catch (_: Exception) {
+            false
         }
-        manager.createNotificationChannel(channel)
-    }
-
-    private fun buildAlarmNotification(record: NativeAlarmRecord): Notification {
-        val fullScreenIntent = AlarmSchedulerNative.buildShowIntent(this, record)
-        val isScan = record.challengeType == "scan"
-        val title = record.label.ifEmpty { "SnapWake Alarm" }
-        val text = if (isScan) {
-            val target = record.targetObjectName?.takeIf { it.isNotEmpty() } ?: "registered object"
-            "Scan $target to dismiss alarm"
-        } else {
-            "Alarm ringing"
+        if (!playing) {
+            startLoopingAlarmAudio(record.soundId, record.soundPath, record.fadeIn)
         }
-
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setContentIntent(fullScreenIntent)
-            .setFullScreenIntent(fullScreenIntent, true)
-
-        if (!isScan) {
-            val stopIntent = Intent(this, AlarmRingingService::class.java).apply {
-                action = ACTION_STOP_RINGING
-                putExtra(AlarmSchedulerNative.EXTRA_ALARM_ID, record.alarmId)
-            }
-            val stopPendingIntent = PendingIntent.getService(
-                this,
-                AlarmSchedulerNative.requestCodeFor("stop_${record.alarmId}"),
-                stopIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            builder.addAction(0, "Dismiss", stopPendingIntent)
+        if (record.vibrate && !vibrationActive) {
+            startAlarmVibration()
         }
-
-        return builder.build()
     }
 
     private fun startLoopingAlarmAudio(
@@ -351,11 +414,42 @@ class AlarmRingingService : Service() {
                     vibrator.vibrate(pattern, 0)
                 }
             }
+            vibrationActive = true
+        } catch (_: Exception) {
+        }
+    }
+
+    /// Re-asserts max alarm volume the instant anything lowers it (volume
+    /// panel, quick settings, another app), instead of waiting for the next
+    /// watchdog tick. engage() only writes when the level is below max, so
+    /// our own write cannot loop.
+    private fun registerVolumeObserver() {
+        if (volumeObserver != null) return
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                if (activeRecord != null) {
+                    AlarmVolumeGuard.engage(this@AlarmRingingService)
+                }
+            }
+        }
+        try {
+            contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, observer)
+            volumeObserver = observer
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun unregisterVolumeObserver() {
+        val observer = volumeObserver ?: return
+        volumeObserver = null
+        try {
+            contentResolver.unregisterContentObserver(observer)
         } catch (_: Exception) {
         }
     }
 
     private fun stopAlarmVibration() {
+        vibrationActive = false
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
@@ -407,10 +501,12 @@ class AlarmRingingService : Service() {
     }
 
     private fun stopRinging(alarmId: String?, clearActiveStore: Boolean) {
+        unregisterVolumeObserver()
         stopAudioPlayer()
         AlarmVolumeGuard.release(this)
         stopAlarmVibration()
         releaseWakeLock()
+        cancelAlarmNotification(this)
         val id = alarmId ?: activeRecord?.alarmId
         if (id != null) {
             AlarmSchedulerNative.cancelRingingWatchdog(this, id)
@@ -442,6 +538,7 @@ class AlarmRingingService : Service() {
     override fun onDestroy() {
         val strayRecord = activeRecord
         activeRecord = null
+        unregisterVolumeObserver()
         stopAudioPlayer()
         AlarmVolumeGuard.release(this)
         stopAlarmVibration()

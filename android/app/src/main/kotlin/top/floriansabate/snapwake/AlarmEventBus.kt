@@ -6,14 +6,18 @@ import io.flutter.plugin.common.EventChannel
 
 /**
  * Bridges native broadcast/service events to Flutter's EventChannel stream on
- * the main thread, buffering the latest event if Dart has not subscribed yet.
+ * the main thread. Events emitted before Dart subscribes are queued (bounded)
+ * and replayed in order, so e.g. "notification_opened" can no longer overwrite
+ * "fired".
  */
 object AlarmEventBus : EventChannel.StreamHandler {
+    private const val MAX_PENDING_EVENTS = 16
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    @Volatile
+    // Only touched on the main thread.
     private var eventSink: EventChannel.EventSink? = null
-    private var pendingEvent: Map<String, Any?>? = null
+    private val pendingEvents = ArrayDeque<Map<String, Any?>>()
 
     fun emit(payload: Map<String, Any?>) {
         mainHandler.post {
@@ -21,17 +25,17 @@ object AlarmEventBus : EventChannel.StreamHandler {
             if (sink != null) {
                 sink.success(payload)
             } else {
-                pendingEvent = payload
+                if (pendingEvents.size >= MAX_PENDING_EVENTS) pendingEvents.removeFirst()
+                pendingEvents.addLast(payload)
             }
         }
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
         eventSink = events
-        val queued = pendingEvent
-        if (queued != null && events != null) {
-            pendingEvent = null
-            events.success(queued)
+        if (events == null) return
+        while (pendingEvents.isNotEmpty()) {
+            events.success(pendingEvents.removeFirst())
         }
     }
 

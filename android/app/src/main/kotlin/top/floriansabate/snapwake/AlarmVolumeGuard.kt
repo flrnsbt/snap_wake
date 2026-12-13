@@ -22,13 +22,13 @@ object AlarmVolumeGuard {
         val audio = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val stream = AudioManager.STREAM_ALARM
         val max = audio.getStreamMaxVolume(stream)
-        val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = AlarmStorage.prefs(app, PREFS_NAME)
 
         if (!prefs.getBoolean(KEY_ACTIVE, false)) {
             prefs.edit()
                 .putBoolean(KEY_ACTIVE, true)
                 .putInt(KEY_SAVED_VOLUME, audio.getStreamVolume(stream))
-                .apply()
+                .commit()
         }
 
         try {
@@ -41,11 +41,11 @@ object AlarmVolumeGuard {
 
     fun release(context: Context) {
         val app = context.applicationContext
-        val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = AlarmStorage.prefs(app, PREFS_NAME)
         if (!prefs.getBoolean(KEY_ACTIVE, false)) return
 
         val saved = prefs.getInt(KEY_SAVED_VOLUME, -1)
-        prefs.edit().clear().apply()
+        prefs.edit().clear().commit()
         if (saved < 0) return
 
         val audio = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager

@@ -75,7 +75,7 @@ data class NativeAlarmRecord(
             val repeatArray = json.optJSONArray("repeatDays")
             if (repeatArray != null) {
                 for (i in 0 until repeatArray.length()) {
-                    repeatDays.add(repeatArray.optInt(i))
+                    repeatArray.optInt(i).takeIf { it in 1..7 }?.let(repeatDays::add)
                 }
             }
 
@@ -88,8 +88,8 @@ data class NativeAlarmRecord(
             return NativeAlarmRecord(
                 alarmId = alarmId,
                 label = json.optString("label", ""),
-                hour = json.optInt("hour", 7),
-                minute = json.optInt("minute", 0),
+                hour = json.optInt("hour", 7).coerceIn(0, 23),
+                minute = json.optInt("minute", 0).coerceIn(0, 59),
                 repeatDays = repeatDays,
                 challengeType = optNullableString("challengeType"),
                 targetObjectId = optNullableString("targetObjectId"),
@@ -110,13 +110,16 @@ data class NativeAlarmRecord(
             if (alarmId.isEmpty()) return null
 
             val rawDays = args["repeatDays"] as? List<*>
-            val repeatDays = rawDays?.mapNotNull { (it as? Number)?.toInt() } ?: emptyList()
+            val repeatDays = rawDays
+                ?.mapNotNull { (it as? Number)?.toInt()?.takeIf { d -> d in 1..7 } }
+                ?.distinct()
+                ?: emptyList()
 
             return NativeAlarmRecord(
                 alarmId = alarmId,
                 label = args["label"] as? String ?: "",
-                hour = (args["hour"] as? Number)?.toInt() ?: 7,
-                minute = (args["minute"] as? Number)?.toInt() ?: 0,
+                hour = ((args["hour"] as? Number)?.toInt() ?: 7).coerceIn(0, 23),
+                minute = ((args["minute"] as? Number)?.toInt() ?: 0).coerceIn(0, 59),
                 repeatDays = repeatDays,
                 challengeType = args["challengeType"] as? String,
                 targetObjectId = args["targetObjectId"] as? String,
@@ -139,14 +142,13 @@ object AlarmNativeStore {
     private const val KEY_SCHEDULED = "scheduled_alarms"
     private const val KEY_ACTIVE_RINGING = "active_ringing_alarm"
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = AlarmStorage.prefs(context, PREFS_NAME)
 
     @Synchronized
     fun saveScheduledAlarm(context: Context, record: NativeAlarmRecord) {
         val map = loadScheduledRoot(context)
         map.put(record.alarmId, record.toJson())
-        prefs(context).edit().putString(KEY_SCHEDULED, map.toString()).apply()
+        prefs(context).edit().putString(KEY_SCHEDULED, map.toString()).commit()
     }
 
     @Synchronized
@@ -173,12 +175,29 @@ object AlarmNativeStore {
     fun removeScheduledAlarm(context: Context, alarmId: String) {
         val map = loadScheduledRoot(context)
         map.remove(alarmId)
-        prefs(context).edit().putString(KEY_SCHEDULED, map.toString()).apply()
+        prefs(context).edit().putString(KEY_SCHEDULED, map.toString()).commit()
     }
 
     @Synchronized
     fun setActiveRingingAlarm(context: Context, record: NativeAlarmRecord) {
-        prefs(context).edit().putString(KEY_ACTIVE_RINGING, record.toJson().toString()).apply()
+        prefs(context).edit().putString(KEY_ACTIVE_RINGING, record.toJson().toString()).commit()
+    }
+
+    /// Registers [record] as the ringing alarm unless a *different* alarm that
+    /// requires a challenge is already ringing: a later alarm (especially one
+    /// without a challenge) must never displace it. Returns the record that is
+    /// actually active, which callers must then ring.
+    @Synchronized
+    fun claimActiveRingingAlarm(context: Context, record: NativeAlarmRecord): NativeAlarmRecord {
+        val current = getActiveRingingAlarm(context)
+        if (current != null &&
+            current.alarmId != record.alarmId &&
+            current.challengeType != null
+        ) {
+            return current
+        }
+        setActiveRingingAlarm(context, record)
+        return record
     }
 
     @Synchronized
@@ -197,12 +216,12 @@ object AlarmNativeStore {
             val current = getActiveRingingAlarm(context)
             if (current != null && current.alarmId != alarmId) return
         }
-        prefs(context).edit().remove(KEY_ACTIVE_RINGING).apply()
+        prefs(context).edit().remove(KEY_ACTIVE_RINGING).commit()
     }
 
     fun shouldBlockBackDismiss(context: Context): Boolean {
         val active = getActiveRingingAlarm(context) ?: return false
-        return active.challengeType == "scan"
+        return active.challengeType != null
     }
 
     // True while an alarm that requires a challenge (scan or math) is
