@@ -49,7 +49,7 @@ class ShadAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     final effectiveLeading =
         leading ??
-        (automaticallyImplyLeading && context.canPop()
+        (automaticallyImplyLeading && Navigator.canPop(context)
             ? ShadIconButton.ghost(
                 icon: const Icon(LucideIcons.arrowLeft),
                 foregroundColor: foreground,
