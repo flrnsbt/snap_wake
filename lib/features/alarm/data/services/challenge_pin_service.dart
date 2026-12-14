@@ -14,6 +14,7 @@ class ChallengePinService {
   static const int maxPinLength = 8;
 
   final FlutterSecureStorage _storage;
+  bool _updating = false;
 
   /// Whether the PIN is made of digits only and within the allowed length.
   static bool isValidPin(String pin) {
@@ -25,15 +26,25 @@ class ChallengePinService {
     return pin != null && pin.isNotEmpty;
   }
 
-  /// Stores [pin] after validating its format. Returns false when invalid.
-  Future<bool> setPin(String pin) async {
-    if (!isValidPin(pin)) return false;
-    await _storage.write(key: _pinKey, value: pin);
-    return true;
+  /// Stores [pin] after verifying [currentPin] if a PIN already exists.
+  Future<bool> setPin(String pin, {String? currentPin}) async {
+    if (!isValidPin(pin) || _updating) return false;
+    _updating = true;
+    try {
+      final stored = await _storage.read(key: _pinKey);
+      if (stored != null && stored.isNotEmpty && stored != currentPin) {
+        return false;
+      }
+      await _storage.write(key: _pinKey, value: pin);
+      return true;
+    } finally {
+      _updating = false;
+    }
   }
 
-  /// Removes the stored PIN.
-  Future<void> clearPin() async {
+  /// Discards an iOS Keychain entry left over from an uninstalled copy.
+  /// Call only before opening the preferences for a fresh installation.
+  Future<void> discardPinFromPreviousInstall() async {
     await _storage.delete(key: _pinKey);
   }
 

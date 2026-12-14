@@ -377,6 +377,7 @@ class _ChallengePinSection extends StatefulWidget {
 class _ChallengePinSectionState extends State<_ChallengePinSection> {
   bool _pinSet = false;
   bool _loaded = false;
+  bool _openingPinDialog = false;
 
   @override
   void initState() {
@@ -406,9 +407,14 @@ class _ChallengePinSectionState extends State<_ChallengePinSection> {
   }
 
   Future<void> _openPinDialog() async {
-    await showChallengePinSetupDialog(context);
-    if (!mounted) return;
-    await _refreshPinStatus();
+    if (_openingPinDialog) return;
+    _openingPinDialog = true;
+    try {
+      await showChallengePinSetupDialog(context);
+      if (mounted) await _refreshPinStatus();
+    } finally {
+      _openingPinDialog = false;
+    }
   }
 
   @override

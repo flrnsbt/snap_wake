@@ -28,10 +28,15 @@ import 'package:go_router/go_router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final challengePinService = ChallengePinService();
   late final StorageService storageService;
   await Future.wait([
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
-    StorageService.initialize().then((s) => storageService = s),
+    StorageService.initialize(
+      onFreshStorage: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+          ? challengePinService.discardPinFromPreviousInstall
+          : null,
+    ).then((s) => storageService = s),
   ]);
   final quickActionsService = QuickActionsService();
   final permissionService = PermissionService();
@@ -53,7 +58,6 @@ Future<void> main() async {
     scheduler: alarmBridge,
   );
   final registeredObjectRepository = RegisteredObjectRepository(storageService);
-  final challengePinService = ChallengePinService();
   final challengeAttemptStore = ChallengeAttemptStore(storageService);
   final localizationRepository = LocalizationRepository(storageService);
   final themeRepository = ThemeRepository(storageService);

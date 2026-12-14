@@ -18,11 +18,11 @@ import 'package:shadcn_ui/shadcn_ui.dart'
     show
         LucideIcons,
         ShadAlert,
+        ShadBorder,
         ShadButton,
+        ShadDecoration,
         ShadIconButton,
         ShadItem,
-        ShadItemActions,
-        ShadItemMedia,
         ShadSwitch,
         ShadSonner,
         ShadTheme,
@@ -37,7 +37,6 @@ class AlarmOverviewScreen extends StatelessWidget {
 
     return MaxWidth(
       child: ShadScaffold(
-        extendBodyBehindAppBar: true,
         appBar: ShadAppBar(
           automaticallyImplyLeading: false,
           actions: [
@@ -95,64 +94,23 @@ class _AlarmOverviewBody extends StatelessWidget {
       AlarmOverviewLoaded(:final alarms, :final error) =>
         alarms.isEmpty
             ? _AlarmEmptyState(localizations: localizations)
-            : ListView(
-                padding: EdgeInsets.only(
-                  top: MediaQuery.paddingOf(context).top,
-                  bottom: 16,
-                ),
-                children: [
-                  if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                      child: ShadAlert.destructive(
-                        icon: const Icon(LucideIcons.circleAlert),
-                        title: Text(
-                          _overviewErrorMessage(localizations, error),
-                        ),
-                      ),
-                    ),
-                  ListView.separated(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    itemCount: alarms.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final alarm = alarms[index];
-                      return _AlarmTile(
-                        alarm: alarm,
-                        onEdit: () =>
-                            context.push('/alarms/${alarm.uID}', extra: alarm),
-                        onToggle: (isEnabled) =>
-                            _toggleAlarm(context, alarm, isEnabled),
-                        onDelete: () => _deleteAlarm(context, alarm),
-                      );
-                    },
-                  ),
-                ],
-              ),
+            : _AlarmList(alarms: alarms, error: error),
       _ => const SizedBox.shrink(),
     };
   }
 }
 
-class _AlarmTile extends StatefulWidget {
-  const _AlarmTile({
-    required this.alarm,
-    required this.onEdit,
-    required this.onToggle,
-    required this.onDelete,
-  });
+class _AlarmList extends StatefulWidget {
+  const _AlarmList({required this.alarms, this.error});
 
-  final AlarmConfig alarm;
-  final VoidCallback onEdit;
-  final ValueChanged<bool> onToggle;
-  final Future<void> Function() onDelete;
+  final List<AlarmConfig> alarms;
+  final AlarmOverviewError? error;
 
   @override
-  State<_AlarmTile> createState() => _AlarmTileState();
+  State<_AlarmList> createState() => _AlarmListState();
 }
 
-class _AlarmTileState extends State<_AlarmTile> {
+class _AlarmListState extends State<_AlarmList> {
   Timer? _countdownTicker;
 
   @override
@@ -162,9 +120,9 @@ class _AlarmTileState extends State<_AlarmTile> {
   }
 
   @override
-  void didUpdateWidget(_AlarmTile oldWidget) {
+  void didUpdateWidget(_AlarmList oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.alarm != widget.alarm) _syncTicker();
+    if (oldWidget.alarms != widget.alarms) _syncTicker();
   }
 
   @override
@@ -173,17 +131,13 @@ class _AlarmTileState extends State<_AlarmTile> {
     super.dispose();
   }
 
-  /// Rebuilds once per second while the alarm is enabled so the countdown
-  /// stays live — seconds precision matters in the final minute.
   void _syncTicker() {
-    final shouldTick =
-        widget.alarm.isEnabled && nextAlarmOccurrence(widget.alarm) != null;
-    if (shouldTick && _countdownTicker == null) {
-      _countdownTicker = Timer.periodic(
+    if (widget.alarms.any((alarm) => alarm.isEnabled)) {
+      _countdownTicker ??= Timer.periodic(
         const Duration(seconds: 1),
         (_) => setState(() {}),
       );
-    } else if (!shouldTick) {
+    } else {
       _countdownTicker?.cancel();
       _countdownTicker = null;
     }
@@ -191,33 +145,219 @@ class _AlarmTileState extends State<_AlarmTile> {
 
   @override
   Widget build(BuildContext context) {
-    final alarm = widget.alarm;
-    final onEdit = widget.onEdit;
-    final onToggle = widget.onToggle;
-    final onDelete = widget.onDelete;
     final theme = ShadTheme.of(context);
     final localizations = context.tr;
-    final label = alarm.label.trim();
-    final repeat = formatAlarmRepeat(context, alarm);
+    final now = DateTime.now();
+    final occurrences = <String, DateTime>{};
+    AlarmConfig? nextAlarm;
+    DateTime? nextOccurrence;
+    for (final alarm in widget.alarms) {
+      if (!alarm.isEnabled) continue;
+      final occurrence = nextAlarmOccurrence(alarm, now: now);
+      if (occurrence == null) continue;
+      occurrences[alarm.uID] = occurrence;
 
-    String? countdown;
-    if (alarm.isEnabled) {
-      final occurrence = nextAlarmOccurrence(alarm);
-      if (occurrence != null) {
-        final formatted = formatAlarmCountdown(
-          occurrence.difference(DateTime.now()),
-        );
-        if (formatted.isNotEmpty) {
-          countdown = localizations.alarmCountdownIn(formatted);
-        }
+      if (nextOccurrence == null || occurrence.isBefore(nextOccurrence)) {
+        nextAlarm = alarm;
+        nextOccurrence = occurrence;
       }
     }
 
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          sliver: SliverList.list(
+            children: [
+              if (widget.error case final error?) ...[
+                ShadAlert.destructive(
+                  icon: const Icon(LucideIcons.circleAlert),
+                  title: Text(_overviewErrorMessage(localizations, error)),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (nextAlarm != null && nextOccurrence != null) ...[
+                _NextAlarmCard(
+                  alarm: nextAlarm,
+                  occurrence: nextOccurrence,
+                  remaining: nextOccurrence.difference(now),
+                ),
+                const SizedBox(height: 24),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    localizations.allAlarmsTitle,
+                    style: theme.textTheme.h4,
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+            ],
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            72 + MediaQuery.paddingOf(context).bottom,
+          ),
+          sliver: SliverList.separated(
+            itemCount: widget.alarms.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              final alarm = widget.alarms[index];
+              return _AlarmTile(
+                key: ValueKey(alarm.uID),
+                alarm: alarm,
+                remaining: occurrences[alarm.uID]?.difference(now),
+                onEdit: () =>
+                    context.push('/alarms/${alarm.uID}', extra: alarm),
+                onToggle: (isEnabled) =>
+                    _toggleAlarm(context, alarm, isEnabled),
+                onDelete: () => _deleteAlarm(context, alarm),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NextAlarmCard extends StatelessWidget {
+  const _NextAlarmCard({
+    required this.alarm,
+    required this.occurrence,
+    required this.remaining,
+  });
+
+  final AlarmConfig alarm;
+  final DateTime occurrence;
+  final Duration remaining;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final localizations = context.tr;
+    final materialLocalizations = MaterialLocalizations.of(context);
+    final time = materialLocalizations.formatTimeOfDay(
+      TimeOfDay.fromDateTime(occurrence),
+      alwaysUse24HourFormat: MediaQuery.of(context).alwaysUse24HourFormat,
+    );
+    final date = materialLocalizations.formatMediumDate(occurrence);
+    final label = alarm.label.trim();
+    const foreground = Color(0xFFFFFFFF);
+    const secondary = Color(0xFFE9E1FF);
+
+    return Container(
+      height: 144,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: BoxDecoration(
+        borderRadius: theme.radius + BorderRadius.circular(8),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF22183E), Color(0xFF5834A3)],
+        ),
+      ),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              children: [
+                const Icon(LucideIcons.alarmClock, color: secondary, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      localizations.nextAlarmTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.small.copyWith(color: secondary),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    color: const Color(0x26FFFFFF),
+                  ),
+                  child: Text(
+                    localizations.alarmCountdownIn(
+                      formatAlarmCountdown(remaining),
+                    ),
+                    style: theme.textTheme.small.copyWith(color: foreground),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              time,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.h1.copyWith(
+                color: foreground,
+                height: 1.15,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label.isEmpty ? date : '$date • $label',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.small.copyWith(color: secondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AlarmTile extends StatelessWidget {
+  const _AlarmTile({
+    super.key,
+    required this.alarm,
+    required this.remaining,
+    required this.onEdit,
+    required this.onToggle,
+    required this.onDelete,
+  });
+
+  static const double height = 100;
+  static const double borderWidth = 1;
+
+  final AlarmConfig alarm;
+  final Duration? remaining;
+  final VoidCallback onEdit;
+  final ValueChanged<bool> onToggle;
+  final Future<void> Function() onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final localizations = context.tr;
+    final colors = theme.colorScheme;
+    final label = alarm.label.trim();
     final description = [
-      if (label.isNotEmpty) label,
-      repeat,
-      ?countdown,
+      formatAlarmRepeat(context, alarm),
+      if (remaining case final duration?)
+        localizations.alarmCountdownIn(formatAlarmCountdown(duration)),
     ].join(' • ');
+    final timeColor = alarm.isEnabled
+        ? colors.foreground
+        : colors.mutedForeground;
 
     return Dismissible(
       key: ValueKey('alarm_${alarm.uID}'),
@@ -249,32 +389,81 @@ class _AlarmTileState extends State<_AlarmTile> {
         iconColor: theme.colorScheme.destructiveForeground,
         alignment: Alignment.centerRight,
       ),
-      child: ShadItem.outline(
-        onPressed: onEdit,
-        media: ShadItemMedia.icon(
-          child: Icon(
-            alarm.isEnabled
-                ? LucideIcons.alarmClock
-                : LucideIcons.alarmClockOff,
+      child: SizedBox(
+        height: height,
+        child: ShadItem.outline(
+          padding: EdgeInsets.zero,
+          decoration: ShadDecoration(
+            border: ShadBorder.all(width: borderWidth),
           ),
-        ),
-        title: Text(
-          formatAlarmTime(context, alarm),
-          style: theme.textTheme.h3.copyWith(
-            color: alarm.isEnabled
-                ? theme.colorScheme.foreground
-                : theme.colorScheme.muted,
-          ),
-        ),
-        description: Text(description),
-        actions: ShadItemActions(
-          children: [
-            ShadSwitch(value: alarm.isEnabled, onChanged: onToggle),
-            ShadIconButton.ghost(
-              icon: const Icon(LucideIcons.trash2),
-              onPressed: () => onDelete(),
+          onPressed: onEdit,
+          header: SizedBox(
+            height: height - 2 * borderWidth,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: colors.muted,
+                      borderRadius: theme.radius,
+                    ),
+                    child: Icon(
+                      alarm.isEnabled
+                          ? LucideIcons.alarmClock
+                          : LucideIcons.alarmClockOff,
+                      size: 18,
+                      color: timeColor,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.3,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            formatAlarmTime(context, alarm),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.h3.copyWith(
+                              color: timeColor,
+                            ),
+                          ),
+                          if (label.isNotEmpty)
+                            Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.small,
+                            ),
+                          Text(
+                            description,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.small.copyWith(
+                              color: colors.mutedForeground,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ShadSwitch(value: alarm.isEnabled, onChanged: onToggle),
+                  const SizedBox(width: 4),
+                  ShadIconButton.ghost(
+                    icon: const Icon(LucideIcons.trash2),
+                    onPressed: () => onDelete(),
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -327,7 +516,7 @@ class _AlarmEmptyState extends StatelessWidget {
             Icon(
               LucideIcons.alarmClock,
               size: 48,
-              color: theme.colorScheme.muted,
+              color: theme.colorScheme.primary,
             ),
             const SizedBox(height: 16),
             Text(

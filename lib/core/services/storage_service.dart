@@ -7,8 +7,13 @@ class StorageService {
 
   final Box<dynamic> _box;
 
-  static Future<StorageService> initialize() async {
+  static Future<StorageService> initialize({
+    Future<void> Function()? onFreshStorage,
+  }) async {
     await Hive.initFlutter();
+    if (onFreshStorage != null && !(await Hive.boxExists(_boxName))) {
+      await onFreshStorage();
+    }
     final box = await Hive.openBox<dynamic>(_boxName);
     return StorageService(box);
   }

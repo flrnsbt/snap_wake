@@ -1,11 +1,12 @@
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/utils/app_dialogs.dart';
 import 'package:ai_alarm/features/alarm/data/services/challenge_pin_service.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart'
-    show LucideIcons, ShadButton, ShadInput, ShadTheme;
+    show LucideIcons, ShadButton, ShadInput, ShadSonner, ShadTheme, ShadToast;
 
 /// Outcome of the PIN setup dialog.
 enum ChallengePinSetupResult { saved, skipped, cancelled }
@@ -31,12 +32,36 @@ Future<ChallengePinSetupResult> showChallengePinSetupDialog(
   BuildContext context, {
   bool allowSkip = false,
 }) async {
+  final service = context.read<ChallengePinService?>();
+  if (service == null) return ChallengePinSetupResult.cancelled;
+  final bool hasPin;
+  try {
+    hasPin = await service.hasPin();
+  } catch (_) {
+    if (context.mounted) {
+      ShadSonner.of(context)
+          .show(ShadToast(title: Text(context.tr.challengePinStorageError)));
+    }
+    return ChallengePinSetupResult.cancelled;
+  }
+  if (!context.mounted) return ChallengePinSetupResult.cancelled;
+  final l10n = context.tr;
+
   final result = await showAppAdaptiveDialog<Object>(
     context: context,
-    title: Text(context.tr.challengePinSetupTitle),
-    description: Text(context.tr.challengePinSetupDescription),
-    contentBuilder: (_) =>
-        _PinEntryContent(verifyMode: false, allowSkip: allowSkip),
+    title: Text(
+      hasPin ? l10n.challengePinChangeTitle : l10n.challengePinSetupTitle,
+    ),
+    description: Text(
+      hasPin
+          ? l10n.challengePinChangeDescription
+          : l10n.challengePinSetupDescription,
+    ),
+    contentBuilder: (_) => _PinEntryContent(
+      verifyMode: false,
+      requiresCurrentPin: hasPin,
+      allowSkip: allowSkip && !hasPin,
+    ),
   );
   return switch (result) {
     true => ChallengePinSetupResult.saved,
@@ -46,10 +71,15 @@ Future<ChallengePinSetupResult> showChallengePinSetupDialog(
 }
 
 class _PinEntryContent extends StatefulWidget {
-  const _PinEntryContent({required this.verifyMode, this.allowSkip = false});
+  const _PinEntryContent({
+    required this.verifyMode,
+    this.requiresCurrentPin = false,
+    this.allowSkip = false,
+  });
 
-  /// True asks for the existing PIN; false asks to create a new one.
+  /// True verifies the PIN to cancel a ringing alarm.
   final bool verifyMode;
+  final bool requiresCurrentPin;
   final bool allowSkip;
 
   @override
@@ -57,21 +87,15 @@ class _PinEntryContent extends StatefulWidget {
 }
 
 class _PinEntryContentState extends State<_PinEntryContent> {
+  final TextEditingController _currentController = TextEditingController();
   final TextEditingController _pinController = TextEditingController();
   final TextEditingController _confirmController = TextEditingController();
   final ValueNotifier<String?> _error = ValueNotifier(null);
   bool _busy = false;
 
-  ChallengePinService? get _pinService {
-    try {
-      return context.read<ChallengePinService>();
-    } catch (_) {
-      return null;
-    }
-  }
-
   @override
   void dispose() {
+    _currentController.dispose();
     _pinController.dispose();
     _confirmController.dispose();
     _error.dispose();
@@ -84,6 +108,9 @@ class _PinEntryContentState extends State<_PinEntryContent> {
     if (widget.verifyMode) {
       return pin.isEmpty ? l10n.challengePinRequired : null;
     }
+    if (widget.requiresCurrentPin && _currentController.text.isEmpty) {
+      return l10n.challengeCurrentPinRequired;
+    }
     if (!ChallengePinService.isValidPin(pin)) {
       return l10n.challengePinInvalid;
     }
@@ -94,7 +121,8 @@ class _PinEntryContentState extends State<_PinEntryContent> {
   }
 
   Future<void> _submit() async {
-    final service = _pinService;
+    if (_busy) return;
+    final service = context.read<ChallengePinService?>();
     if (service == null) return;
     final validationError = _validate();
     if (validationError != null) {
@@ -105,16 +133,24 @@ class _PinEntryContentState extends State<_PinEntryContent> {
     try {
       final success = widget.verifyMode
           ? await service.verifyPin(_pinController.text)
-          : await service.setPin(_pinController.text);
+          : await service.setPin(
+              _pinController.text,
+              currentPin: widget.requiresCurrentPin
+                  ? _currentController.text
+                  : null,
+            );
       if (!mounted) return;
       if (success) {
-        Navigator.of(context).pop(true);
+        if (ModalRoute.of(context)?.isCurrent ?? false) {
+          Navigator.of(context).pop(true);
+        }
       } else {
-        setState(() => _busy = false);
-        _error.value = widget.verifyMode
+        _error.value = widget.verifyMode || widget.requiresCurrentPin
             ? context.tr.challengePinIncorrect
-            : null;
+            : context.tr.challengePinChanged;
       }
+    } catch (_) {
+      if (mounted) _error.value = context.tr.challengePinStorageError;
     } finally {
       if (mounted && _busy) setState(() => _busy = false);
     }
@@ -132,25 +168,53 @@ class _PinEntryContentState extends State<_PinEntryContent> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
+          if (widget.requiresCurrentPin)
+            ShadInput(
+              controller: _currentController,
+              autofocus: true,
+              obscureText: true,
+              enabled: !_busy,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.next,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              placeholder: Text(l10n.challengeCurrentPinHint),
+              onChanged: (_) => _error.value = null,
+            ),
           ShadInput(
             controller: _pinController,
-            autofocus: true,
+            autofocus: !widget.requiresCurrentPin,
             obscureText: true,
+            enabled: !_busy,
             keyboardType: TextInputType.number,
+            textInputAction: widget.verifyMode
+                ? TextInputAction.done
+                : TextInputAction.next,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            placeholder: Text(l10n.challengePinHint),
+            placeholder: Text(
+              widget.requiresCurrentPin
+                  ? l10n.challengeNewPinHint
+                  : l10n.challengePinHint,
+            ),
             onChanged: (_) => _error.value = null,
-            onSubmitted: (_) => _submit(),
+            onSubmitted: widget.verifyMode ? (_) => _submit() : null,
           ),
           if (!widget.verifyMode)
             ShadInput(
               controller: _confirmController,
               obscureText: true,
+              enabled: !_busy,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               placeholder: Text(l10n.challengePinConfirmHint),
               onChanged: (_) => _error.value = null,
               onSubmitted: (_) => _submit(),
+            ),
+          if (widget.requiresCurrentPin)
+            Text(
+              kIsWeb
+                  ? l10n.challengePinForgottenWeb
+                  : l10n.challengePinForgotten,
+              style: theme.textTheme.muted,
             ),
           ValueListenableBuilder<String?>(
             valueListenable: _error,
