@@ -28,7 +28,7 @@ MODEL_URL := https://huggingface.co/onnx-community/dinov2-small-ONNX/resolve/08c
 MODEL_PATH := assets/models/dinov2_small_quantized.onnx
 MODEL_SHA256 := 7cfc69bd1874d20b9dbecdab057f21aeac7b90c2f560bd0fb66af86c78024f62
 
-.PHONY: build-web build-apk build-ios build-ios-ipa run-android fetch-model pub_get android-release-key android-fingerprints run-ios-release run-ios-debug package-android package-ios package-dist release deploy
+.PHONY: build-web build-apk build-ios build-ios-ipa run-android fetch-model pub_get ensure-ffmpeg android-release-key android-fingerprints run-ios-release run-ios-debug package-android package-ios package-dist release deploy
 
 
 help: ## Show this help
@@ -53,6 +53,35 @@ ensure-fvm:
 	[ -z "$$FVM" ] && [ -x "$(HOME)/.pub-cache/bin/fvm" ] && FVM="$(HOME)/.pub-cache/bin/fvm"; \
 	if [ -n "$$FVM" ]; then $$FVM install; else echo "fvm not found after install — is it on PATH?"; exit 1; fi
 
+ensure-ffmpeg: ## Install FFmpeg for the ringtone asset transformer if missing
+	@set -e; \
+	ffmpeg="$${FFMPEG_PATH-ffmpeg}"; \
+	if "$$ffmpeg" -version >/dev/null 2>&1; then \
+		echo "✓ FFmpeg detected."; \
+		exit 0; \
+	fi; \
+	if [ "$${FFMPEG_PATH+x}" = x ]; then \
+		echo "FFMPEG_PATH must point to a working FFmpeg executable." >&2; \
+		exit 1; \
+	fi; \
+	if command -v brew >/dev/null 2>&1; then \
+		brew install ffmpeg; \
+	elif command -v apt-get >/dev/null 2>&1; then \
+		set -- apt-get; \
+		if [ "$$(id -u)" -ne 0 ]; then \
+			set -- sudo "$${@}"; \
+		fi; \
+		"$$@" update; \
+		"$$@" install -y ffmpeg; \
+	else \
+		echo "Install FFmpeg and add it to PATH or set FFMPEG_PATH." >&2; \
+		exit 1; \
+	fi; \
+	if ! ffmpeg -version >/dev/null 2>&1; then \
+		echo "FFmpeg is unavailable on PATH after installation." >&2; \
+		exit 1; \
+	fi
+
 pub_get: ensure-fvm fetch-model ## flutter pub get
 	$(FLUTTER) pub get --enforce-lockfile
 
@@ -68,16 +97,16 @@ fetch-model: ## Download the DINOv2 ONNX model if missing
 	fi
 
 ANDROID_DEVICE_ID ?= emulator-5554
-run-android: pub_get ## Run on Android device/emulator
+run-android: ensure-ffmpeg pub_get ## Run on Android device/emulator
 	$(FLUTTER) run -d $(ANDROID_DEVICE_ID) $(DART_DEFINES)
 
 
 ANDROID_SPLIT_DEBUG_INFO_DIR=.build/android-debug-info/v$(APP_VERSION)-$(BUILD_NUM)
-build-apk: pub_get ## Build Android release APKs (split per ABI and universal)
+build-apk: ensure-ffmpeg pub_get ## Build Android release APKs (split per ABI and universal)
 	@mkdir -p $(ANDROID_SPLIT_DEBUG_INFO_DIR)
 	$(FLUTTER) build apk --release $(DART_DEFINES) --build-number=$(BUILD_NUM) --no-pub --obfuscate --split-debug-info=$(ANDROID_SPLIT_DEBUG_INFO_DIR) --split-per-abi --shrink
 
-build-ios: pub_get ## Build iOS (release)
+build-ios: ensure-ffmpeg pub_get ## Build iOS (release)
 	$(FLUTTER) build ios --release $(DART_DEFINES) --build-number=$(BUILD_NUM) --no-pub
 
 
@@ -87,7 +116,7 @@ ifeq ($(CF_PAGES),1)
 build-web: DART_DEFINES = $(foreach key,$(filter DART_DEFINE_%,$(.VARIABLES)),"--dart-define=$(key:DART_DEFINE_%=%)=$${$(key)}")
 endif
 
-build-web: pub_get ## Build web with WebAssembly (release)
+build-web: ensure-ffmpeg pub_get ## Build web with WebAssembly (release)
 	$(FLUTTER) build web $(WEB_BUILD_ARGS) $(DART_DEFINES)
 
 deploy-web:
@@ -162,14 +191,14 @@ android-fingerprints: ## Generate SHA-1 and SHA-256 fingerprints for Firebase Ap
 	echo "Saved to $$out (gitignored)."
 
 
-run-ios-release: pub_get
+run-ios-release: ensure-ffmpeg pub_get
 	@echo "📱 Running iOS app in Release mode..."
 	@$(FLUTTER) run -d $(IOS_DEVICE_ID) \
 		--release \
 		--no-pub \
 		$(DART_DEFINES)
 
-run-ios-debug: pub_get
+run-ios-debug: ensure-ffmpeg pub_get
 	@echo "📱 Running iOS app in Debug mode..."
 	@$(FLUTTER) run -d $(IOS_DEVICE_ID) \
 		--debug \
