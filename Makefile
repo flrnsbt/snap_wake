@@ -197,7 +197,7 @@ clean-package:
 package-dist: clean-package package-android package-ios ## Build Android and iOS release artifacts in dist/
 
 # Upload the packaged artifacts to the SnapWake GitHub release.
-release: package-dist ## Build and upload dist/ to GitHub release $(RELEASE_TAG)
+release:
 	@if [ -z "$$(ls -A $(DIST_DIR) 2>/dev/null)" ]; then \
 		echo "dist/ is empty — packaging produced no artifacts."; \
 		exit 1; \
@@ -212,6 +212,8 @@ release: package-dist ## Build and upload dist/ to GitHub release $(RELEASE_TAG)
 			--repo $(RELEASE_REPO) --clobber; \
 	fi
 	@echo "✓ Published $(DIST_DIR)/ to $(RELEASE_TAG)"
+
+deploy: package-dist release
 
 clean:
 	$(FLUTTER) clean
