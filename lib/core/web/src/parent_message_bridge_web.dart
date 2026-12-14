@@ -1,5 +1,4 @@
 import 'dart:js_interop';
-import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
@@ -15,26 +14,15 @@ void Function()? createParentMessageBridge({
 }) {
   void postToParent(Object message) {
     final jsMessage = message.jsify();
-    // window.parent covers the iframe case; opener covers window.open.
-    web.window.parentCrossOrigin?.postMessage(
-      jsMessage,
-      _allowedOrigin.toJS,
-    );
-    web.window.openerCrossOrigin?.postMessage(
-      jsMessage,
-      _allowedOrigin.toJS,
-    );
+    web.window.parent?.postMessage(jsMessage, _allowedOrigin.toJS);
   }
 
-  postToParent({
-    'type': _readyType,
-    'languageCode': ?languageCode,
-  });
+  postToParent({'type': _readyType, 'languageCode': ?languageCode});
 
-  final listener = ((web.Event event) {
-    final origin = event.getProperty<JSAny?>('origin'.toJS)?.dartify();
+  final listener = ((web.MessageEvent event) {
+    final origin = event.origin;
     if (origin != _allowedOrigin) return;
-    final data = event.getProperty<JSAny?>('data'.toJS)?.dartify();
+    final data = event.data.dartify();
     if (data is! Map || data['type'] != _setLocaleType) return;
     final code = data['languageCode'] ?? data['locale'];
     if (code is String && code.isNotEmpty) {
