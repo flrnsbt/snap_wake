@@ -386,11 +386,11 @@ class AlarmRingingService : Service() {
     }
 
     private fun flutterAssetKeyForSound(soundId: String?): String {
-        // Built-in ids follow `builtin_<file>` and map to `assets/ringtones/<file>.mp3`.
+        // Built-in ids follow `builtin_<file>` and map to `assets/ringtones/<file>.audio`.
         val fileName = if (soundId != null && soundId.startsWith("builtin_")) {
-            "${soundId.removePrefix("builtin_")}.mp3"
+            "${soundId.removePrefix("builtin_")}.audio"
         } else {
-            "miku_alarm.mp3"
+            "miku_alarm.audio"
         }
         return "flutter_assets/assets/ringtones/$fileName"
     }
