@@ -33,7 +33,7 @@ GoRouter generateRouterConfig({
       final queryParams = state.uri.queryParameters;
       final langCode = queryParams['lang'];
       if(langCode!= null && langCode.isNotEmpty){
-        context.read<LocalizationCubit>().setLocale(Locale(langCode));
+        context.read<LocalizationCubit>().setLocale(Locale(langCode.toLowerCase()));
       }
       return null;
     },
