@@ -10,10 +10,12 @@ import 'package:ai_alarm/core/theme/theme_repository.dart';
 import 'package:ai_alarm/features/alarm/data/datasources/alarm_local_data_source.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/alarm_preferences_repository.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/alarm_repository.dart';
+import 'package:ai_alarm/features/alarm/data/repositories/challenge_attempt_store.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repository.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_platform_bridge.dart';
+import 'package:ai_alarm/features/alarm/data/services/challenge_pin_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/permissions_monitor.dart';
 import 'package:ai_alarm/features/ringtone/data/datasources/ringtone_local_data_source.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/ringtone_repository.dart';
@@ -51,6 +53,8 @@ Future<void> main() async {
     scheduler: alarmBridge,
   );
   final registeredObjectRepository = RegisteredObjectRepository(storageService);
+  final challengePinService = ChallengePinService();
+  final challengeAttemptStore = ChallengeAttemptStore(storageService);
   final localizationRepository = LocalizationRepository(storageService);
   final themeRepository = ThemeRepository(storageService);
   late final GoRouter routerConfig;
@@ -89,6 +93,8 @@ Future<void> main() async {
       themeRepository: themeRepository,
       alarmRepository: alarmRepository,
       registeredObjectRepository: registeredObjectRepository,
+      challengePinService: challengePinService,
+      challengeAttemptStore: challengeAttemptStore,
       alarmPreferencesRepository: alarmPreferencesRepository,
       ringtoneRepository: ringtoneRepository,
       vibrationRepository: vibrationRepository,

@@ -7,6 +7,7 @@ import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
+import 'package:ai_alarm/features/alarm/data/repositories/challenge_attempt_store.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_vibration_service.dart';
@@ -60,6 +61,15 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
   bool _autoOpenedChallenge = false;
 
   List<AlarmChallenge> get _challenges => _alarm?.challenges ?? const [];
+
+  /// Optional so tests and embedders without the provider still work.
+  ChallengeAttemptStore? get _attemptStore {
+    try {
+      return context.read<ChallengeAttemptStore>();
+    } catch (_) {
+      return null;
+    }
+  }
 
   AlarmChallenge? get _currentChallenge =>
       _completedChallengeCount < _challenges.length
@@ -131,6 +141,10 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
       final verified = await _runChallenge(challenge);
       if (!mounted) return;
       if (verified == true) {
+        // A solved challenge breaks the consecutive-failure streak.
+        unawaited(
+          _attemptStore?.resetFailures(widget.alarmId) ?? Future.value(),
+        );
         setState(() => _completedChallengeCount += 1);
       } else {
         // User popped the challenge screen without completing it; keep ringing.
@@ -152,13 +166,22 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
             builder: (_) => scan_challenge.ScanVerificationScreen(
               challenge: challenge,
               blockDismiss: true,
+              onCancel: _cancelAlarm,
+              alarmId: widget.alarmId,
+              attemptStore: _attemptStore,
             ),
           ),
         ),
       ),
       AlarmMathChallenge() => Navigator.of(context).push<bool>(
         appPageRoute<bool>(
-          (_) => MathChallengeScreen(challenge: challenge, blockDismiss: true),
+          (_) => MathChallengeScreen(
+            challenge: challenge,
+            blockDismiss: true,
+            onCancel: _cancelAlarm,
+            alarmId: widget.alarmId,
+            attemptStore: _attemptStore,
+          ),
         ),
       ),
       _ => Future.value(true),
@@ -167,8 +190,27 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
 
   Future<void> _dismissAlarm() async {
     if (_completing || _hasPendingChallenge) return;
+    await _stopAlarmAndLeave();
+  }
+
+  /// Emergency exit used by challenge screens after the user verifies their
+  /// safety PIN: stops the alarm even though challenges remain pending.
+  Future<void> _cancelAlarm() async {
+    if (_completing) return;
+    await _stopAlarmAndLeave();
+  }
+
+  Future<void> _stopAlarmAndLeave() async {
     setState(() => _completing = true);
     await _vibrationService.stopRinging();
+    // Only reached after every challenge was solved — clear the struggle
+    // counters so the next ring starts fresh. PIN-cancelled alarms keep
+    // their persisted progress.
+    unawaited(
+      _hasPendingChallenge
+          ? Future.value()
+          : _attemptStore?.resetAlarm(widget.alarmId) ?? Future.value(),
+    );
     await widget.coordinator.completeAlarm(widget.alarmId);
     if (!mounted) return;
     try {

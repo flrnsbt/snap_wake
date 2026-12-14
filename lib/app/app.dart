@@ -5,10 +5,12 @@ import 'package:ai_alarm/core/theme/app_theme.dart';
 import 'package:ai_alarm/core/theme/theme_cubit.dart';
 import 'package:ai_alarm/core/theme/theme_repository.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/alarm_preferences_repository.dart';
+import 'package:ai_alarm/features/alarm/data/repositories/challenge_attempt_store.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repository.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_platform_bridge.dart';
+import 'package:ai_alarm/features/alarm/data/services/challenge_pin_service.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
@@ -31,6 +33,8 @@ class SnapWake extends StatelessWidget {
     required this.themeRepository,
     required this.alarmRepository,
     required this.registeredObjectRepository,
+    required this.challengePinService,
+    required this.challengeAttemptStore,
     required this.alarmPreferencesRepository,
     required this.ringtoneRepository,
     required this.vibrationRepository,
@@ -45,6 +49,8 @@ class SnapWake extends StatelessWidget {
   final ThemeRepository themeRepository;
   final AlarmRepository alarmRepository;
   final RegisteredObjectRepository registeredObjectRepository;
+  final ChallengePinService challengePinService;
+  final ChallengeAttemptStore challengeAttemptStore;
   final AlarmPreferencesRepository alarmPreferencesRepository;
   final RingtoneRepository ringtoneRepository;
   final VibrationRepository vibrationRepository;
@@ -60,6 +66,12 @@ class SnapWake extends StatelessWidget {
         RepositoryProvider<AlarmRepository>.value(value: alarmRepository),
         RepositoryProvider<RegisteredObjectRepository>.value(
           value: registeredObjectRepository,
+        ),
+        RepositoryProvider<ChallengePinService>.value(
+          value: challengePinService,
+        ),
+        RepositoryProvider<ChallengeAttemptStore>.value(
+          value: challengeAttemptStore,
         ),
         RepositoryProvider<AlarmPreferencesRepository>.value(
           value: alarmPreferencesRepository,

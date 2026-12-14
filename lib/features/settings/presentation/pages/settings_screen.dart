@@ -6,9 +6,11 @@ import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/core/widgets/shad_app_bar.dart';
 import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/alarm_preferences_repository.dart';
+import 'package:ai_alarm/features/alarm/data/services/challenge_pin_service.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_dialogs.dart';
+import 'package:ai_alarm/features/alarm/presentation/utils/challenge_pin_dialog.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
 import 'package:ai_alarm/features/ringtone/presentation/bloc/ringtone_bloc.dart';
 import 'package:ai_alarm/features/ringtone/presentation/bloc/vibration_cubit.dart';
@@ -56,6 +58,7 @@ class SettingsScreen extends StatelessWidget {
                       _AppearanceSection(),
                       _LanguageSection(),
                       _SoundAndVibrationSection(),
+                      _ChallengePinSection(),
                       _SupportSection(),
                       _DangerSection(),
                     ],
@@ -353,6 +356,101 @@ class _SoundAndVibrationSectionState extends State<_SoundAndVibrationSection> {
                 actions: ShadSwitch(
                   value: _fadeInEnabled,
                   onChanged: _setFadeInEnabled,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Safety PIN used to cancel an alarm challenge the user cannot complete.
+class _ChallengePinSection extends StatefulWidget {
+  const _ChallengePinSection();
+
+  @override
+  State<_ChallengePinSection> createState() => _ChallengePinSectionState();
+}
+
+class _ChallengePinSectionState extends State<_ChallengePinSection> {
+  bool _pinSet = false;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshPinStatus();
+  }
+
+  Future<void> _refreshPinStatus() async {
+    ChallengePinService? service;
+    try {
+      service = context.read<ChallengePinService>();
+    } catch (_) {}
+    var hasPin = false;
+    try {
+      hasPin = service != null && await service.hasPin();
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _pinSet = hasPin;
+        _loaded = true;
+      });
+    }
+  }
+
+  Future<void> _openPinDialog() async {
+    await showChallengePinSetupDialog(context);
+    if (!mounted) return;
+    await _refreshPinStatus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = context.tr;
+    final theme = ShadTheme.of(context);
+
+    return ShadCard(
+      title: Text(
+        localizations.settingsChallenges,
+        style: theme.textTheme.large,
+      ),
+      description: Text(localizations.settingsChallengesDescription),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: theme.colorScheme.border),
+            borderRadius: theme.radius,
+          ),
+          child: ShadItemGroup(
+            children: [
+              ShadItem(
+                link: true,
+                onPressed: _openPinDialog,
+                media: const ShadItemMedia.icon(child: Icon(LucideIcons.lock)),
+                title: Text(localizations.settingsChallengePin),
+                description: Text(localizations.settingsChallengePinPurpose),
+                actions: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    if (_loaded)
+                      ShadBadge.secondary(
+                        child: Text(
+                          _pinSet
+                              ? localizations.settingsChallengePinStatusSet
+                              : localizations.settingsChallengePinStatusNotSet,
+                        ),
+                      ),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: 16,
+                      color: theme.colorScheme.mutedForeground,
+                    ),
+                  ],
                 ),
               ),
             ],

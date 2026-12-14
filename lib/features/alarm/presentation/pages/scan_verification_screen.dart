@@ -11,6 +11,8 @@ import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/core/widgets/shad_app_bar.dart';
 import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
+import 'package:ai_alarm/features/alarm/data/repositories/challenge_attempt_store.dart';
+import 'package:ai_alarm/features/alarm/presentation/utils/challenge_pin_dialog.dart';
 import 'package:ai_alarm/features/alarm/presentation/widgets/scan_overlay_frame.dart';
 import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
 import 'package:ai_alarm/features/camera/presentation/widgets/camera_preview_frame.dart';
@@ -41,6 +43,9 @@ class ScanVerificationScreen extends StatefulWidget {
     this.requiredConsecutiveMatches = 2,
     this.now,
     this.blockDismiss = false,
+    this.onCancel,
+    this.alarmId,
+    this.attemptStore,
   });
 
   static const Duration _frameThrottle = Duration(milliseconds: 300);
@@ -59,6 +64,16 @@ class ScanVerificationScreen extends StatefulWidget {
   /// gesture are blocked until the object verifies or the camera fails —
   /// the user must not be able to abandon an active alarm challenge.
   final bool blockDismiss;
+
+  /// Called after the user verifies their safety PIN to cancel the alarm.
+  /// When null, the emergency cancel button is hidden (e.g. test mode).
+  final Future<void> Function()? onCancel;
+
+  /// Alarm this challenge belongs to; together with [attemptStore] it gates
+  /// the cancel button behind accumulated scan screen time. Both are null in
+  /// test mode.
+  final String? alarmId;
+  final ChallengeAttemptStore? attemptStore;
 
   @override
   State<ScanVerificationScreen> createState() => _ScanVerificationScreenState();
@@ -80,12 +95,19 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
   bool _isFrameBusy = false;
   bool _isDarkFrame = false;
   bool _verified = false;
+  bool _cancelled = false;
   double _similarity = 0.0;
   int _consecutiveMatches = 0;
   String? _error;
   DateTime _lastFrameAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _pollTimer;
   Timer? _popTimer;
+  Timer? _meterTimer;
+  int _scanSeconds = 0;
+
+  bool get _showCancelButton =>
+      widget.onCancel != null &&
+      _scanSeconds >= ChallengeAttemptStore.scanCancelDelaySeconds;
 
   double get _matchProgress {
     const floor = 0.30;
@@ -108,13 +130,36 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
       } catch (_) {}
     }
 
+    final store = widget.attemptStore;
+    final alarmId = widget.alarmId;
+    _scanSeconds = store != null && alarmId != null
+        ? store.scanSeconds(alarmId)
+        : 0;
+    if (store != null && alarmId != null) {
+      _meterTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        _recordScanSecond();
+      });
+    }
+
     _initialize();
+  }
+
+  /// Accumulates one second of scan screen time per tick and persists the
+  /// running total so the cancel gate survives app restarts.
+  Future<void> _recordScanSecond() async {
+    final store = widget.attemptStore;
+    final alarmId = widget.alarmId;
+    if (store == null || alarmId == null || !mounted) return;
+    final total = await store.recordScanSecond(alarmId);
+    if (!mounted) return;
+    setState(() => _scanSeconds = total);
   }
 
   @override
   void dispose() {
     _pollTimer?.cancel();
     _popTimer?.cancel();
+    _meterTimer?.cancel();
     if (_ownsCamera) {
       _cameraService.dispose();
     } else {
@@ -357,6 +402,16 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
     }
   }
 
+  Future<void> _requestCancel() async {
+    final verified = await showChallengePinEntryDialog(context);
+    if (!verified || !mounted) return;
+    setState(() => _cancelled = true);
+    await _stopLiveVerification();
+    if (!mounted) return;
+    Navigator.of(context).pop(false);
+    await widget.onCancel?.call();
+  }
+
   void _handleMatchScore(double score, {required bool isDark}) {
     if (!mounted || _verified) return;
 
@@ -391,7 +446,8 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
       child: MaxWidth(
         maxWidth: 720,
         child: PopScope(
-          canPop: !widget.blockDismiss || _verified || _error != null,
+          canPop:
+              !widget.blockDismiss || _verified || _error != null || _cancelled,
           child: ShadScaffold(
             backgroundColor: canvasColor,
             appBar: ShadAppBar(
@@ -494,6 +550,13 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
               !_verified && (_consecutiveMatches > 0 || _matchProgress >= 0.65),
           matchProgress: _matchProgress,
         ),
+        if (_showCancelButton && !_verified)
+          TextButton.icon(
+            onPressed: _requestCancel,
+            icon: const Icon(LucideIcons.lifeBuoy, size: 16),
+            label: Text(l10n.challengeCancelAlarm),
+            style: TextButton.styleFrom(foregroundColor: Colors.white70),
+          ),
       ],
     );
   }

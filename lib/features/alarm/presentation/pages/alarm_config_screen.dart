@@ -9,12 +9,14 @@ import 'package:ai_alarm/core/widgets/deferred_widget.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repository.dart';
+import 'package:ai_alarm/features/alarm/data/services/challenge_pin_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/permissions_monitor.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_edit_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/math_challenge_screen.dart';
 import 'package:ai_alarm/features/alarm/presentation/utils/alarm_dialogs.dart';
+import 'package:ai_alarm/features/alarm/presentation/utils/challenge_pin_dialog.dart';
 import 'package:ai_alarm/features/alarm/scan_challenge_feature.dart'
     deferred as scan_challenge;
 import 'package:ai_alarm/features/ringtone/data/models/ringtone.dart';
@@ -980,6 +982,29 @@ class _AlarmChallengesField extends StatelessWidget {
     AlarmConfig alarm,
   ) async {
     final type = await _AlarmChallengesField._showChallengePicker(context);
+    if (type == null || !context.mounted) return;
+
+    // Challenges can trap the user in an alarm they cannot solve, so a safety
+    // PIN is required to unlock the emergency cancel button. Offer to create
+    // one on first use; an existing PIN is reused silently.
+    final pinService = _optionalPinService(context);
+    var needsPinSetup = false;
+    if (pinService != null) {
+      try {
+        needsPinSetup = !await pinService.hasPin();
+      } catch (_) {}
+    }
+    if (needsPinSetup) {
+      if (!context.mounted) return;
+      final pinResult = await showChallengePinSetupDialog(
+        context,
+        allowSkip: true,
+      );
+      if (pinResult == ChallengePinSetupResult.cancelled || !context.mounted) {
+        return;
+      }
+    }
+
     if (type == AlarmMathChallenge.typeValue) {
       if (!context.mounted) return;
       _updateChallenges(context, [
@@ -1064,6 +1089,14 @@ class _AlarmChallengesField extends StatelessWidget {
 
     if (selectedChallenge == null || !context.mounted) return;
     _updateChallenges(context, [...alarm.challenges, selectedChallenge]);
+  }
+
+  static ChallengePinService? _optionalPinService(BuildContext context) {
+    try {
+      return context.read<ChallengePinService>();
+    } catch (_) {
+      return null;
+    }
   }
 
   static RegisteredObjectRepository? _optionalRegisteredRepo(

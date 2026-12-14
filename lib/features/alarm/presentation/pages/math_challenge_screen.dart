@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/widgets/max_width.dart';
 import 'package:ai_alarm/core/widgets/shad_app_bar.dart';
 import 'package:ai_alarm/core/widgets/shad_scaffold.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
+import 'package:ai_alarm/features/alarm/data/repositories/challenge_attempt_store.dart';
 import 'package:ai_alarm/features/alarm/domain/math_problem.dart';
+import 'package:ai_alarm/features/alarm/presentation/utils/challenge_pin_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart'
     show LucideIcons, ShadButton, ShadCard, ShadTheme;
@@ -17,6 +21,9 @@ class MathChallengeScreen extends StatefulWidget {
     super.key,
     required this.challenge,
     this.blockDismiss = false,
+    this.onCancel,
+    this.alarmId,
+    this.attemptStore,
   });
 
   final AlarmMathChallenge challenge;
@@ -24,6 +31,16 @@ class MathChallengeScreen extends StatefulWidget {
   /// When true (alarm ringing flow), back navigation is blocked until the
   /// problem is solved — the user must not abandon an active alarm challenge.
   final bool blockDismiss;
+
+  /// Called after the user verifies their safety PIN to cancel the alarm.
+  /// When null, the emergency cancel button is hidden (e.g. test mode).
+  final Future<void> Function()? onCancel;
+
+  /// Alarm this challenge belongs to; together with [attemptStore] it gates
+  /// the cancel button behind consecutive wrong answers. Both are null in
+  /// test mode.
+  final String? alarmId;
+  final ChallengeAttemptStore? attemptStore;
 
   @override
   State<MathChallengeScreen> createState() => _MathChallengeScreenState();
@@ -33,6 +50,38 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
   late final MathProblemGenerator _generator = MathProblemGenerator();
   late MathProblem _problem = _generator.generate();
   bool _wrongAnswer = false;
+  bool _cancelled = false;
+  int _consecutiveFailures = 0;
+
+  bool get _showCancelButton =>
+      widget.onCancel != null &&
+      _consecutiveFailures >= ChallengeAttemptStore.requiredConsecutiveFailures;
+
+  @override
+  void initState() {
+    super.initState();
+    final store = widget.attemptStore;
+    final alarmId = widget.alarmId;
+    if (store != null && alarmId != null) {
+      _consecutiveFailures = store.consecutiveFailures(alarmId);
+    }
+  }
+
+  Future<void> _recordFailure() async {
+    final store = widget.attemptStore;
+    final alarmId = widget.alarmId;
+    if (store == null || alarmId == null) return;
+    final count = await store.recordMathFailure(alarmId);
+    if (mounted) setState(() => _consecutiveFailures = count);
+  }
+
+  Future<void> _requestCancel() async {
+    final verified = await showChallengePinEntryDialog(context);
+    if (!verified || !mounted) return;
+    setState(() => _cancelled = true);
+    Navigator.of(context).pop(false);
+    await widget.onCancel?.call();
+  }
 
   void _answer(int value) {
     if (value == _problem.answer) {
@@ -43,6 +92,7 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
       _problem = _generator.generate();
       _wrongAnswer = true;
     });
+    unawaited(_recordFailure());
   }
 
   @override
@@ -52,7 +102,7 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
 
     return MaxWidth(
       child: PopScope(
-        canPop: !widget.blockDismiss,
+        canPop: !widget.blockDismiss || _cancelled,
         child: ShadScaffold(
           appBar: ShadAppBar(title: localizations.challengeMathTitle),
           body: SafeArea(
@@ -112,6 +162,14 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
                           style: theme.textTheme.h3,
                         ),
                       ),
+                    ),
+                  ],
+                  if (_showCancelButton) ...[
+                    const SizedBox(height: 16),
+                    ShadButton.outline(
+                      onPressed: _requestCancel,
+                      leading: const Icon(LucideIcons.lifeBuoy, size: 16),
+                      child: Text(localizations.challengeCancelAlarm),
                     ),
                   ],
                   const Spacer(),
