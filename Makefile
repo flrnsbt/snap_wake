@@ -22,6 +22,12 @@ RELEASE_REPO = flrnsbt/snap_wake
 
 DART_DEFINES = --dart-define-from-file=.env
 
+# DINOv2-Small quantized ONNX used by scan challenges. Gitignored (24MB), so
+# fetch-model restores it on fresh clones. Pinned to a Hugging Face revision.
+MODEL_URL := https://huggingface.co/onnx-community/dinov2-small-ONNX/resolve/08c606e3123472a388efa59181b677d428f69bbd/onnx/model_quantized.onnx
+MODEL_PATH := assets/models/dinov2_small_quantized.onnx
+MODEL_SHA256 := 7cfc69bd1874d20b9dbecdab057f21aeac7b90c2f560bd0fb66af86c78024f62
+
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -45,8 +51,19 @@ ensure-fvm:
 	[ -z "$$FVM" ] && [ -x "$(HOME)/.pub-cache/bin/fvm" ] && FVM="$(HOME)/.pub-cache/bin/fvm"; \
 	if [ -n "$$FVM" ]; then $$FVM install; else echo "fvm not found after install — is it on PATH?"; exit 1; fi
 
-pub_get: ensure-fvm ## flutter pub get
+pub_get: ensure-fvm fetch-model ## flutter pub get
 	$(FLUTTER) pub get --enforce-lockfile
+
+fetch-model: ## Download the DINOv2 ONNX model if missing
+	@if [ -f "$(MODEL_PATH)" ]; then \
+		echo "✓ $(MODEL_PATH) already present."; \
+	else \
+		echo "Downloading $(MODEL_URL)"; \
+		mkdir -p assets/models; \
+		curl -fL --retry 3 -o "$(MODEL_PATH).tmp" "$(MODEL_URL)" && \
+		echo "$(MODEL_SHA256)  $(MODEL_PATH).tmp" | shasum -a 256 -c - && \
+		mv "$(MODEL_PATH).tmp" "$(MODEL_PATH)"; \
+	fi
 
 ANDROID_DEVICE_ID ?= emulator-5554
 run-android: pub_get ## Run on Android device/emulator
