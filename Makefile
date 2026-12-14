@@ -90,6 +90,9 @@ endif
 build-web: pub_get ## Build web with WebAssembly (release)
 	$(FLUTTER) build web $(WEB_BUILD_ARGS) $(DART_DEFINES)
 
+deploy-web:
+	npx wrangler pages deploy ./build/web --project-name=demo-snapwake --branch=main
+
 build-ios-ipa: build-ios
 	mkdir -p build/ios/Payload
 	cp -R build/ios/iphoneos/Runner.app build/ios/Payload/
