@@ -7,7 +7,7 @@ import 'package:ai_alarm/features/alarm/data/repositories/alarm_preferences_repo
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+    show TargetPlatform, debugPrint, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart'
     show EventChannel, MethodChannel, MissingPluginException;
 
@@ -301,7 +301,9 @@ class AlarmPlatformBridge implements AlarmScheduler {
       if (hasScanChallenge) {
         await permissions.requestCameraPermission();
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to ensure alarm permissions: $e');
+    }
   }
 
   @override

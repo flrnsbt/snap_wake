@@ -85,6 +85,27 @@ class ObjectEmbeddingService {
 
   static const _inputName = 'pixel_values';
 
+  /// Discount applied to exposure-normalized similarities — that pass only
+  /// exists to rescue dim frames, so it must not outscore the primary one.
+  static const double _normalizedPassFactor = 0.97;
+
+  /// Discount for the virtual lighting/tilt bank — synthetic variants can
+  /// boost a real match but never carry one on their own.
+  static const double _augmentedBankFactor = 0.96;
+
+  /// The spatial floor is relaxed slightly when rescoring against the
+  /// augmented bank.
+  static const double _augmentedSpatialFloorFactor = 0.94;
+
+  // Blend weights when CLS, center, and spatial signals are all available.
+  static const double _windowWeight = 0.25;
+  static const double _centerWeight = 0.40;
+  static const double _spatialWeight = 0.35;
+
+  // Weights when an angle has no spatial grid (CLS + center only).
+  static const double _windowOnlyWeight = 0.45;
+  static const double _centerOnlyWeight = 0.55;
+
   final OnnxRuntime _ort;
   final String modelAsset;
   final String outputName;
@@ -370,7 +391,9 @@ class ObjectEmbeddingService {
       if (live.normalizedWindow != null &&
           live.normalizedWindow!.length == refCls.length) {
         final normCls = cosineSimilarity(live.normalizedWindow!, refCls);
-        if (normCls * 0.97 > clsSim) clsSim = normCls * 0.97;
+        if (normCls * _normalizedPassFactor > clsSim) {
+          clsSim = normCls * _normalizedPassFactor;
+        }
       }
 
       var ctrSim = clsSim;
@@ -384,7 +407,9 @@ class ObjectEmbeddingService {
             live.normalizedCenter!,
             centerBank[i],
           );
-          if (normCtr * 0.97 > ctrSim) ctrSim = normCtr * 0.97;
+          if (normCtr * _normalizedPassFactor > ctrSim) {
+            ctrSim = normCtr * _normalizedPassFactor;
+          }
         }
       }
 
@@ -401,7 +426,9 @@ class ObjectEmbeddingService {
             live.normalizedSpatialGrid!,
             spatialBank[i],
           );
-          if (normGrid * 0.97 > gridSim) gridSim = normGrid * 0.97;
+          if (normGrid * _normalizedPassFactor > gridSim) {
+            gridSim = normGrid * _normalizedPassFactor;
+          }
         }
       }
 
@@ -411,9 +438,12 @@ class ObjectEmbeddingService {
       } else if (angleHasSpatial && gridSim < minSpatialFloor) {
         angleScore = math.min(clsSim, gridSim);
       } else if (angleHasSpatial) {
-        angleScore = 0.25 * clsSim + 0.40 * ctrSim + 0.35 * gridSim;
+        angleScore =
+            _windowWeight * clsSim +
+            _centerWeight * ctrSim +
+            _spatialWeight * gridSim;
       } else if (hasCenterBank) {
-        angleScore = 0.45 * clsSim + 0.55 * ctrSim;
+        angleScore = _windowOnlyWeight * clsSim + _centerOnlyWeight * ctrSim;
       } else {
         angleScore = clsSim;
       }
@@ -438,17 +468,23 @@ class ObjectEmbeddingService {
       final normAugCls = live.normalizedWindow != null
           ? maxSimilarityForEmbedding(live.normalizedWindow!, augmentedBank)
           : 0.0;
-      final effectiveAugCls = math.max(augCls, normAugCls * 0.97) * 0.96;
+      final effectiveAugCls =
+          math.max(augCls, normAugCls * _normalizedPassFactor) *
+          _augmentedBankFactor;
 
       if (windowBank.isEmpty) {
         bestScore = math.max(bestScore, effectiveAugCls);
         bestCls = math.max(bestCls, effectiveAugCls);
       } else if ((!hasCenterBank || bestCenter >= minCenterFloor) &&
-          (!hasSpatialBank || bestSpatial >= minSpatialFloor * 0.94)) {
+          (!hasSpatialBank ||
+              bestSpatial >= minSpatialFloor * _augmentedSpatialFloorFactor)) {
         final augBlended = hasSpatialBank
-            ? (0.25 * effectiveAugCls + 0.40 * bestCenter + 0.35 * bestSpatial)
+            ? (_windowWeight * effectiveAugCls +
+                  _centerWeight * bestCenter +
+                  _spatialWeight * bestSpatial)
             : (hasCenterBank
-                  ? (0.45 * effectiveAugCls + 0.55 * bestCenter)
+                  ? (_windowOnlyWeight * effectiveAugCls +
+                        _centerOnlyWeight * bestCenter)
                   : effectiveAugCls);
         if (augBlended > bestScore) {
           bestScore = augBlended;

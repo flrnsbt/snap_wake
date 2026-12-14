@@ -45,7 +45,10 @@ class DonateScreen extends StatelessWidget {
                             child: Text(localizations.donateSupportKofi),
                           ),
                           ShadButton.outline(
-                            leading: const Icon(LucideIcons.handCoins, size: 16),
+                            leading: const Icon(
+                              LucideIcons.handCoins,
+                              size: 16,
+                            ),
                             onPressed: () => _openLink(
                               context,
                               DonateLinks.githubSponsorsUrl,
@@ -67,13 +70,12 @@ class DonateScreen extends StatelessWidget {
 
   Future<void> _openLink(BuildContext context, String? url) async {
     final uri = url != null ? Uri.tryParse(url) : null;
-    final launched = uri != null &&
+    final launched =
+        uri != null &&
         await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched && context.mounted) {
       ShadSonner.of(context).show(
-        ShadToast.destructive(
-          title: Text(context.tr.donateOpenLinkFailed),
-        ),
+        ShadToast.destructive(title: Text(context.tr.donateOpenLinkFailed)),
       );
     }
   }

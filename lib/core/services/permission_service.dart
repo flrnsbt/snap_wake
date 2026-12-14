@@ -1,7 +1,7 @@
 import 'package:app_settings/app_settings.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+    show TargetPlatform, debugPrint, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart'
     show MethodChannel, MissingPluginException;
 import 'package:permission_handler/permission_handler.dart' as ph;
@@ -160,7 +160,9 @@ class PermissionService {
       try {
         final status = await _requestPermission(ph.Permission.notification);
         if (status.isGranted || status.isProvisional) return true;
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('iOS notification permission request failed: $e');
+      }
       return await _invokeBool('requestNotifications') ?? false;
     }
     if (!_isAndroid) return false;
@@ -168,7 +170,9 @@ class PermissionService {
     try {
       final status = await _requestPermission(ph.Permission.notification);
       if (status.isGranted || status.isProvisional) return true;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Notification permission request failed: $e');
+    }
 
     final nativeGranted = await _invokeBool('requestNotifications');
     return nativeGranted ?? false;
@@ -204,7 +208,9 @@ class PermissionService {
     try {
       final status = await _requestPermission(ph.Permission.scheduleExactAlarm);
       if (status.isGranted) return true;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Exact alarm permission request failed: $e');
+    }
 
     return openExactAlarmSettings();
   }
@@ -215,7 +221,9 @@ class PermissionService {
     try {
       await AppSettings.openAppSettings(type: AppSettingsType.alarm);
       return true;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to open alarm settings: $e');
+    }
     return await _invokeBool('openExactAlarmSettings') ?? false;
   }
 
@@ -271,7 +279,9 @@ class PermissionService {
         ph.Permission.ignoreBatteryOptimizations,
       );
       if (status.isGranted) return true;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Battery optimization request failed: $e');
+    }
 
     return await _invokeBool('requestIgnoreBatteryOptimizations') ?? false;
   }
@@ -300,7 +310,9 @@ class PermissionService {
       try {
         final status = await _requestPermission(ph.Permission.camera);
         if (status.isGranted) return true;
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('iOS camera permission request failed: $e');
+      }
       return await _invokeBool('requestCamera') ?? false;
     }
     if (!_isAndroid) return false;
@@ -319,10 +331,14 @@ class PermissionService {
     try {
       await AppSettings.openAppSettings();
       return true;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to open app settings: $e');
+    }
     try {
       if (await _openSystemAppSettings()) return true;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to open system app settings: $e');
+    }
     if (_isIOS || _isAndroid) {
       return await _invokeBool('openAppSettings') ?? false;
     }

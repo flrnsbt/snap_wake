@@ -217,7 +217,9 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
       context.read<AlarmOverviewBloc>().add(
         const AlarmOverviewRefreshRequested(),
       );
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to refresh alarm overview: $e');
+    }
     if (context.canPop()) {
       context.pop();
     } else {

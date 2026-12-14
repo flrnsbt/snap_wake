@@ -1,6 +1,6 @@
 import 'package:ai_alarm/features/ringtone/data/models/vibration_pattern.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+    show TargetPlatform, debugPrint, defaultTargetPlatform, kIsWeb;
 import 'package:vibration/vibration.dart';
 
 /// Drives looping alarm vibration while the ringing UI is in the foreground.
@@ -38,7 +38,9 @@ class AlarmVibrationService {
         repeat: 0,
       );
       _active = true;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to start alarm vibration: $e');
+    }
   }
 
   /// Stops the looping vibration started by [startRinging].
@@ -47,6 +49,8 @@ class AlarmVibrationService {
     _active = false;
     try {
       await Vibration.cancel();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to stop alarm vibration: $e');
+    }
   }
 }

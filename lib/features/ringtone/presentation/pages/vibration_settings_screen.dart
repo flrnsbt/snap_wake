@@ -182,7 +182,9 @@ class _VibrationSettingsScreenState extends State<VibrationSettingsScreen> {
       Vibration.vibrate(
         pattern: pattern.toVibrationPattern(),
         intensities: pattern.toVibrationIntensities(),
-      ).catchError((_) {}),
+      ).catchError((Object e) {
+        debugPrint('Vibration test failed: $e');
+      }),
     );
 
     final durationMs = pattern.totalDurationMs.clamp(300, 10000);

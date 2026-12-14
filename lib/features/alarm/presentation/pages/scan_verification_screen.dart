@@ -19,7 +19,7 @@ import 'package:ai_alarm/features/camera/presentation/widgets/camera_preview_fra
 import 'package:camera/camera.dart'
     show CameraImage, CameraLensDirection, ImageFormatGroup;
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, Uint8List, defaultTargetPlatform;
+    show TargetPlatform, Uint8List, debugPrint, defaultTargetPlatform;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart'
@@ -127,7 +127,9 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
     if (primaryB64.isNotEmpty) {
       try {
         _thumbnailBytes = base64Decode(primaryB64);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Failed to decode reference thumbnail: $e');
+      }
     }
 
     final store = widget.attemptStore;
@@ -184,7 +186,8 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
         _cameraReady = true;
         _error = null;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Camera init failed: $e');
       if (mounted) setState(() => _error = 'camera_init_failed');
       return;
     }
@@ -204,7 +207,8 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
       if (_embeddingReady) {
         await _startLiveVerification();
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Embedding init failed: $e');
       if (mounted) setState(() => _embeddingReady = false);
     }
   }
@@ -253,7 +257,9 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
         if (multi.spatialGrid.isNotEmpty) {
           spatials.add(multi.spatialGrid);
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Failed to embed reference image: $e');
+      }
     }
     return (windows, centers, spatials, const <List<double>>[]);
   }
@@ -265,7 +271,9 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
       try {
         await _cameraService.startImageStream(_onStreamFrame);
         return;
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Image stream unavailable, falling back to polling: $e');
+      }
     }
 
     if (_cameraService.isInitialized) {
@@ -282,7 +290,9 @@ class _ScanVerificationScreenState extends State<ScanVerificationScreen> {
     _pollTimer = null;
     try {
       await _cameraService.stopImageStream();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to stop image stream: $e');
+    }
   }
 
   DateTime _now() => widget.now?.call() ?? DateTime.now();

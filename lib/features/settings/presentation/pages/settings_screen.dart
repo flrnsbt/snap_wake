@@ -388,11 +388,15 @@ class _ChallengePinSectionState extends State<_ChallengePinSection> {
     ChallengePinService? service;
     try {
       service = context.read<ChallengePinService>();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('ChallengePinService not available: $e');
+    }
     var hasPin = false;
     try {
       hasPin = service != null && await service.hasPin();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to check challenge PIN status: $e');
+    }
     if (mounted) {
       setState(() {
         _pinSet = hasPin;
@@ -538,57 +542,29 @@ class ShadItem extends StatelessWidget {
     this.media,
     this.title,
     this.description,
-    this.child,
     this.actions,
     this.onPressed,
     this.link = false,
   });
 
-  /// {@template ShadItem.media}
-  /// The widget displayed at the start of the item, usually a
-  /// [ShadItemMedia].
-  ///
-  /// When a [description] is provided, the media is aligned to the top of
-  /// the content, otherwise it is vertically centered.
-  /// {@endtemplate}
+  /// Widget shown at the leading edge of the row.
   final Widget? media;
 
-  /// {@template ShadItem.title}
-  /// The title of the item, rendered inside a [ShadItemTitle].
-  /// {@endtemplate}
+  /// Main label of the row.
   final Widget? title;
 
-  /// {@template ShadItem.description}
-  /// The description of the item, rendered inside a [ShadItemDescription].
-  /// {@endtemplate}
+  /// Secondary text shown under [title] on wide screens, or beside it on
+  /// narrow ones.
   final Widget? description;
 
-  /// {@template ShadItem.child}
-  /// Additional content displayed below the [description].
-  /// {@endtemplate}
-  final Widget? child;
-
-  /// {@template ShadItem.actions}
-  /// The widget displayed at the end of the item, usually a
-  /// [ShadItemActions].
-  /// {@endtemplate}
+  /// Widget shown at the trailing edge of the row.
   final Widget? actions;
 
-  /// {@template ShadItem.onPressed}
-  /// Called when the item is tapped or activated with the keyboard.
-  ///
-  /// When null, the item is not interactive: it can't be focused and has no
-  /// hover style.
-  /// {@endtemplate}
+  /// Called when the row is tapped. When null the row is not interactive.
   final VoidCallback? onPressed;
 
-  /// {@template ShadItem.link}
-  /// Whether the item navigates somewhere, like a link on the web, defaults to
-  /// false.
-  ///
-  /// A link item is announced as a link instead of a button and is activated
-  /// with Enter only, not with Space.
-  /// {@endtemplate}
+  /// Whether the row acts as a link (affects semantics and keyboard
+  /// activation).
   final bool link;
 
   @override
@@ -611,7 +587,6 @@ class ShadItem extends StatelessWidget {
             (theme.primaryItemTheme.descriptionStyle ?? theme.textTheme.muted)
                 .copyWith(fontSize: 12),
         onPressed: onPressed,
-        // media: media,
         title: Row(
           spacing: 8,
           children: [

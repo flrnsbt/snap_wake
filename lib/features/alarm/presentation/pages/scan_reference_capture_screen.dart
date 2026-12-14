@@ -18,7 +18,7 @@ import 'package:ai_alarm/features/camera/data/services/camera_service.dart';
 import 'package:ai_alarm/features/camera/presentation/widgets/camera_preview_frame.dart';
 import 'package:camera/camera.dart' show CameraImage, ImageFormatGroup;
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, Uint8List, defaultTargetPlatform;
+    show TargetPlatform, Uint8List, debugPrint, defaultTargetPlatform;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -162,7 +162,8 @@ class _ScanReferenceCaptureScreenState
       await _cameraService.initialize();
       if (!mounted) return;
       setState(() => _cameraReady = true);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Camera init failed: $e');
       if (mounted) setState(() => _error = 'camera_init_failed');
       return;
     }
@@ -172,7 +173,9 @@ class _ScanReferenceCaptureScreenState
         .then((_) {
           if (mounted) setState(() => _embeddingReady = true);
         })
-        .catchError((_) {});
+        .catchError((Object e) {
+          debugPrint('Embedding model init failed: $e');
+        });
   }
 
   Future<void> _startAutoScan() async {
@@ -190,7 +193,9 @@ class _ScanReferenceCaptureScreenState
       try {
         await _cameraService.startImageStream(_onStreamFrame);
         return;
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Image stream unavailable, falling back to polling: $e');
+      }
     }
 
     if (_cameraService.isInitialized) {
@@ -208,7 +213,9 @@ class _ScanReferenceCaptureScreenState
     _pollTimer = null;
     try {
       await _cameraService.stopImageStream();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to stop image stream: $e');
+    }
     if (mounted) {
       setState(() => _isAutoCapturing = false);
     }
@@ -271,7 +278,9 @@ class _ScanReferenceCaptureScreenState
         multiEmb = await _embeddingService.extractSnapshotMultiCropEmbeddings(
           snapshot,
         );
-      } catch (_) {}
+      } catch (_) {
+        // Runs per frame — stay quiet and keep tracking on luma grids.
+      }
     }
 
     if (!mounted || !_isAutoCapturing || _inReview || _isAtMaxShots) return;
@@ -345,7 +354,9 @@ class _ScanReferenceCaptureScreenState
             windowCropFraction:
                 ObjectEmbeddingService.referenceWindowInSavedCrop,
           );
-        } catch (_) {}
+        } catch (_) {
+          // Runs per frame — stay quiet and keep tracking on luma grids.
+        }
       }
 
       if (!mounted || !_isAutoCapturing || _inReview || _isAtMaxShots) return;
@@ -378,7 +389,8 @@ class _ScanReferenceCaptureScreenState
         centerEmbedding: multiEmb?.center,
         spatialEmbedding: multiEmb?.spatialGrid,
       );
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Auto-capture frame failed: $e');
     } finally {
       _isFrameBusy = false;
     }
@@ -409,7 +421,9 @@ class _ScanReferenceCaptureScreenState
             windowCropFraction:
                 ObjectEmbeddingService.referenceWindowInSavedCrop,
           );
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('Embedding extraction failed for manual shot: $e');
+        }
       }
       await _recordShot(
         jpeg,
@@ -421,7 +435,8 @@ class _ScanReferenceCaptureScreenState
       if (mounted && !_inReview && !_isAtMaxShots && wasAuto) {
         await _startAutoScan();
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Manual capture failed: $e');
       if (mounted) {
         ShadSonner.of(context).show(
           ShadToast.destructive(title: Text(context.tr.scanCaptureFailed)),
@@ -522,7 +537,9 @@ class _ScanReferenceCaptureScreenState
       if (!_embeddingService.isInitialized) {
         try {
           await _embeddingService.initialize();
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('Embedding model init failed: $e');
+        }
       }
 
       final windowEmbeddings = <List<double>>[];
@@ -544,7 +561,9 @@ class _ScanReferenceCaptureScreenState
             win ??= multi.window;
             ctr ??= multi.center;
             spa ??= multi.spatialGrid;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('Failed to re-extract shot embedding: $e');
+          }
         }
         if (win != null) {
           windowEmbeddings.add(ObjectEmbeddingService.compactEmbedding(win));
@@ -589,7 +608,11 @@ class _ScanReferenceCaptureScreenState
             augmentedEmbeddings.add(
               ObjectEmbeddingService.compactEmbedding(emb),
             );
-          } catch (_) {}
+          } catch (e) {
+            debugPrint(
+              'Virtual augmentation failed for shot ${task.shotIndex}: $e',
+            );
+          }
         }
       }
 
@@ -661,20 +684,6 @@ class _ScanReferenceCaptureScreenState
       AngleGuidance.captured => l10n.scanMultiAngleHintMove,
     };
   }
-
-  // String _coverageLabel(AppLocalizations l10n) {
-  //   final count = _shots.length;
-  //   if (count < _effectiveMinShots) {
-  //     return l10n.scanAngleCoverageMin(count, _effectiveMinShots);
-  //   }
-  //   if (count >= _effectiveMaxShots) {
-  //     return l10n.scanAngleCoverageMax(count);
-  //   }
-  //   if (count >= (_effectiveMaxShots * 0.65).round()) {
-  //     return l10n.scanAngleCoverageGreat(count);
-  //   }
-  //   return l10n.scanAngleCoverageGood(count);
-  // }
 
   @override
   Widget build(BuildContext context) {

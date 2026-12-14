@@ -992,7 +992,9 @@ class _AlarmChallengesField extends StatelessWidget {
     if (pinService != null) {
       try {
         needsPinSetup = !await pinService.hasPin();
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Failed to check challenge PIN status: $e');
+      }
     }
     if (needsPinSetup) {
       if (!context.mounted) return;
@@ -1132,7 +1134,9 @@ class _AlarmChallengesField extends StatelessWidget {
           if (c is AlarmScanChallenge) collected.add(c);
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to load registered objects: $e');
+    }
     return RegisteredObjectRepository.deduplicateObjects(collected);
   }
 
@@ -1288,7 +1292,9 @@ class _RegisteredObjectTile extends StatelessWidget {
                 const ShadItemMedia.icon(child: Icon(LucideIcons.scanLine)),
           ),
         );
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Failed to decode object thumbnail: $e');
+      }
     }
 
     final title = object.name.isNotEmpty
@@ -1454,7 +1460,6 @@ class _ChallengeOptionTile extends StatelessWidget {
 
     return ShadItem.outline(
       onPressed: onTap,
-      // borderRadius: BorderRadius.circular(8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 12,
