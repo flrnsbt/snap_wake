@@ -296,6 +296,16 @@
   "scanAngleRight": "Turn slightly right",
   "scanAngleTop": "View from slightly above",
   "scanCaptureManual": "Capture",
+  "scanCaptureHintManual": "Tap Capture to add a photo of a new angle, or enable auto capture to take photos automatically when the angle changes.",
+  "scanAutoScanStop": "Stop auto capture",
+  "scanRetakeAngle": "Retaking angle {index} — frame the object and tap Capture.",
+  "@scanRetakeAngle": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "scanRetakeAll": "Scan again",
   "scanShotsCount": "{count, plural, =1{1 angle} other{{count} angles}}",
   "@scanShotsCount": {

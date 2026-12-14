@@ -105,6 +105,7 @@ class _ScanReferenceCaptureScreenState
 
   final TextEditingController _nameController = TextEditingController();
   final ScrollController _stripScrollController = ScrollController();
+  final ScrollController _reviewScrollController = ScrollController();
   final List<_CapturedAngleShot> _shots = [];
 
   bool _cameraReady = false;
@@ -116,6 +117,10 @@ class _ScanReferenceCaptureScreenState
   double _moveProgress = 0.0;
   AngleGuidance _guidance = AngleGuidance.holdSteady;
   int _selectedReviewIndex = 0;
+
+  /// Index of the shot being retaken, or null when capturing appends a new
+  /// angle. Set when the user taps retake on a thumbnail in review.
+  int? _pendingRetakeIndex;
   String? _error;
   DateTime _lastFrameAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _pollTimer;
@@ -146,6 +151,7 @@ class _ScanReferenceCaptureScreenState
     _pollTimer?.cancel();
     _nameController.dispose();
     _stripScrollController.dispose();
+    _reviewScrollController.dispose();
     if (_ownsCamera) {
       _cameraService.dispose();
     } else {
@@ -397,7 +403,14 @@ class _ScanReferenceCaptureScreenState
   }
 
   Future<void> _captureManualAngle() async {
-    if (!_cameraReady || _isAtMaxShots || _isFrameBusy) return;
+    final retakeIndex = _pendingRetakeIndex;
+    if (!_cameraReady || _isFrameBusy) return;
+    if (retakeIndex == null && _isAtMaxShots) return;
+    if (retakeIndex != null &&
+        (retakeIndex < 0 || retakeIndex >= _shots.length)) {
+      setState(() => _pendingRetakeIndex = null);
+      return;
+    }
     _isFrameBusy = true;
     try {
       final wasAuto = _isAutoCapturing;
@@ -411,7 +424,6 @@ class _ScanReferenceCaptureScreenState
         cropFraction: ObjectEmbeddingService.referenceSavedCropFraction,
       );
       final lumaGrid = imageBytesToLumaGrid(jpeg, gridSize: _tracker.gridSize);
-      _tracker.recordManualShot(lumaGrid, _now());
 
       MultiCropEmbeddings? multiEmb;
       if (_embeddingReady) {
@@ -425,6 +437,21 @@ class _ScanReferenceCaptureScreenState
           debugPrint('Embedding extraction failed for manual shot: $e');
         }
       }
+      if (!mounted) return;
+
+      if (retakeIndex != null) {
+        await _recordRetakeShot(
+          retakeIndex,
+          jpeg,
+          lumaGrid: lumaGrid,
+          windowEmbedding: multiEmb?.window,
+          centerEmbedding: multiEmb?.center,
+          spatialEmbedding: multiEmb?.spatialGrid,
+        );
+        return;
+      }
+
+      _tracker.recordManualShot(lumaGrid, _now());
       await _recordShot(
         jpeg,
         lumaGrid: lumaGrid,
@@ -447,6 +474,24 @@ class _ScanReferenceCaptureScreenState
     }
   }
 
+  _CapturedAngleShot _buildShot(
+    Uint8List jpegBytes, {
+    required Uint8List lumaGrid,
+    List<double>? windowEmbedding,
+    List<double>? centerEmbedding,
+    List<double>? spatialEmbedding,
+  }) {
+    return _CapturedAngleShot(
+      jpegBytes: jpegBytes,
+      base64Data: base64Encode(jpegBytes),
+      lumaGrid: lumaGrid,
+      windowEmbedding: windowEmbedding,
+      centerEmbedding: centerEmbedding,
+      spatialEmbedding: spatialEmbedding,
+      lensDirection: _cameraService.currentLensDirection?.name,
+    );
+  }
+
   Future<void> _recordShot(
     Uint8List jpegBytes, {
     required Uint8List lumaGrid,
@@ -457,30 +502,18 @@ class _ScanReferenceCaptureScreenState
     if (!mounted || _isAtMaxShots) return;
     HapticFeedback.lightImpact();
 
-    final shot = _CapturedAngleShot(
-      jpegBytes: jpegBytes,
-      base64Data: base64Encode(jpegBytes),
-      lumaGrid: lumaGrid,
-      windowEmbedding: windowEmbedding,
-      centerEmbedding: centerEmbedding,
-      spatialEmbedding: spatialEmbedding,
-      lensDirection: _cameraService.currentLensDirection?.name,
-    );
-
     setState(() {
-      _shots.add(shot);
+      _shots.add(
+        _buildShot(
+          jpegBytes,
+          lumaGrid: lumaGrid,
+          windowEmbedding: windowEmbedding,
+          centerEmbedding: centerEmbedding,
+          spatialEmbedding: spatialEmbedding,
+        ),
+      );
       _moveProgress = 0.0;
       _selectedReviewIndex = 0;
-    });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_stripScrollController.hasClients) {
-        _stripScrollController.animateTo(
-          _stripScrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-        );
-      }
     });
 
     if (_isAtMaxShots) {
@@ -488,19 +521,69 @@ class _ScanReferenceCaptureScreenState
     }
   }
 
+  /// Replaces the shot at [index] with a freshly captured photo and returns
+  /// to the review strip so the user sees the updated image.
+  Future<void> _recordRetakeShot(
+    int index,
+    Uint8List jpegBytes, {
+    required Uint8List lumaGrid,
+    List<double>? windowEmbedding,
+    List<double>? centerEmbedding,
+    List<double>? spatialEmbedding,
+  }) async {
+    if (!mounted || index < 0 || index >= _shots.length) return;
+    HapticFeedback.lightImpact();
+
+    setState(() {
+      _shots[index] = _buildShot(
+        jpegBytes,
+        lumaGrid: lumaGrid,
+        windowEmbedding: windowEmbedding,
+        centerEmbedding: centerEmbedding,
+        spatialEmbedding: spatialEmbedding,
+      );
+      _pendingRetakeIndex = null;
+      _selectedReviewIndex = index.clamp(0, _shots.length - 1);
+    });
+    _tracker.syncCapturedGrids([for (final s in _shots) s.lumaGrid]);
+    await _enterReview();
+  }
+
+  /// Sends the user back to the camera to retake the shot at [index]. The
+  /// next manual capture replaces that shot instead of appending a new one.
+  Future<void> _startRetake(int index) async {
+    if (index < 0 || index >= _shots.length || _isFinalizing) return;
+    await _stopAutoScan();
+    if (!mounted) return;
+    setState(() {
+      _pendingRetakeIndex = index;
+      _selectedReviewIndex = index;
+      _inReview = false;
+      _moveProgress = 0.0;
+    });
+  }
+
   Future<void> _enterReview() async {
     await _stopAutoScan();
     if (!mounted || _shots.isEmpty) return;
     setState(() {
       _inReview = true;
+      _pendingRetakeIndex = null;
       _selectedReviewIndex = _selectedReviewIndex.clamp(0, _shots.length - 1);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_reviewScrollController.hasClients) {
+        _reviewScrollController.jumpTo(0);
+      }
     });
   }
 
   Future<void> _resumeAddingAngles() async {
     if (_isAtMaxShots) return;
-    setState(() => _inReview = false);
-    await _startAutoScan();
+    setState(() {
+      _inReview = false;
+      _pendingRetakeIndex = null;
+    });
   }
 
   Future<void> _resetShots() async {
@@ -514,6 +597,7 @@ class _ScanReferenceCaptureScreenState
       _moveProgress = 0.0;
       _guidance = AngleGuidance.holdSteady;
       _selectedReviewIndex = 0;
+      _pendingRetakeIndex = null;
     });
   }
 
@@ -653,6 +737,11 @@ class _ScanReferenceCaptureScreenState
     if (!mounted) return;
     setState(() {
       _shots.removeAt(index);
+      if (_pendingRetakeIndex == index) {
+        _pendingRetakeIndex = null;
+      } else if (_pendingRetakeIndex != null && _pendingRetakeIndex! > index) {
+        _pendingRetakeIndex = _pendingRetakeIndex! - 1;
+      }
       _selectedReviewIndex = _shots.isEmpty
           ? 0
           : index.clamp(0, _shots.length - 1);
@@ -660,12 +749,19 @@ class _ScanReferenceCaptureScreenState
     _tracker.syncCapturedGrids([for (final s in _shots) s.lumaGrid]);
     if (!_hasMinShots && _cameraReady) {
       setState(() => _inReview = false);
-      await _startAutoScan();
     }
   }
 
   String _guidanceMessage(AppLocalizations l10n) {
-    if (!_isAutoCapturing) return l10n.scanMultiAngleHintStart;
+    final retakeIndex = _pendingRetakeIndex;
+    if (retakeIndex != null) {
+      return l10n.scanRetakeAngle(retakeIndex + 1);
+    }
+    if (!_isAutoCapturing) {
+      return _shots.isEmpty
+          ? l10n.scanMultiAngleHintStart
+          : l10n.scanCaptureHintManual;
+    }
     if (_hasMinShots &&
         _guidance != AngleGuidance.darkFrame &&
         _guidance != AngleGuidance.holdSteady) {
@@ -793,6 +889,7 @@ class _ScanReferenceCaptureScreenState
                 SizedBox(
                   height: 68,
                   child: ListView.separated(
+                    controller: _reviewScrollController,
                     scrollDirection: Axis.horizontal,
                     itemCount: _shots.length + (_isAtMaxShots ? 0 : 1),
                     separatorBuilder: (_, _) => const SizedBox(width: 8),
@@ -913,6 +1010,31 @@ class _ScanReferenceCaptureScreenState
                                       ),
                                     ),
                                   ),
+                                Positioned(
+                                  bottom: 4,
+                                  right: 4,
+                                  child: GestureDetector(
+                                    onTap: _isFinalizing
+                                        ? null
+                                        : () => _startRetake(i),
+                                    child: Container(
+                                      width: 19,
+                                      height: 19,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.72,
+                                        ),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        LucideIcons.refreshCcw,
+                                        size: 11,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -1067,37 +1189,50 @@ class _ScanReferenceCaptureScreenState
                 itemCount: _effectiveMaxShots,
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, i) {
-                  return SizedBox(
-                    width: 50,
-                    child: i < _shots.length
-                        ? ClipRRect(
-                            borderRadius: theme.radius,
-                            child: Image.memory(
-                              _shots[i].jpegBytes,
-                              key: ValueKey(
-                                'strip_${i}_${_shots[i].base64Data.hashCode}',
-                              ),
-                              fit: BoxFit.cover,
-                              gaplessPlayback: true,
-                            ),
-                          )
-                        : Container(
-                            decoration: BoxDecoration(
-                              borderRadius: theme.radius,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.16),
-                              ),
-                              color: Colors.white.withValues(alpha: 0.04),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '${i + 1}',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.45),
-                                fontSize: 12,
-                              ),
-                            ),
+                  if (i >= _shots.length) {
+                    return SizedBox(
+                      width: 50,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: theme.radius,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.16),
                           ),
+                          color: Colors.white.withValues(alpha: 0.04),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '${i + 1}',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.45),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+
+                  return GestureDetector(
+                    onTap: _isFinalizing
+                        ? null
+                        : () {
+                            setState(() => _selectedReviewIndex = i);
+                            _enterReview();
+                          },
+                    child: SizedBox(
+                      width: 50,
+                      child: ClipRRect(
+                        borderRadius: theme.radius,
+                        child: Image.memory(
+                          _shots[i].jpegBytes,
+                          key: ValueKey(
+                            'strip_${i}_${_shots[i].base64Data.hashCode}',
+                          ),
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                        ),
+                      ),
+                    ),
                   );
                 },
               ),
@@ -1128,60 +1263,58 @@ class _ScanReferenceCaptureScreenState
             style: const TextStyle(color: Colors.white70, fontSize: 13),
             textAlign: TextAlign.center,
           ),
-          if (!_isAutoCapturing)
-            Row(
-              spacing: 10,
-              children: [
-                Expanded(
-                  child: ShadButton(
-                    enabled: _cameraReady,
-                    onPressed: _startAutoScan,
-                    leading: const Icon(LucideIcons.scanEye, size: 16),
-                    child: Text(
-                      l10n.scanMultiAngleStart,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+          Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: ShadButton(
+                  size: ShadButtonSize.sm,
+                  enabled: _cameraReady && !_isFinalizing,
+                  onPressed: _captureManualAngle,
+                  leading: Icon(
+                    _pendingRetakeIndex != null
+                        ? LucideIcons.refreshCcw
+                        : LucideIcons.camera,
+                    size: 15,
+                  ),
+                  child: Text(
+                    _pendingRetakeIndex != null
+                        ? l10n.scanRetake
+                        : l10n.scanCaptureManual,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (_hasMinShots)
-                  ShadButton.outline(
-                    onPressed: _enterReview,
-                    child: Text(
-                      l10n.scanDoneAction(_shots.length),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-            )
-          else
-            Row(
-              spacing: 10,
-              children: [
-                Expanded(
-                  child: ShadButton.outline(
-                    size: ShadButtonSize.sm,
-                    onPressed: _captureManualAngle,
-                    leading: const Icon(LucideIcons.camera, size: 15),
-                    child: Text(
-                      l10n.scanCaptureManual,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+              ),
+              ShadTooltip(
+                builder: (_) => Text(
+                  _isAutoCapturing
+                      ? l10n.scanAutoScanStop
+                      : l10n.scanMultiAngleStart,
+                ),
+                child: ShadIconButton.outline(
+                  enabled:
+                      _cameraReady &&
+                      !_isFinalizing &&
+                      _pendingRetakeIndex == null,
+                  onPressed: _isAutoCapturing ? _stopAutoScan : _startAutoScan,
+                  icon: Icon(
+                    _isAutoCapturing ? LucideIcons.square : LucideIcons.scanEye,
+                    size: 16,
                   ),
                 ),
-                if (_hasMinShots)
-                  Expanded(
-                    child: ShadButton(
-                      size: ShadButtonSize.sm,
-                      onPressed: _enterReview,
-                      leading: const Icon(LucideIcons.check, size: 15),
-                      child: Text(
-                        l10n.scanDoneAction(_shots.length),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+              ),
+              if (_hasMinShots)
+                ShadButton.outline(
+                  size: ShadButtonSize.sm,
+                  enabled: !_isFinalizing,
+                  onPressed: _enterReview,
+                  child: Text(
+                    l10n.scanDoneAction(_shots.length),
+                    overflow: TextOverflow.ellipsis,
                   ),
-              ],
-            ),
+                ),
+            ],
+          ),
         ],
       ),
     );

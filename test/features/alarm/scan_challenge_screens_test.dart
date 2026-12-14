@@ -15,7 +15,7 @@ import 'package:camera/camera.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
-import 'package:shadcn_ui/shadcn_ui.dart' show ShadApp;
+import 'package:shadcn_ui/shadcn_ui.dart' show LucideIcons, ShadApp;
 
 class _FakeCameraService extends CameraService {
   void Function(CameraImage image)? onFrame;
@@ -261,7 +261,7 @@ void main() {
       expect(find.byType(ScanOverlayFrame), findsOneWidget);
       expect(find.text('0/3'), findsOneWidget);
 
-      await tester.tap(find.text('Start multi-angle scan'));
+      await tester.tap(find.byIcon(LucideIcons.scanEye));
       await tester.pump(const Duration(milliseconds: 100));
       expect(camera.onFrame, isNotNull);
 
@@ -403,7 +403,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
 
       expect(find.text('0/12'), findsOneWidget);
-      await tester.tap(find.text('Start multi-angle scan'));
+      await tester.tap(find.byIcon(LucideIcons.scanEye));
       await tester.pump(const Duration(milliseconds: 100));
 
       // Front shot
@@ -442,6 +442,85 @@ void main() {
       expect(result!.shotCount, 4);
       expect(result!.spatialEmbeddings, hasLength(4));
       expect(result!.augmentedEmbeddings, isNotEmpty);
+    },
+  );
+
+  testWidgets(
+    'ScanReferenceCaptureScreen captures manually and retakes a single shot',
+    (tester) async {
+      final camera = _FakeCameraService();
+      final embeddings = _FakeEmbeddingService();
+
+      AlarmScanChallenge? result;
+      final fakeNow = DateTime(2026, 12, 9, 10, 0, 0);
+
+      await tester.pumpWidget(
+        ShadApp(
+          theme: AppTheme.light,
+          localizationsDelegates: const [AppLocalizations.delegate],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    result = await Navigator.of(context)
+                        .push<AlarmScanChallenge>(
+                          MaterialPageRoute(
+                            builder: (_) => ScanReferenceCaptureScreen(
+                              cameraService: camera,
+                              embeddingService: embeddings,
+                              targetShots: 2,
+                              now: () => fakeNow,
+                            ),
+                          ),
+                        );
+                  },
+                  child: const Text('Start'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Start'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      // Manual capture is the primary action — no auto scan required.
+      expect(camera.onFrame, isNull);
+      await tester.tap(find.text('Capture'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('1/2'), findsOneWidget);
+
+      await tester.tap(find.text('Capture'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('2/2'), findsOneWidget);
+
+      // Max shots reached -> review mode with per-shot retake/remove buttons.
+      expect(find.text('Use photo'), findsOneWidget);
+
+      // Retake the first shot: returns to camera, next capture replaces it.
+      await tester.tap(find.byIcon(LucideIcons.refreshCcw).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Retake photo'), findsOneWidget);
+
+      await tester.tap(find.text('Retake photo'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Use photo'), findsOneWidget);
+
+      await tester.enterText(find.byType(EditableText), 'Mug');
+      await tester.tap(find.text('Use photo'));
+      await tester.pumpAndSettle();
+
+      expect(result, isNotNull);
+      expect(result!.shotCount, 2);
+      expect(result!.name, 'Mug');
     },
   );
 
@@ -528,7 +607,7 @@ void main() {
       expect(verified, isNull);
 
       // First matching frame (matches augmented lighting + center + spatial grid)
-      // -> "Hold steady… matching".
+      // -> "Hold still… verifying object".
       fakeNow = fakeNow.add(const Duration(milliseconds: 400));
       embeddings.liveMultiEmbedding = MultiCropEmbeddings(
         window: _unitBasis(0, 3, 0.8, 0.6),
@@ -538,7 +617,7 @@ void main() {
       camera.onFrame!(_FakeCameraImage());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Hold steady… matching'), findsOneWidget);
+      expect(find.text('Hold still… verifying object'), findsOneWidget);
       expect(verified, isNull);
 
       // Second consecutive matching frame -> verified and auto-pops true!

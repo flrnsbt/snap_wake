@@ -39,6 +39,7 @@ class AlarmOverviewScreen extends StatelessWidget {
       child: ShadScaffold(
         extendBodyBehindAppBar: true,
         appBar: ShadAppBar(
+          automaticallyImplyLeading: false,
           actions: [
             ShadIconButton.ghost(
               icon: const Icon(LucideIcons.settings),
