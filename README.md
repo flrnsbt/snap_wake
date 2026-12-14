@@ -98,6 +98,8 @@ GITHUB_SPONSORS_URL=https://example.com/your-sponsors-page
 
 Set the build command to `make build-web` and the output directory to `build/web`. Under **Settings → Variables and Secrets**, prefix public build variables with `DART_DEFINE_`. The build strips that prefix, so `DART_DEFINE_KOFI_URL` becomes `KOFI_URL` and `DART_DEFINE_GITHUB_SPONSORS_URL` becomes `GITHUB_SPONSORS_URL` in the web app.
 
+When FFmpeg is missing, `make build-web` uses npm to install it under `.build/` without elevated privileges. You can also set `FFMPEG_PATH` to an existing executable.
+
 ### Run the app
 
 ```sh

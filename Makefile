@@ -22,6 +22,10 @@ RELEASE_REPO = flrnsbt/snap_wake
 
 DART_DEFINES = --dart-define-from-file=.env
 
+FFMPEG_NPM_VERSION := 5.3.0
+FFMPEG_DIR := $(CURDIR)/.build/ffmpeg-$(FFMPEG_NPM_VERSION)
+export PATH := $(FFMPEG_DIR):$(PATH)
+
 # DINOv2-Small quantized ONNX used by scan challenges. Gitignored (24MB), so
 # fetch-model restores it on fresh clones. Pinned to a Hugging Face revision.
 MODEL_URL := https://huggingface.co/onnx-community/dinov2-small-ONNX/resolve/08c606e3123472a388efa59181b677d428f69bbd/onnx/model_quantized.onnx
@@ -64,19 +68,28 @@ ensure-ffmpeg: ## Install FFmpeg for the ringtone asset transformer if missing
 		echo "FFMPEG_PATH must point to a working FFmpeg executable." >&2; \
 		exit 1; \
 	fi; \
-	if command -v brew >/dev/null 2>&1; then \
-		brew install ffmpeg; \
-	elif command -v apt-get >/dev/null 2>&1; then \
-		set -- apt-get; \
-		if [ "$$(id -u)" -ne 0 ]; then \
-			set -- sudo "$${@}"; \
+	if command -v npm >/dev/null 2>&1; then \
+		mkdir -p "$(FFMPEG_DIR)"; \
+		tmp=$$(mktemp -d "$(FFMPEG_DIR)/install.XXXXXX"); \
+		trap 'rm -rf "$$tmp"' EXIT; \
+		printf '%s\n' '{"private":true,"dependencies":{"ffmpeg-static":"$(FFMPEG_NPM_VERSION)"},"allowScripts":{"ffmpeg-static":true}}' > "$$tmp/package.json"; \
+		npm install --prefix "$$tmp" --no-package-lock --no-audit --no-fund; \
+		binary=$$(node -p 'require(process.argv[1])' "$$tmp/node_modules/ffmpeg-static"); \
+		if ! "$$binary" -version >/dev/null 2>&1; then \
+			echo "ffmpeg-static did not provide a working FFmpeg for this platform." >&2; \
+			exit 1; \
 		fi; \
-		"$$@" update; \
-		"$$@" install -y ffmpeg; \
+		mv -f "$$binary" "$(FFMPEG_DIR)/ffmpeg"; \
+	elif command -v brew >/dev/null 2>&1; then \
+		brew install ffmpeg; \
+	elif command -v apt-get >/dev/null 2>&1 && [ "$$(id -u)" -eq 0 ]; then \
+		apt-get update; \
+		apt-get install -y ffmpeg; \
 	else \
-		echo "Install FFmpeg and add it to PATH or set FFMPEG_PATH." >&2; \
+		echo "Install Node.js and npm for workspace setup, add FFmpeg to PATH, or set FFMPEG_PATH." >&2; \
 		exit 1; \
 	fi; \
+	hash -r; \
 	if ! ffmpeg -version >/dev/null 2>&1; then \
 		echo "FFmpeg is unavailable on PATH after installation." >&2; \
 		exit 1; \
