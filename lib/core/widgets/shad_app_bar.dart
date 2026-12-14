@@ -46,10 +46,13 @@ class ShadAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final foreground = foregroundColor ?? theme.colorScheme.foreground;
+    final ModalRoute<dynamic>? parentRoute = ModalRoute.of(context);
 
     final effectiveLeading =
         leading ??
-        (automaticallyImplyLeading && Navigator.canPop(context)
+        (automaticallyImplyLeading &&
+                (parentRoute?.impliesAppBarDismissal ??
+                    Navigator.canPop(context))
             ? ShadIconButton.ghost(
                 icon: const Icon(LucideIcons.arrowLeft),
                 foregroundColor: foreground,
