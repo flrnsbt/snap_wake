@@ -8,14 +8,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const channel = MethodChannel(PermissionService.channelName);
+  const appSettingsChannel = MethodChannel(
+    'com.spencerccf.app_settings/methods',
+  );
 
   tearDown(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, null);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, null);
+    messenger.setMockMethodCallHandler(appSettingsChannel, null);
   });
 
   test('Android getCapabilities combines runtime & native OS checks', () async {
     final calls = <String>[];
+    final appSettingsCalls = <String>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (MethodCall call) async {
           calls.add(call.method);
@@ -33,6 +39,11 @@ void main() {
             'requestIgnoreBatteryOptimizations' => true,
             _ => null,
           };
+        });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(appSettingsChannel, (MethodCall call) async {
+          appSettingsCalls.add(call.method);
+          return true;
         });
 
     final service = PermissionService(
@@ -59,7 +70,7 @@ void main() {
 
     expect(await service.openExactAlarmSettings(), isTrue);
     expect(await service.openFullScreenIntentSettings(), isTrue);
-    expect(calls, contains('openExactAlarmSettings'));
+    expect(appSettingsCalls, contains('openSettings'));
     expect(calls, contains('openFullScreenIntentSettings'));
   });
 
@@ -86,6 +97,7 @@ void main() {
       final service = PermissionService(
         platformOverride: TargetPlatform.iOS,
         isWebOverride: false,
+        requestPermission: (permission) async => ph.PermissionStatus.denied,
       );
 
       final caps = await service.getCapabilities();

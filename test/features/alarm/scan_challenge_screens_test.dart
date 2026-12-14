@@ -91,6 +91,24 @@ class _FakeEmbeddingService extends ObjectEmbeddingService {
   }
 
   @override
+  Future<MultiCropEmbeddings> extractImageMultiCropEmbeddings(
+    Uint8List imageBytes, {
+    double windowCropFraction = ObjectEmbeddingService.liveWindowCropFraction,
+    double centerCropFraction = ObjectEmbeddingService.liveCenterCropFraction,
+    bool includeNormalized = false,
+  }) async {
+    final fallback = List<double>.filled(
+      ObjectEmbeddingService.embeddingSize,
+      0.01,
+    );
+    return MultiCropEmbeddings(
+      window: fallback,
+      center: fallback,
+      spatialGrid: _spatialGridWithBasis(50),
+    );
+  }
+
+  @override
   Future<List<double>> extractTensorEmbedding(Float32List tensor) async {
     tensorEmbeddingsComputed++;
     return _unitBasis(0, 5, 0.7, 0.7141);

@@ -9,6 +9,7 @@ import 'package:ai_alarm/core/theme/theme_cubit.dart';
 import 'package:ai_alarm/core/theme/theme_repository.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/alarm_preferences_repository.dart';
+import 'package:ai_alarm/features/alarm/data/services/challenge_pin_service.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';
 import 'package:ai_alarm/features/ringtone/data/models/ringtone.dart';
@@ -136,6 +137,11 @@ class _FakeVibrationRepository implements VibrationRepository {
   }
 }
 
+class _FakeChallengePinService extends ChallengePinService {
+  @override
+  Future<bool> hasPin() async => false;
+}
+
 void main() {
   testWidgets(
     'SettingsScreen shows Sound & Vibration section and toggles vibration',
@@ -171,6 +177,9 @@ void main() {
             RepositoryProvider<AlarmPreferencesRepository>.value(
               value: AlarmPreferencesRepository(storage),
             ),
+            RepositoryProvider<ChallengePinService>.value(
+              value: _FakeChallengePinService(),
+            ),
           ],
           child: MultiBlocProvider(
             providers: [
@@ -191,7 +200,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Sound & Vibration'), findsOneWidget);
+      expect(find.text('Sound & vibration'), findsOneWidget);
       expect(find.text('Ringtones'), findsOneWidget);
       expect(find.text('Chime'), findsOneWidget);
       expect(find.text('Alarm vibration'), findsOneWidget);

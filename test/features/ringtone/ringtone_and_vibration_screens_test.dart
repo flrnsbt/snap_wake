@@ -141,7 +141,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Active default card & custom trim range.
-      expect(find.text('Active default'), findsOneWidget);
+      expect(find.text('Default ringtone'), findsOneWidget);
       expect(find.text('Morning Bird'), findsNWidgets(2));
       expect(find.text('0:02 – 0:12'), findsOneWidget);
 
@@ -165,7 +165,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repo.ringtones.any((r) => r.id == 'custom_1'), isFalse);
-      expect(find.text('Nothing here yet.'), findsOneWidget);
+      expect(find.text('No ringtones yet.'), findsOneWidget);
     },
   );
 
