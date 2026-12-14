@@ -2,12 +2,13 @@ name: ai_alarm
 description: "SnapWake alarm app."
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.0.0
 
 environment:
   sdk: ^3.14.2
 
 dependencies:
+  app_settings: ^9.1.0
   audioplayers: ^6.8.1
   camera: ^0.12.2
   equatable: ^3.0.0

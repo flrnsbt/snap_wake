@@ -1,6 +1,6 @@
 import 'dart:ui' show ImageFilter;
 
-import 'package:ai_alarm/core/extensions/build_context_extension.dart';
+import 'package:ai_alarm/core/utils/extensions/build_context_extension.dart';
 import 'package:ai_alarm/core/localization/extensions/build_context_extension.dart';
 import 'package:flutter/widgets.dart'
     show

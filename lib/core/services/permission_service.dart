@@ -1,3 +1,4 @@
+import 'package:app_settings/app_settings.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
@@ -156,6 +157,10 @@ class PermissionService {
   Future<bool> requestNotificationPermission() async {
     if (_isWeb) return false;
     if (_isIOS) {
+      try {
+        final status = await _requestPermission(ph.Permission.notification);
+        if (status.isGranted || status.isProvisional) return true;
+      } catch (_) {}
       return await _invokeBool('requestNotifications') ?? false;
     }
     if (!_isAndroid) return false;
@@ -207,6 +212,10 @@ class PermissionService {
   /// Deep-links directly to Android's "Alarms & reminders" permission screen.
   Future<bool> openExactAlarmSettings() async {
     if (!_isAndroid) return false;
+    try {
+      await AppSettings.openAppSettings(type: AppSettingsType.alarm);
+      return true;
+    } catch (_) {}
     return await _invokeBool('openExactAlarmSettings') ?? false;
   }
 
@@ -288,6 +297,10 @@ class PermissionService {
   Future<bool> requestCameraPermission() async {
     if (_isWeb) return false;
     if (_isIOS) {
+      try {
+        final status = await _requestPermission(ph.Permission.camera);
+        if (status.isGranted) return true;
+      } catch (_) {}
       return await _invokeBool('requestCamera') ?? false;
     }
     if (!_isAndroid) return false;
@@ -303,15 +316,17 @@ class PermissionService {
   /// Opens the platform's app settings page.
   Future<bool> openAppSettings() async {
     if (_isWeb) return false;
-    if (_isIOS || _isAndroid) {
-      final nativeOpened = await _invokeBool('openAppSettings');
-      if (nativeOpened == true) return true;
-    }
     try {
-      return await _openSystemAppSettings();
-    } catch (_) {
-      return false;
+      await AppSettings.openAppSettings();
+      return true;
+    } catch (_) {}
+    try {
+      if (await _openSystemAppSettings()) return true;
+    } catch (_) {}
+    if (_isIOS || _isAndroid) {
+      return await _invokeBool('openAppSettings') ?? false;
     }
+    return false;
   }
 
   /// Prompts runtime permissions needed before enabling an alarm (notifications,
