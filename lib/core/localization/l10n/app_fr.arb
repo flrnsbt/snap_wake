@@ -4,6 +4,8 @@
   "alarmsTitle": "Alarmes",
   "nextAlarmTitle": "Prochaine alarme",
   "allAlarmsTitle": "Toutes les alarmes",
+  "webAlarmDemoTitle": "Démo d’alarme au premier plan",
+  "webAlarmDemoDescription": "Gardez cet onglet visible pour entendre les alarmes. Cliquez ou touchez la page pour activer le son.",
   "settingsTitle": "Réglages",
   "cameraTitle": "Caméra",
   "addAlarm": "Ajouter une alarme",

@@ -1,3 +1,4 @@
+@TestOn('vm')
 import 'dart:io';
 
 import 'package:ai_alarm/features/alarm/data/datasources/alarm_local_data_source.dart';

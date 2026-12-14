@@ -9,7 +9,7 @@ import 'package:ai_alarm/features/alarm/data/repositories/challenge_attempt_stor
 import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repository.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
-import 'package:ai_alarm/features/alarm/data/services/alarm_platform_bridge.dart';
+import 'package:ai_alarm/features/alarm/data/services/alarm_scheduler/src/alarm_platform_bridge.dart';
 import 'package:ai_alarm/features/alarm/data/services/challenge_pin_service.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_overview_bloc.dart';

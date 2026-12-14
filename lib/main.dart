@@ -7,6 +7,7 @@ import 'package:ai_alarm/core/services/permission_service.dart';
 import 'package:ai_alarm/core/services/quick_actions_service.dart';
 import 'package:ai_alarm/core/services/storage_service.dart';
 import 'package:ai_alarm/core/theme/theme_repository.dart';
+import 'package:ai_alarm/core/utils/extensions/as_extension.dart';
 import 'package:ai_alarm/features/alarm/data/datasources/alarm_local_data_source.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/alarm_preferences_repository.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/alarm_repository.dart';
@@ -14,7 +15,7 @@ import 'package:ai_alarm/features/alarm/data/repositories/challenge_attempt_stor
 import 'package:ai_alarm/features/alarm/data/repositories/registered_object_repository.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
-import 'package:ai_alarm/features/alarm/data/services/alarm_platform_bridge.dart';
+import 'package:ai_alarm/features/alarm/data/services/alarm_scheduler/src/alarm_platform_bridge.dart';
 import 'package:ai_alarm/features/alarm/data/services/challenge_pin_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/permissions_monitor.dart';
 import 'package:ai_alarm/features/ringtone/data/datasources/ringtone_local_data_source.dart';
@@ -25,6 +26,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+
+import 'features/alarm/data/services/alarm_scheduler/alarm_scheduler.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,17 +48,19 @@ Future<void> main() async {
   final ringtoneLocalDataSource = RingtoneLocalDataSource();
   final ringtoneRepository = RingtoneRepositoryImpl(ringtoneLocalDataSource);
   final customSoundStore = CustomSoundFileStore(ringtoneRepository);
-  final alarmBridge = AlarmPlatformBridge(
+
+  final AlarmScheduler alarmScheduler = createAlarmScheduler(
+    ringtones: ringtoneRepository,
+    preferences: alarmPreferencesRepository,
     permissionService: permissionService,
     vibrationRepository: vibrationRepository,
-    alarmPreferences: alarmPreferencesRepository,
     customSoundPathResolver: customSoundStore.pathForSoundId,
   );
-  final alarmAudioService = AlarmAudioService(alarmBridge);
+  final alarmAudioService = AlarmAudioService(alarmScheduler);
   final alarmLocalDataSource = AlarmLocalDataSource();
   final alarmRepository = AlarmRepositoryImpl(
     alarmLocalDataSource,
-    scheduler: alarmBridge,
+    scheduler: alarmScheduler,
   );
   final registeredObjectRepository = RegisteredObjectRepository(storageService);
   final challengeAttemptStore = ChallengeAttemptStore(storageService);
@@ -63,7 +68,7 @@ Future<void> main() async {
   final themeRepository = ThemeRepository(storageService);
   late final GoRouter routerConfig;
   final AlarmCoordinator alarmCoordinator = AlarmCoordinator(
-    scheduler: alarmBridge,
+    scheduler: alarmScheduler,
     alarmRepository: alarmRepository,
     onAlarmActivated: (active) {
       final encodedId = Uri.encodeComponent(active.alarmId);
@@ -78,6 +83,7 @@ Future<void> main() async {
     alarmRepository: alarmRepository,
     alarmAudioService: alarmAudioService,
     alarmCoordinator: alarmCoordinator,
+    foregroundScheduler: alarmScheduler.as(),
     navigatorKey: rootNavigatorKey,
   );
 
@@ -88,7 +94,7 @@ Future<void> main() async {
   );
 
   final alarms = await alarmRepository.getAlarms();
-  await alarmBridge.syncAllAlarms(alarms);
+  await alarmScheduler.syncAllAlarms(alarms);
 
   runApp(
     SnapWake(
@@ -103,7 +109,7 @@ Future<void> main() async {
       ringtoneRepository: ringtoneRepository,
       vibrationRepository: vibrationRepository,
       permissionService: permissionService,
-      alarmScheduler: alarmBridge,
+      alarmScheduler: alarmScheduler,
       alarmAudioService: alarmAudioService,
       alarmCoordinator: alarmCoordinator,
     ),

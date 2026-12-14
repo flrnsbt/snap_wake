@@ -7,7 +7,8 @@ import 'package:ai_alarm/features/alarm/data/models/alarm_challenge.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
-import 'package:ai_alarm/features/alarm/data/services/alarm_platform_bridge.dart';
+import 'package:ai_alarm/features/alarm/data/services/alarm_scheduler/src/alarm_platform_bridge.dart';
+import 'package:ai_alarm/features/alarm/data/services/alarm_scheduler/src/io_alarm_scheduler.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/alarm_ringing_screen.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/vibration_repository.dart';
 import 'package:ai_alarm/features/ringtone/presentation/bloc/vibration_cubit.dart';
@@ -37,19 +38,19 @@ void main() {
     final morning = DateTime(2026, 12, 9, 6, 30); // Wednesday (weekday 3)
     const oneShotLater = AlarmConfig(hour: 7, minute: 15);
     expect(
-      AlarmPlatformBridge.computeNextTrigger(oneShotLater, now: morning),
+      computeNextTrigger(oneShotLater, now: morning),
       DateTime(2026, 12, 9, 7, 15),
     );
 
     const oneShotEarlier = AlarmConfig(hour: 6, minute: 0);
     expect(
-      AlarmPlatformBridge.computeNextTrigger(oneShotEarlier, now: morning),
+      computeNextTrigger(oneShotEarlier, now: morning),
       DateTime(2026, 12, 10, 6, 0),
     );
 
     const fridayOnly = AlarmConfig(hour: 8, minute: 0, repeatDays: [5]);
     expect(
-      AlarmPlatformBridge.computeNextTrigger(fridayOnly, now: morning),
+      computeNextTrigger(fridayOnly, now: morning),
       DateTime(2026, 12, 11, 8, 0),
     );
   });
@@ -85,7 +86,7 @@ void main() {
             ),
           );
 
-      final bridge = AlarmPlatformBridge(
+      final bridge = IOAlarmScheduler(
         now: () => DateTime(2026, 12, 9, 6, 30),
         platformOverride: TargetPlatform.android,
         isWebOverride: false,

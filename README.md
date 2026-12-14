@@ -23,7 +23,7 @@ Repository: <https://github.com/flrnsbt/snap_wake>
 | --- | --- | --- |
 | Android | Primary target | Native Kotlin scheduler, ringing service, permissions, and boot recovery. |
 | iOS | Primary target | Swift AlarmKit/notification/audio implementation; deployment target is iOS 16, AlarmKit features require iOS 26+. |
-| Web | Experimental | Flutter web scaffold exists, but native alarm scheduling and ringing are not supported. |
+| Web | Foreground demo | Scheduled alarms ring and open their configured challenges while the tab is visible. Click or tap the page to enable sound. Camera challenges require HTTPS or localhost and browser camera access. |
 
 ## Tech stack
 

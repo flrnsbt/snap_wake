@@ -220,10 +220,10 @@ class _AlarmRingingScreenState extends State<AlarmRingingScreen> {
     } catch (e) {
       debugPrint('Failed to refresh alarm overview: $e');
     }
-    if (context.canPop()) {
-      context.pop();
-    } else {
+    if (!context.canPop()) {
       context.go('/alarms');
+    } else {
+      context.pop();
     }
   }
 

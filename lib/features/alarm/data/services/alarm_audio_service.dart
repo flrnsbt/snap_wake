@@ -1,4 +1,4 @@
-import 'package:ai_alarm/features/alarm/data/services/alarm_platform_bridge.dart';
+import 'package:ai_alarm/features/alarm/data/services/alarm_scheduler/src/alarm_platform_bridge.dart';
 
 /// Coordinates native alarm ringing audio (`STREAM_ALARM` foreground service on
 /// Android, `AVAudioSession` `.playback` looping player on iOS).

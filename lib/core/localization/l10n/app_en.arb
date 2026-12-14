@@ -4,6 +4,8 @@
   "alarmsTitle": "Alarms",
   "nextAlarmTitle": "Next alarm",
   "allAlarmsTitle": "All alarms",
+  "webAlarmDemoTitle": "SnapWake Web DEMO",
+  "webAlarmDemoDescription": "Keep this tab visible for alarms to ring. Click or tap the page to enable sound.",
   "settingsTitle": "Settings",
   "cameraTitle": "Camera",
   "addAlarm": "Add alarm",

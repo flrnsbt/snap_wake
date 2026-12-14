@@ -1,6 +1,6 @@
 import 'package:ai_alarm/features/alarm/data/datasources/alarm_local_data_source.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
-import 'package:ai_alarm/features/alarm/data/services/alarm_platform_bridge.dart';
+import 'package:ai_alarm/features/alarm/data/services/alarm_scheduler/src/alarm_platform_bridge.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 
 class AlarmRepositoryImpl implements AlarmRepository {

@@ -1,3 +1,4 @@
+@TestOn('vm')
 import 'dart:io';
 
 import 'package:ai_alarm/core/localization/localization_cubit.dart';

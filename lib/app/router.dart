@@ -5,6 +5,7 @@ import 'package:ai_alarm/features/alarm/alarm_feature.dart'
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_audio_service.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_coordinator.dart';
+import 'package:ai_alarm/features/alarm/data/services/alarm_scheduler/src/foreground_alarm_scheduler.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/alarm/presentation/bloc/alarm_edit_bloc.dart';
 import 'package:ai_alarm/features/alarm/presentation/pages/alarm_overview_screen.dart';
@@ -20,6 +21,7 @@ GoRouter generateRouterConfig({
   required AlarmRepository alarmRepository,
   required AlarmAudioService alarmAudioService,
   required AlarmCoordinator alarmCoordinator,
+  WebForegroundAlarmScheduler? foregroundScheduler,
   GlobalKey<NavigatorState>? navigatorKey,
 }) {
   return GoRouter(
@@ -43,6 +45,22 @@ GoRouter generateRouterConfig({
       ),
       GoRoute(
         path: '/ringing/:alarmUID',
+        redirect: foregroundScheduler == null
+            ? null
+            : (_, state) =>
+                  foregroundScheduler.isRinging(
+                    state.pathParameters['alarmUID']!,
+                  )
+                  ? null
+                  : '/alarms',
+        onExit: foregroundScheduler == null
+            ? null
+            : (_, state) {
+                foregroundScheduler.leaveRingingRoute(
+                  state.pathParameters['alarmUID']!,
+                );
+                return true;
+              },
         pageBuilder: (context, state) {
           final alarmId = Uri.decodeComponent(
             state.pathParameters['alarmUID']!,

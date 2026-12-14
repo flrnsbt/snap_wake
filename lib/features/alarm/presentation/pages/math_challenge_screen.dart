@@ -106,74 +106,81 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
         child: ShadScaffold(
           appBar: ShadAppBar(title: localizations.challengeMathTitle),
           body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Spacer(),
-                  Icon(
-                    LucideIcons.calculator,
-                    size: 48,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    localizations.mathChallengeInstruction,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.muted,
-                  ),
-                  const SizedBox(height: 24),
-                  ShadCard(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 32,
-                      ),
-                      child: Text(
-                        _problem.expression,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.h1,
-                      ),
-                    ),
-                  ),
-                  if (_wrongAnswer) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      localizations.mathChallengeWrongAnswer,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.small.copyWith(
-                        color: theme.colorScheme.destructive,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  for (final option in _problem.options) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: ShadButton.outline(
-                        expands: true,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        onPressed: () => _answer(option),
-                        child: Text(
-                          '$option',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.h3,
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Icon(
+                          LucideIcons.calculator,
+                          size: 48,
+                          color: theme.colorScheme.primary,
                         ),
-                      ),
+                        const SizedBox(height: 16),
+                        Text(
+                          localizations.mathChallengeInstruction,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.muted,
+                        ),
+                        const SizedBox(height: 24),
+                        ShadCard(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 32,
+                            ),
+                            child: Text(
+                              _problem.expression,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.h1,
+                            ),
+                          ),
+                        ),
+                        if (_wrongAnswer) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            localizations.mathChallengeWrongAnswer,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.small.copyWith(
+                              color: theme.colorScheme.destructive,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 24),
+                        for (final option in _problem.options) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: ShadButton.outline(
+                              expands: true,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              onPressed: () => _answer(option),
+                              child: Text(
+                                '$option',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.h3,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (_showCancelButton) ...[
+                          const SizedBox(height: 16),
+                          ShadButton.outline(
+                            onPressed: _requestCancel,
+                            leading: const Icon(LucideIcons.lifeBuoy, size: 16),
+                            child: Text(localizations.challengeCancelAlarm),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
-                  if (_showCancelButton) ...[
-                    const SizedBox(height: 16),
-                    ShadButton.outline(
-                      onPressed: _requestCancel,
-                      leading: const Icon(LucideIcons.lifeBuoy, size: 16),
-                      child: Text(localizations.challengeCancelAlarm),
-                    ),
-                  ],
-                  const Spacer(),
-                ],
+                  ),
+                ),
               ),
             ),
           ),
