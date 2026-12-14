@@ -1129,14 +1129,17 @@ class _ScanReferenceCaptureScreenState
             Row(
               spacing: 12,
               children: [
-                Expanded(
-                  child: ShadButton.outline(
-                    enabled: !_isFinalizing,
-                    onPressed: _resetShots,
-                    leading: const Icon(LucideIcons.rotateCcw, size: 15),
-                    child: Text(l10n.scanRetakeAll),
+                ShadButton.outline(
+                  enabled: !_isFinalizing,
+                  onPressed: _resetShots,
+                  leading: const Icon(LucideIcons.rotateCcw, size: 15),
+                  child: Text(
+                    l10n.scanRetakeAll,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
                   ),
                 ),
+
                 Expanded(
                   flex: 2,
                   child: ShadButton(
@@ -1157,6 +1160,8 @@ class _ScanReferenceCaptureScreenState
                           : (widget.targetShots != null
                                 ? l10n.scanUsePhoto
                                 : l10n.scanSaveObject),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),
@@ -1282,6 +1287,7 @@ class _ScanReferenceCaptureScreenState
                         ? l10n.scanRetake
                         : l10n.scanCaptureManual,
                     overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
                   ),
                 ),
               ),
@@ -1290,6 +1296,8 @@ class _ScanReferenceCaptureScreenState
                   _isAutoCapturing
                       ? l10n.scanAutoScanStop
                       : l10n.scanMultiAngleStart,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 child: ShadIconButton.outline(
                   enabled:
@@ -1310,6 +1318,7 @@ class _ScanReferenceCaptureScreenState
                   onPressed: _enterReview,
                   child: Text(
                     l10n.scanDoneAction(_shots.length),
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
