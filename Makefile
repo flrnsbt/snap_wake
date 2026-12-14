@@ -28,6 +28,8 @@ MODEL_URL := https://huggingface.co/onnx-community/dinov2-small-ONNX/resolve/08c
 MODEL_PATH := assets/models/dinov2_small_quantized.onnx
 MODEL_SHA256 := 7cfc69bd1874d20b9dbecdab057f21aeac7b90c2f560bd0fb66af86c78024f62
 
+.PHONY: build-web build-apk build-ios build-ios-ipa run-android fetch-model pub_get android-release-key android-fingerprints run-ios-release run-ios-debug package-android package-ios package-dist release deploy
+
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -78,9 +80,10 @@ build-apk: pub_get ## Build Android release APKs (split per ABI and universal)
 build-ios: pub_get ## Build iOS (release)
 	$(FLUTTER) build ios --release $(DART_DEFINES) --build-number=$(BUILD_NUM) --no-pub
 
-.PHONY: build-web
+
+WEB_BUILD_ARGS := --wasm --release $(DART_DEFINES) --build-number=$(BUILD_NUM) --no-pub --enable-wasm-deferred-loading --optimization-level=4 --pwa-strategy=none --tree-shake-icons --no-source-maps --strip-wasm
 build-web: pub_get ## Build web with WebAssembly (release)
-	$(FLUTTER) build web --wasm --release $(DART_DEFINES) --build-number=$(BUILD_NUM) --no-pub --enable-wasm-deferred-loading --optimization-level=4 --pwa-strategy=none --tree-shake-icons --no-source-maps --strip-wasm
+	$(FLUTTER) build web $(WEB_BUILD_ARGS)
 
 build-ios-ipa: build-ios
 	mkdir -p build/ios/Payload
