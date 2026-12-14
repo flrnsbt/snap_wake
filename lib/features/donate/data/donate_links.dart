@@ -2,8 +2,16 @@ abstract final class DonateLinks {
   static const _kofiUrlKey = 'KOFI_URL';
   static const _githubSponsorsUrlKey = 'GITHUB_SPONSORS_URL';
 
-  static String? get kofiUrl => String.fromEnvironment(_kofiUrlKey);
+  static final String? kofiUrl = (const String.fromEnvironment(_kofiUrlKey)).orNull();
 
-  static String? get githubSponsorsUrl =>
-      String.fromEnvironment(_githubSponsorsUrlKey);
+  static final String? githubSponsorsUrl = (const String.fromEnvironment(
+    _githubSponsorsUrlKey,
+  )).orNull();
+}
+
+
+extension on String{
+  String? orNull(){
+    return isEmpty ? null : this;
+  }
 }

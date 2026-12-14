@@ -1,6 +1,5 @@
 /*
-  Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'
-  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors https://snapwake.pages.dev; base-uri 'self'; object-src 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(), geolocation=(), usb=()

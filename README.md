@@ -81,7 +81,7 @@ make pub_get
 
 This installs/synchronizes FVM, downloads the pinned DINOv2 ONNX model when missing, and runs `flutter pub get --enforce-lockfile`.
 
-The Makefile run/build targets pass `--dart-define-from-file=.env`. Create `.env` if it does not exist; it is gitignored and can be empty when donate links are not needed:
+Local Makefile run and build targets read the gitignored `.env` file. An empty file is enough to build without donate links.
 
 ```sh
 touch .env
@@ -93,6 +93,10 @@ Optional donate-link variables:
 KOFI_URL=https://example.com/your-kofi-page
 GITHUB_SPONSORS_URL=https://example.com/your-sponsors-page
 ```
+
+### Build for Cloudflare Pages
+
+Set the build command to `make build-web` and the output directory to `build/web`. Under **Settings → Variables and Secrets**, prefix public build variables with `DART_DEFINE_`. The build strips that prefix, so `DART_DEFINE_KOFI_URL` becomes `KOFI_URL` and `DART_DEFINE_GITHUB_SPONSORS_URL` becomes `GITHUB_SPONSORS_URL` in the web app.
 
 ### Run the app
 
@@ -167,7 +171,7 @@ Alarm data, registered object photos/embeddings, custom ringtones, vibration pat
 ## Troubleshooting
 
 - **Model missing on a fresh clone:** run `make fetch-model` or `make pub_get`.
-- **`.env` missing:** create an empty `.env` file before using Makefile run/build targets.
+- **`.env` missing on a local build:** create an empty `.env` file before running the Makefile target.
 - **Android alarm does not fire reliably:** grant notification, exact-alarm, and full-screen-intent permissions; consider the battery-optimization exemption prompted by the app.
 - **iOS challenge alarm behavior differs by OS version:** AlarmKit is available on iOS 26+; older supported versions use the app's notification/audio fallback path.
 - **Localization files missing:** run `fvm flutter gen-l10n`.

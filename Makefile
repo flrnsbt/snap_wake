@@ -81,9 +81,14 @@ build-ios: pub_get ## Build iOS (release)
 	$(FLUTTER) build ios --release $(DART_DEFINES) --build-number=$(BUILD_NUM) --no-pub
 
 
-WEB_BUILD_ARGS := --wasm --release $(DART_DEFINES) --build-number=$(BUILD_NUM) --no-pub --enable-wasm-deferred-loading --optimization-level=4 --pwa-strategy=none --tree-shake-icons --no-source-maps --strip-wasm
+WEB_BUILD_ARGS := --wasm --release --build-number=$(BUILD_NUM) --no-pub --enable-wasm-deferred-loading --optimization-level=4 --pwa-strategy=none --tree-shake-icons --no-source-maps --strip-wasm
+
+ifeq ($(CF_PAGES),1)
+build-web: DART_DEFINES = $(foreach key,$(filter DART_DEFINE_%,$(.VARIABLES)),"--dart-define=$(key:DART_DEFINE_%=%)=$${$(key)}")
+endif
+
 build-web: pub_get ## Build web with WebAssembly (release)
-	$(FLUTTER) build web $(WEB_BUILD_ARGS)
+	$(FLUTTER) build web $(WEB_BUILD_ARGS) $(DART_DEFINES)
 
 build-ios-ipa: build-ios
 	mkdir -p build/ios/Payload
