@@ -1,3 +1,4 @@
+import 'package:ai_alarm/core/localization/localization_cubit.dart';
 import 'package:ai_alarm/core/utils/app_page_route.dart';
 import 'package:ai_alarm/core/widgets/deferred_widget.dart';
 import 'package:ai_alarm/features/alarm/alarm_feature.dart'
@@ -13,6 +14,7 @@ import 'package:ai_alarm/features/donate/presentation/pages/donate_screen.dart';
 import 'package:ai_alarm/features/ringtone/presentation/pages/ringtone_settings_screen.dart';
 import 'package:ai_alarm/features/ringtone/presentation/pages/vibration_settings_screen.dart';
 import 'package:ai_alarm/features/settings/presentation/pages/settings_screen.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart' show GlobalKey, NavigatorState;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +29,14 @@ GoRouter generateRouterConfig({
   return GoRouter(
     navigatorKey: navigatorKey,
     initialLocation: '/alarms',
+    redirect: (context, state) {
+      final queryParams = state.uri.queryParameters;
+      final langCode = queryParams['lang'];
+      if(langCode!= null && langCode.isNotEmpty){
+        context.read<LocalizationCubit>().setLocale(Locale(langCode));
+      }
+      return null;
+    },
     routes: [
       GoRoute(
         path: '/settings',
