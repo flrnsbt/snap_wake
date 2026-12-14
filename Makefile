@@ -127,6 +127,8 @@ WEB_BUILD_ARGS := --wasm --release --build-number=$(BUILD_NUM) --no-pub --enable
 
 ifeq ($(CF_PAGES),1)
 build-web: DART_DEFINES = $(foreach key,$(filter DART_DEFINE_%,$(.VARIABLES)),"--dart-define=$(key:DART_DEFINE_%=%)=$${$(key)}")
+else
+build-web: DART_DEFINES += --dart-define-from-file=.env.web
 endif
 
 build-web: ensure-ffmpeg pub_get ## Build web with WebAssembly (release)

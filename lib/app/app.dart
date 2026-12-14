@@ -24,6 +24,7 @@ import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:shadcn_ui/shadcn_ui.dart' show ShadApp;
 
 import '../core/localization/localization_cubit.dart';
+import '../core/web/parent_message_bridge.dart';
 
 class SnapWake extends StatelessWidget {
   const SnapWake({
@@ -103,23 +104,64 @@ class SnapWake extends StatelessWidget {
           ),
           BlocProvider(create: (_) => VibrationCubit(vibrationRepository)),
         ],
-        child: BlocBuilder<LocalizationCubit, Locale?>(
-          builder: (context, locale) => BlocBuilder<ThemeCubit, ThemeMode>(
-            builder: (context, themeMode) {
-              return ShadApp.router(
-                title: 'SnapWake',
-                theme: AppTheme.light,
-                darkTheme: AppTheme.dark,
-                themeMode: themeMode,
-                locale: locale,
-                localizationsDelegates: const [AppLocalizations.delegate],
-                supportedLocales: AppLocalizations.supportedLocales,
-                routerConfig: routerConfig,
-              );
-            },
+        child: _ParentBridgeInitializer(
+          child: BlocBuilder<LocalizationCubit, Locale?>(
+            builder: (context, locale) => BlocBuilder<ThemeCubit, ThemeMode>(
+              builder: (context, themeMode) {
+                return ShadApp.router(
+                  title: 'SnapWake',
+                  theme: AppTheme.light,
+                  darkTheme: AppTheme.dark,
+                  themeMode: themeMode,
+                  locale: locale,
+                  localizationsDelegates: const [AppLocalizations.delegate],
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  routerConfig: routerConfig,
+                );
+              },
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Announces app readiness to the whitelisted parent page and applies locale
+/// changes it sends back. No-ops on non-web builds.
+class _ParentBridgeInitializer extends StatefulWidget {
+  const _ParentBridgeInitializer({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ParentBridgeInitializer> createState() =>
+      _ParentBridgeInitializerState();
+}
+
+class _ParentBridgeInitializerState extends State<_ParentBridgeInitializer> {
+  void Function()? _disposeBridge;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final localizationCubit = context.read<LocalizationCubit>();
+      _disposeBridge = createParentMessageBridge(
+        languageCode: localizationCubit.state?.languageCode,
+        onLanguageCode: (code) =>
+            localizationCubit.setLocale(Locale(code)),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposeBridge?.call();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

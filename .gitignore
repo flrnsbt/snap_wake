@@ -53,7 +53,7 @@ app.*.map.json
 
 lib/core/localization/generated
 # Local secrets and on-device ML models (too large for git)
-.env
+.env*
 /assets/models/
 
 .wrangler

@@ -13,7 +13,8 @@
                 "chrome",
                 "--web-port",
                 "8080",
-                "--dart-define-from-file=.env"
+                "--dart-define-from-file=.env",
+                "--dart-define-from-file=.env.web"
             ],
         },
         {
