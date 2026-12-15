@@ -17,7 +17,6 @@ import 'package:material_ui/material_ui.dart'
         BoxConstraints,
         BuildContext,
         Color,
-        ConstrainedBox,
         Curves,
         EdgeInsets,
         MediaQuery,
@@ -322,14 +321,14 @@ Future<T?> showAppAdaptiveDialog<T>({
         title: title,
         description: description,
         actions: actions,
-        constraints: BoxConstraints(maxWidth: maxDialogWidth),
+        constraints: BoxConstraints(
+          maxWidth: maxDialogWidth,
+          maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.9,
+        ),
         radius: const BorderRadius.all(Radius.circular(16)),
         removeBorderRadiusWhenTiny: false,
         scrollable: true,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxDialogWidth),
-          child: contentBuilder(dialogContext),
-        ),
+        child: contentBuilder(dialogContext),
       ),
     );
   }
