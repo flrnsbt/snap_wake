@@ -96,7 +96,7 @@ class _AlarmOverviewBody extends StatelessWidget {
     final localizations = context.tr;
 
     Widget bottomPadding(Widget child) {
-      if (kIsWeb) {
+      if (!kIsWeb) {
         return Padding(
           padding: EdgeInsets.only(bottom: kToolbarHeight),
           child: child,
