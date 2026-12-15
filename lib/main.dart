@@ -104,15 +104,8 @@ Future<void> main() async {
   );
 
   final alarms = await alarmRepository.getAlarms();
-  await Future.wait(
-    [
-      fileFetchService.ensureFilePath(ObjectEmbeddingService.modelFile),
-      if (!kIsWeb)
-        for (final alarm in alarms)
-          if (alarm.ringtoneId != null)
-            ringtoneRepository.ensureDownloaded(alarm.ringtoneId!),
-    ].whereType()
-  );
+  await ringtoneRepository.ensureAlarmRingtonesDownloaded(alarms);
+  unawaited(fileFetchService.ensureFilePath(ObjectEmbeddingService.modelFile));
 
   await alarmScheduler.syncAllAlarms(alarms);
   FlutterNativeSplash.remove();

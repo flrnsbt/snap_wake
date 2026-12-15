@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:ai_alarm/core/services/file_fetch_service/file_fetch_service.dart';
+import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/ringtone/data/datasources/ringtone_local_data_source.dart';
 import 'package:ai_alarm/features/ringtone/data/models/ringtone.dart';
 import 'package:ai_alarm/features/ringtone/domain/repositories/ringtone_repository.dart';
@@ -257,7 +258,7 @@ class RingtoneRepositoryImpl implements RingtoneRepository {
   Future<Uint8List> audioBytes(Ringtone ringtone) async {
     if (ringtone.ringtoneLocalPath != null) {
       return _fileFetchService.get(
-        RemoteFile( localPath: ringtone.ringtoneLocalPath!),
+        RemoteFile(localPath: ringtone.ringtoneLocalPath!),
       );
     }
 
@@ -306,13 +307,34 @@ class RingtoneRepositoryImpl implements RingtoneRepository {
     return _dataSource.setDefaultID(id);
   }
 
+  Future<void> ensureAlarmRingtonesDownloaded(List<AlarmConfig> alarms) {
+    return Future.wait(
+      [
+        if (!kIsWeb)
+          for (final alarm in alarms)
+            if (alarm.ringtoneId != null)
+              ensureDownloaded(alarm.ringtoneId!).silentError(),
+      ].whereType(),
+    );
+  }
+
   FutureOr<void> ensureDownloaded(String ringtoneId) {
     final ringtone = builtinRingtones[ringtoneId];
     final ringtoneLocalPath = ringtone?.ringtoneLocalPath;
     if (ringtoneLocalPath != null) {
       return _fileFetchService.ensureDownloaded(
-        RemoteFile( localPath: ringtoneLocalPath),
+        RemoteFile(localPath: ringtoneLocalPath),
       );
+    }
+  }
+}
+
+extension on FutureOr<void> {
+  Future<void> silentError() async {
+    try {
+      await this;
+    } catch (e) {
+      debugPrint('error silented: $e');
     }
   }
 }
