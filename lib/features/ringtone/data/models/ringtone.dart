@@ -26,7 +26,7 @@ class Ringtone extends Equatable {
   Uri? get ringtoneURL {
     if (_ringtonePath == null) return null;
     return Uri.parse(_webAppOrigin)
-        .resolve('assets/assets/$_ringtonePath.$_fileExtension');
+        .resolve('$_ringtonePath.$_fileExtension');
   }
 
   String? get ringtoneLocalPath {
