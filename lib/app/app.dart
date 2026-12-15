@@ -108,15 +108,18 @@ class SnapWake extends StatelessWidget {
           child: BlocBuilder<LocalizationCubit, Locale?>(
             builder: (context, locale) => BlocBuilder<ThemeCubit, ThemeMode>(
               builder: (context, themeMode) {
-                return ShadApp.router(
-                  title: 'SnapWake',
-                  theme: AppTheme.light,
-                  darkTheme: AppTheme.dark,
-                  themeMode: themeMode,
-                  locale: locale,
-                  localizationsDelegates: const [AppLocalizations.delegate],
-                  supportedLocales: AppLocalizations.supportedLocales,
-                  routerConfig: routerConfig,
+                return ColoredBox(
+                  color: AppTheme.fromThemeMode(themeMode).colorScheme.background,
+                  child: ShadApp.router(
+                    title: 'SnapWake',
+                    theme: AppTheme.light,
+                    darkTheme: AppTheme.dark,
+                    themeMode: themeMode,
+                    locale: locale,
+                    localizationsDelegates: const [AppLocalizations.delegate],
+                    supportedLocales: AppLocalizations.supportedLocales,
+                    routerConfig: routerConfig,
+                  ),
                 );
               },
             ),

@@ -1,6 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart'
-    show ColorScheme, Theme, ThemeData;
+    show ColorScheme, Theme, ThemeData, ThemeMode;
 import 'package:shadcn_ui/shadcn_ui.dart'
     show ShadTheme, ShadThemeData, ShadZincColorScheme;
 
@@ -33,6 +34,26 @@ class AppTheme {
       onSurface: Color(0xFFFAFAFA),
     ),
   );
+
+  static ShadThemeData fromThemeMode(ThemeMode themeMode) {
+    switch (themeMode) {
+      case ThemeMode.system:
+        return fromBrightness(PlatformDispatcher.instance.platformBrightness);
+      case ThemeMode.light:
+        return fromBrightness(Brightness.light);
+      case ThemeMode.dark:
+        return fromBrightness(Brightness.dark);
+    }
+  }
+
+  static ShadThemeData fromBrightness(Brightness brightness) {
+    switch (brightness) {
+      case Brightness.light:
+        return light;
+      case Brightness.dark:
+        return dark;
+    }
+  }
 }
 
 /// Scopes both the Material and ShadUI themes to [AppTheme.dark] for screens
