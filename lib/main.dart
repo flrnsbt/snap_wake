@@ -5,6 +5,7 @@ import 'package:ai_alarm/app/router.dart';
 import 'package:ai_alarm/core/localization/localization_repository.dart';
 import 'package:ai_alarm/core/services/permission_service.dart';
 import 'package:ai_alarm/core/services/quick_actions_service.dart';
+import 'package:ai_alarm/core/services/ringtone_fetch_service/ringtone_fetch_service.dart';
 import 'package:ai_alarm/core/services/storage_service.dart';
 import 'package:ai_alarm/core/theme/theme_repository.dart';
 import 'package:ai_alarm/core/utils/extensions/as_extension.dart';
@@ -26,11 +27,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
-
+import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'features/alarm/data/services/alarm_scheduler/alarm_scheduler.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+  FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
   final challengePinService = ChallengePinService();
   late final StorageService storageService;
   await Future.wait([
@@ -41,12 +43,16 @@ Future<void> main() async {
           : null,
     ).then((s) => storageService = s),
   ]);
+  final ringtoneFetchService = RingtoneFetchService();
   final quickActionsService = QuickActionsService();
   final permissionService = PermissionService();
   final vibrationRepository = VibrationRepository(storageService);
   final alarmPreferencesRepository = AlarmPreferencesRepository(storageService);
   final ringtoneLocalDataSource = RingtoneLocalDataSource();
-  final ringtoneRepository = RingtoneRepositoryImpl(ringtoneLocalDataSource);
+  final ringtoneRepository = RingtoneRepositoryImpl(
+    ringtoneLocalDataSource,
+    ringtoneFetchService,
+  );
   final customSoundStore = CustomSoundFileStore(ringtoneRepository);
 
   final AlarmScheduler alarmScheduler = createAlarmScheduler(
@@ -60,6 +66,7 @@ Future<void> main() async {
   final alarmLocalDataSource = AlarmLocalDataSource();
   final alarmRepository = AlarmRepositoryImpl(
     alarmLocalDataSource,
+    ringtoneRepository,
     scheduler: alarmScheduler,
   );
   final registeredObjectRepository = RegisteredObjectRepository(storageService);
@@ -94,8 +101,17 @@ Future<void> main() async {
   );
 
   final alarms = await alarmRepository.getAlarms();
+  if (!kIsWeb) {
+    await Future.wait(
+      [
+        for (final alarm in alarms)
+          if (alarm.ringtoneId != null)
+            ringtoneRepository.ensureDownloaded(alarm.ringtoneId!),
+      ].as(),
+    );
+  }
   await alarmScheduler.syncAllAlarms(alarms);
-
+  FlutterNativeSplash.remove();
   runApp(
     SnapWake(
       routerConfig: routerConfig,

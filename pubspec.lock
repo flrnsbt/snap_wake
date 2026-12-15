@@ -305,14 +305,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.1.2"
-  ffmpeg_asset_transformer:
-    dependency: "direct dev"
-    description:
-      name: ffmpeg_asset_transformer
-      sha256: "88b66b1051c51dd1410b331e11fa419041e152230ce0ce1d348af10aafeed8b2"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.0"
   ffmpeg_kit_flutter_new_audio:
     dependency: "direct main"
     description:
@@ -428,7 +420,7 @@ packages:
     source: sdk
     version: "0.0.0"
   flutter_native_splash:
-    dependency: "direct dev"
+    dependency: "direct main"
     description:
       name: flutter_native_splash
       sha256: "9db4b80b044e9af17cc4b1272137fc7ace0054d879ef8210a76adc34aaf4cdff"
@@ -574,7 +566,7 @@ packages:
     source: hosted
     version: "0.15.8"
   http:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: http
       sha256: "79f17b885a65319586e991fd2a5adaf1cb5d42e2a5c284ed9eb214fb7fa0346c"
@@ -782,7 +774,7 @@ packages:
     source: hosted
     version: "3.0.0"
   path:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: path
       sha256: "75cca69d1490965be98c73ceaea117e8a04dd21217b37b292c9ddbec0d955bc5"
@@ -1315,5 +1307,5 @@ packages:
     source: hosted
     version: "3.1.4"
 sdks:
-  dart: ">=3.14.3 <4.0.0"
+  dart: ">=3.14.2 <4.0.0"
   flutter: ">=3.47.0"

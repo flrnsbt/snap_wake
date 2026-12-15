@@ -2,12 +2,18 @@ import 'package:ai_alarm/features/alarm/data/datasources/alarm_local_data_source
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_scheduler/src/alarm_platform_bridge.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
+import 'package:ai_alarm/features/ringtone/data/repositories/ringtone_repository.dart';
 
 class AlarmRepositoryImpl implements AlarmRepository {
-  AlarmRepositoryImpl(this._dataSource, {this.scheduler});
+  AlarmRepositoryImpl(
+    this._dataSource,
+    this._ringtoneRepository, {
+    this.scheduler,
+  });
 
   final AlarmLocalDataSource _dataSource;
   final AlarmScheduler? scheduler;
+  final RingtoneRepositoryImpl _ringtoneRepository;
 
   @override
   Future<List<AlarmConfig>> getAlarms() async {
@@ -26,6 +32,9 @@ class AlarmRepositoryImpl implements AlarmRepository {
     AlarmConfig alarm, {
     String? previousUID,
   }) async {
+    if (alarm.ringtoneId != null) {
+      await _ringtoneRepository.ensureDownloaded(alarm.ringtoneId!);
+    }
     await _dataSource.save(alarm, previousUID: previousUID);
     final scheduler = this.scheduler;
     if (scheduler != null) {

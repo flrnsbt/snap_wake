@@ -19,14 +19,17 @@ dependencies:
   flutter_bloc: ^9.1.3
   flutter_localizations:
     sdk: flutter
+  flutter_native_splash: ^2.4.8
   flutter_onnxruntime: ^1.10.0
   flutter_secure_storage: ^11.2.0
   go_router: ^18.2.0
   hive_ce: ^2.24.0
   hive_ce_flutter: ^2.6.0
+  http: ^1.7.0
   image: ^4.13.1
   intl: ^0.20.2
   material_ui: ^1.13.0
+  path: ^1.9.1
   path_provider: ^2.1.6
   permission_handler: ^13.1.1
   provider: ^6.1.5+1
@@ -39,53 +42,11 @@ dependencies:
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
   flutter_lints: ^6.0.0
-  flutter_native_splash: ^2.4.8
-  ffmpeg_asset_transformer: ^1.0.0
   flutter_test:
     sdk: flutter
-
 
 flutter:
   generate: true
   assets:
     - assets/icons/icon.webp
     - assets/models/dinov2_small_quantized.onnx
-
-    - path: assets/ringtones/
-      platforms:
-        - android
-      transformers:
-        - package: ffmpeg_asset_transformer
-          args:
-            - --format=opus
-            - --audio-codec=libopus
-            - --audio-bitrate=48k
-            - --sample-rate=48000
-            - --channels=1
-
-    - path: assets/ringtones/
-      platforms:
-        - ios
-      transformers:
-        - package: ffmpeg_asset_transformer
-          args:
-            - --format=ipod
-            - --audio-codec=aac
-            - --audio-bitrate=64k
-            - --sample-rate=48000
-            - --channels=1
-
-    - path: assets/ringtones/
-      platforms:
-        - web
-      transformers:
-        - package: ffmpeg_asset_transformer
-          args:
-            - --format=ipod
-            - --audio-codec=aac
-            - --audio-bitrate=64k
-            - --sample-rate=44100
-            - --channels=1
-            - --output-args
-            - -movflags
-            - +faststart

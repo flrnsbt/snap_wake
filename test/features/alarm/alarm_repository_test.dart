@@ -1,9 +1,12 @@
 @TestOn('vm')
 import 'dart:io';
 
+import 'package:ai_alarm/core/services/ringtone_fetch_service/ringtone_fetch_service.dart';
 import 'package:ai_alarm/features/alarm/data/datasources/alarm_local_data_source.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/alarm_repository.dart';
+import 'package:ai_alarm/features/ringtone/data/datasources/ringtone_local_data_source.dart';
+import 'package:ai_alarm/features/ringtone/data/repositories/ringtone_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 
@@ -25,7 +28,11 @@ void main() {
     testDirectory = await Directory.systemTemp.createTemp('ai_alarm_alarms');
     Hive.init(testDirectory.path);
     dataSource = AlarmLocalDataSource();
-    repository = AlarmRepositoryImpl(dataSource);
+    final ringtoneRepository = RingtoneRepositoryImpl(
+      RingtoneLocalDataSource(),
+      RingtoneFetchService(),
+    );
+    repository = AlarmRepositoryImpl(dataSource, ringtoneRepository);
   });
 
   setUp(() async {
@@ -110,6 +117,19 @@ void main() {
     await repository.deleteAllAlarms();
 
     expect(await repository.getAlarms(), isEmpty);
+  });
+
+  test('saves an alarm with a custom ringtone without downloading', () async {
+    const alarm = AlarmConfig(
+      label: 'Custom sound',
+      hour: 9,
+      minute: 0,
+      ringtoneId: 'custom_123_456',
+    );
+
+    await repository.saveAlarm(alarm);
+
+    expect(await repository.getAlarm(alarm.uID), alarm);
   });
 
   test('ignores malformed stored alarms', () async {

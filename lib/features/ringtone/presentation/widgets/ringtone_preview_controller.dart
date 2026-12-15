@@ -32,20 +32,11 @@ class RingtonePreviewController extends ChangeNotifier {
     await stop();
     try {
       final player = _player ??= AudioPlayer();
-      final assetPath = ringtone.assetPath;
-      final Source source;
-      if (assetPath != null) {
-        // AudioCache re-adds the 'assets/' prefix itself and preserves the
-        // file extension — required for AVPlayer on iOS, which cannot
-        // identify the format of an extensionless temp file.
-        final cachePath = assetPath.startsWith('assets/')
-            ? assetPath.substring('assets/'.length)
-            : assetPath;
-        source = AssetSource(cachePath, mimeType: Ringtone.mimeType);
-      } else {
-        final bytes = await _repository.audioBytes(ringtone);
-        source = BytesSource(bytes, mimeType: audioMimeTypeFor(bytes));
-      }
+      final bytes = await _repository.audioBytes(ringtone);
+      final Source source = BytesSource(
+        bytes,
+        mimeType: audioMimeTypeFor(bytes),
+      );
       await player.play(source);
       final trimStart = ringtone.trimStartMs;
       if (trimStart != null && trimStart > 0) {

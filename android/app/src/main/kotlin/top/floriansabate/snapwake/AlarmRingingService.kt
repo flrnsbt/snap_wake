@@ -24,7 +24,6 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 
 class AlarmRingingService : Service() {
     companion object {
@@ -279,18 +278,27 @@ class AlarmRingingService : Service() {
                 startPlayback(player, fadeIn)
                 return
             } catch (_: Exception) {
-                // Fall through to bundled asset resolution.
+                // Fall through to the downloaded built-in file.
             }
         }
 
-        val flutterAssetKey = flutterAssetKeyForSound(soundId)
-        val fallbackKey = flutterAssetKeyForSound(null)
-
-        if (tryStartMediaPlayerFromFlutterAsset(flutterAssetKey, fadeIn)) return
-        if (flutterAssetKey != fallbackKey &&
-            tryStartMediaPlayerFromFlutterAsset(fallbackKey, fadeIn)
-        ) {
-            return
+        // Built-in ringtones are fetched by RingtoneFetchService into
+        // <filesDir>/ringtones/<name>.m4a (path_provider's
+        // applicationSupportDirectory maps to filesDir on Android).
+        val downloadedFile = downloadedRingtoneFile(soundId)
+        if (downloadedFile != null) {
+            try {
+                val player = MediaPlayer().apply {
+                    setAudioAttributes(alarmAudioAttributes())
+                    setDataSource(downloadedFile.absolutePath)
+                    isLooping = true
+                    prepare()
+                }
+                mediaPlayer = player
+                startPlayback(player, fadeIn)
+                return
+            } catch (_: Exception) {
+            }
         }
 
         try {
@@ -307,49 +315,18 @@ class AlarmRingingService : Service() {
         }
     }
 
-    private fun tryStartMediaPlayerFromFlutterAsset(
-        assetKey: String,
-        fadeIn: Boolean,
-    ): Boolean {
-        val attributes = alarmAudioAttributes()
-        try {
-            assets.openFd(assetKey).use { afd ->
-                val player = MediaPlayer().apply {
-                    setAudioAttributes(attributes)
-                    setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                    isLooping = true
-                    prepare()
-                }
-                mediaPlayer = player
-                startPlayback(player, fadeIn)
-                return true
-            }
-        } catch (_: Exception) {
-            // Fallback for compressed APK assets: copy stream once into cacheDir.
+    /// Resolves the on-disk file RingtoneFetchService downloads for a
+    /// built-in ringtone. Built-in ids follow `builtin_<file>` and are stored
+    /// as `ringtones/<file>.m4a` under the app support directory (filesDir).
+    /// A null/unknown id falls back to the default `miku_alarm` track.
+    private fun downloadedRingtoneFile(soundId: String?): File? {
+        val fileName = if (soundId != null && soundId.startsWith("builtin_")) {
+            "${soundId.removePrefix("builtin_")}.m4a"
+        } else {
+            "miku_alarm.m4a"
         }
-
-        return try {
-            val fileName = assetKey.substringAfterLast('/')
-            val cacheFile = File(cacheDir, "ringtone_$fileName")
-            if (!cacheFile.exists() || cacheFile.length() == 0L) {
-                assets.open(assetKey).use { input ->
-                    FileOutputStream(cacheFile).use { output ->
-                        input.copyTo(output)
-                    }
-                }
-            }
-            val player = MediaPlayer().apply {
-                setAudioAttributes(attributes)
-                setDataSource(cacheFile.absolutePath)
-                isLooping = true
-                prepare()
-            }
-            mediaPlayer = player
-            startPlayback(player, fadeIn)
-            true
-        } catch (_: Exception) {
-            false
-        }
+        val file = File(File(filesDir, "ringtones"), fileName)
+        return file.takeIf { it.exists() }
     }
 
     // Starts playback, optionally ramping volume from silence to full over
@@ -383,16 +360,6 @@ class AlarmRingingService : Service() {
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-    }
-
-    private fun flutterAssetKeyForSound(soundId: String?): String {
-        // Built-in ids follow `builtin_<file>` and map to `assets/ringtones/<file>.audio`.
-        val fileName = if (soundId != null && soundId.startsWith("builtin_")) {
-            "${soundId.removePrefix("builtin_")}.audio"
-        } else {
-            "miku_alarm.audio"
-        }
-        return "flutter_assets/assets/ringtones/$fileName"
     }
 
     private fun startAlarmVibration() {

@@ -1,16 +1,15 @@
 import 'package:equatable/equatable.dart';
-import 'package:flutter/foundation.dart';
 
 /// A selectable alarm sound.
 ///
-/// Built-in ringtones ship as bundled assets ([assetPath]); custom ringtones
+/// Built-in ringtones ship as bundled assets ([ringtoneURL]); custom ringtones
 /// added by the user are stored as raw audio bytes by the repository and
-/// have neither [assetPath] nor [isBundled] set.
+/// have neither [ringtoneURL] nor [isBuiltin] set.
 class Ringtone extends Equatable {
   const Ringtone({
     required this.id,
     required this.name,
-    this._assetPath,
+    this._ringtonePath,
     this.isCustom = false,
     this.trimStartMs,
     this.trimEndMs,
@@ -19,23 +18,26 @@ class Ringtone extends Equatable {
   final String id;
   final String name;
 
-  /// Bundled asset path (e.g. `assets/ringtones/loud_alarm`) for built-ins.
-  final String? _assetPath;
+  static const _webAppOrigin = String.fromEnvironment('WEB_APP_ORIGIN');
 
-  String? get assetPath {
-    if (_assetPath == null) return null;
-    return '$_assetPath.$_fileExtension';
+  /// Bundled asset path (e.g. `assets/ringtones/loud_alarm`) for built-ins.
+  final String? _ringtonePath;
+
+  Uri? get ringtoneURL {
+    if (_ringtonePath == null) return null;
+    return Uri.parse(_webAppOrigin)
+        .resolve('assets/assets/$_ringtonePath.$_fileExtension');
   }
 
-  static const _fileExtension = 'audio';
+  String? get ringtoneLocalPath {
+    if (_ringtonePath == null) return null;
 
-  static final mimeType = kIsWeb
-      ? 'audio/mp4'
-      : switch (defaultTargetPlatform) {
-          TargetPlatform.android => 'audio/ogg',
-          TargetPlatform.iOS => 'audio/mp4',
-          _ => throw UnimplementedError(),
-        };
+    return '$_ringtonePath.$_fileExtension';
+  }
+
+  static const _fileExtension = 'm4a';
+
+  static const mimeType = 'audio/mp4';
 
   /// True for user-added ringtones stored on device.
   final bool isCustom;
@@ -46,13 +48,13 @@ class Ringtone extends Equatable {
   final int? trimStartMs;
   final int? trimEndMs;
 
-  bool get isBundled => _assetPath != null;
+  bool get isBuiltin => _ringtonePath != null;
 
   @override
   List<Object?> get props => [
     id,
     name,
-    _assetPath,
+    _ringtonePath,
     isCustom,
     trimStartMs,
     trimEndMs,

@@ -50,7 +50,7 @@ class _WebAlarmAudio {
       final ringtones = await _ringtones.getRingtones();
       final defaultId = await _ringtones.getDefaultRingtoneID();
       final fallback = ringtones
-          .where((ringtone) => ringtone.isBundled)
+          .where((ringtone) => ringtone.isBuiltin)
           .firstOrNull;
       final selected = ringtones
           .where((ringtone) => ringtone.id == (alarm.ringtoneId ?? defaultId))

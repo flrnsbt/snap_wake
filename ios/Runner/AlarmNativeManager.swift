@@ -864,7 +864,7 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         if let soundPath, !soundPath.isEmpty {
             sourceUrl = URL(fileURLWithPath: soundPath)
         } else {
-            sourceUrl = flutterAssetUrl(for: bundledSoundFilename(for: soundId))
+            sourceUrl = downloadedSoundURL(for: soundId)
         }
         guard let sourceUrl,
               FileManager.default.fileExists(atPath: sourceUrl.path),
@@ -944,32 +944,25 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
         return FileManager.default.fileExists(atPath: dest.path) ? dest : sourceUrl
     }
 
-    private func bundledSoundFilename(for soundId: String?) -> String {
-        // Built-in ids follow `builtin_<file>` and map to `assets/ringtones/<file>.audio`.
+    /// Resolves the on-disk file RingtoneFetchService downloads for a
+    /// built-in ringtone: `ringtones/<name>.m4a` under the app support
+    /// directory. Built-in ids follow `builtin_<file>`; a null/unknown id
+    /// falls back to the default `miku_alarm` track.
+    private func downloadedSoundURL(for soundId: String?) -> URL? {
+        let fileName: String
         if let soundId, soundId.hasPrefix("builtin_") {
-            return "\(soundId.dropFirst("builtin_".count)).audio"
+            fileName = "\(soundId.dropFirst("builtin_".count)).m4a"
+        } else {
+            fileName = "miku_alarm.m4a"
         }
-        return "miku_alarm.audio"
-    }
-
-    private func flutterAssetUrl(for filename: String) -> URL? {
-        let assetPath = "assets/ringtones/\(filename)"
-        let key = FlutterDartProject.lookupKey(forAsset: assetPath)
-        if let url = Bundle.main.url(forResource: key, withExtension: nil) {
-            return url
-        }
-        let candidates = [
-            "Frameworks/App.framework/flutter_assets/\(key)",
-            "Frameworks/Flutter.framework/flutter_assets/\(key)",
-            "flutter_assets/\(key)",
-        ]
-        for relative in candidates {
-            let url = Bundle.main.bundleURL.appendingPathComponent(relative)
-            if FileManager.default.fileExists(atPath: url.path) {
-                return url
-            }
-        }
-        return nil
+        guard let supportDir = FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first else { return nil }
+        let url = supportDir
+            .appendingPathComponent("ringtones", isDirectory: true)
+            .appendingPathComponent(fileName)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
     /// Resolves the AlarmKit alert sound to a file name inside
@@ -1024,13 +1017,14 @@ final class AlarmNativeManager: NSObject, FlutterStreamHandler, UNUserNotificati
                 audioPlayer = player
                 return startPlayback(player, fadeIn: fadeIn)
             } catch {
-                // Fall through to bundled assets.
+                // Fall through to the downloaded built-in file.
             }
         }
 
-        let filename = bundledSoundFilename(for: soundId)
-        guard let url = flutterAssetUrl(for: filename) ?? flutterAssetUrl(for: "miku_alarm.audio") else {
-            NSLog("[SnapWake/Audio] bundled sound not found: \(filename)")
+        // Built-in ringtones are fetched by RingtoneFetchService into
+        // Application Support/ringtones/<name>.m4a.
+        guard let url = downloadedSoundURL(for: soundId) else {
+            NSLog("[SnapWake/Audio] downloaded sound not found for: \(soundId ?? "nil")")
             return false
         }
 

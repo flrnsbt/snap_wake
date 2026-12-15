@@ -1,236 +1,239 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:ai_alarm/core/services/ringtone_fetch_service/ringtone_fetch_service.dart';
 import 'package:ai_alarm/features/ringtone/data/datasources/ringtone_local_data_source.dart';
 import 'package:ai_alarm/features/ringtone/data/models/ringtone.dart';
 import 'package:ai_alarm/features/ringtone/domain/repositories/ringtone_repository.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/foundation.dart';
 
 class RingtoneRepositoryImpl implements RingtoneRepository {
-  RingtoneRepositoryImpl(this._dataSource);
+  RingtoneRepositoryImpl(this._dataSource, this._ringtoneFetchService);
 
   final RingtoneLocalDataSource _dataSource;
+  final RingtoneFetchService _ringtoneFetchService;
 
   /// Bundled ringtones ship as assets. [Ringtone.trimEndMs] keeps
   /// previews scoped to a short excerpt; native playback uses the full file.
   /// The first one is the fallback default when the user hasn't picked one.
-  static const List<Ringtone> builtinRingtones = [
-    Ringtone(
+  static const Map<String, Ringtone> builtinRingtones = {
+    'builtin_miku_alarm': Ringtone(
       id: 'builtin_miku_alarm',
       name: 'Miku Alarm',
-      assetPath: 'assets/ringtones/miku_alarm',
+      ringtonePath: 'ringtones/miku_alarm',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_loud_alarm': Ringtone(
       id: 'builtin_loud_alarm',
       name: 'Loud Alarm',
-      assetPath: 'assets/ringtones/loud_alarm',
+      ringtonePath: 'ringtones/loud_alarm',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_aerosmith_alarm': Ringtone(
       id: 'builtin_aerosmith_alarm',
       name: 'Aerosmith Alarm',
-      assetPath: 'assets/ringtones/aerosmith_alarm',
+      ringtonePath: 'ringtones/aerosmith_alarm',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_alarma': Ringtone(
       id: 'builtin_alarma',
       name: 'Alarma',
-      assetPath: 'assets/ringtones/alarma',
+      ringtonePath: 'ringtones/alarma',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_bat_les_couilles': Ringtone(
       id: 'builtin_bat_les_couilles',
       name: 'Bat Les Couilles',
-      assetPath: 'assets/ringtones/bat_les_couilles',
+      ringtonePath: 'ringtones/bat_les_couilles',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_benny_hill': Ringtone(
       id: 'builtin_benny_hill',
       name: 'Benny Hill',
-      assetPath: 'assets/ringtones/benny_hill',
+      ringtonePath: 'ringtones/benny_hill',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_bibbity_bobbity_boo': Ringtone(
       id: 'builtin_bibbity_bobbity_boo',
       name: 'Bibbity Bobbity Boo',
-      assetPath: 'assets/ringtones/bibbity_bobbity_boo',
+      ringtonePath: 'ringtones/bibbity_bobbity_boo',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_caesar_flickerman': Ringtone(
       id: 'builtin_caesar_flickerman',
       name: 'Caesar Flickerman',
-      assetPath: 'assets/ringtones/caesar_flickerman',
+      ringtonePath: 'ringtones/caesar_flickerman',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_car_alarm': Ringtone(
       id: 'builtin_car_alarm',
       name: 'Car Alarm',
-      assetPath: 'assets/ringtones/car_alarm',
+      ringtonePath: 'ringtones/car_alarm',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_eminem_ringtone': Ringtone(
       id: 'builtin_eminem_ringtone',
       name: 'Eminem Ringtone',
-      assetPath: 'assets/ringtones/eminem_ringtone',
+      ringtonePath: 'ringtones/eminem_ringtone',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_fnaf_alarm': Ringtone(
       id: 'builtin_fnaf_alarm',
       name: 'Fnaf Alarm',
-      assetPath: 'assets/ringtones/fnaf_alarm',
+      ringtonePath: 'ringtones/fnaf_alarm',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_get_up_electro_alarm': Ringtone(
       id: 'builtin_get_up_electro_alarm',
       name: 'Get Up Electro Alarm',
-      assetPath: 'assets/ringtones/get_up_electro_alarm',
+      ringtonePath: 'ringtones/get_up_electro_alarm',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_get_your_ass_up_alarm': Ringtone(
       id: 'builtin_get_your_ass_up_alarm',
       name: 'Get Your Ass Up Alarm',
-      assetPath: 'assets/ringtones/get_your_ass_up_alarm',
+      ringtonePath: 'ringtones/get_your_ass_up_alarm',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_harry_potter_theme': Ringtone(
       id: 'builtin_harry_potter_theme',
       name: 'Harry Potter Theme',
-      assetPath: 'assets/ringtones/harry_potter_theme',
+      ringtonePath: 'ringtones/harry_potter_theme',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_hawaii_5_0': Ringtone(
       id: 'builtin_hawaii_5_0',
       name: 'Hawaii 5 0',
-      assetPath: 'assets/ringtones/hawaii_5_0',
+      ringtonePath: 'ringtones/hawaii_5_0',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_il_est_l_heure_pour_toi': Ringtone(
       id: 'builtin_il_est_l_heure_pour_toi',
       name: 'Il Est L Heure Pour Toi',
-      assetPath: 'assets/ringtones/il_est_l_heure_pour_toi',
+      ringtonePath: 'ringtones/il_est_l_heure_pour_toi',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_imperial_march': Ringtone(
       id: 'builtin_imperial_march',
       name: 'Imperial March',
-      assetPath: 'assets/ringtones/imperial_march',
+      ringtonePath: 'ringtones/imperial_march',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_ip4_rooster_alarm': Ringtone(
       id: 'builtin_ip4_rooster_alarm',
       name: 'Ip4 Rooster Alarm',
-      assetPath: 'assets/ringtones/ip4_rooster_alarm',
+      ringtonePath: 'ringtones/ip4_rooster_alarm',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_iphone_alarm': Ringtone(
       id: 'builtin_iphone_alarm',
       name: 'Iphone Alarm',
-      assetPath: 'assets/ringtones/iphone_alarm',
+      ringtonePath: 'ringtones/iphone_alarm',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_james_bond_007_theme': Ringtone(
       id: 'builtin_james_bond_007_theme',
       name: 'James Bond 007 Theme',
-      assetPath: 'assets/ringtones/james_bond_007_theme',
+      ringtonePath: 'ringtones/james_bond_007_theme',
       trimEndMs: 4000,
     ),
-    Ringtone(
-      id: 'builtin_les_visiiteurs',
+    'builtin_les_visiiteurs': Ringtone(
+      id: 'builtin_les_visiuteurs',
       name: 'Les Visiiteurs',
-      assetPath: 'assets/ringtones/les_visiiteurs',
+      ringtonePath: 'ringtones/les_visiiteurs',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_let_it_snow': Ringtone(
       id: 'builtin_let_it_snow',
       name: 'Let It Snow',
-      assetPath: 'assets/ringtones/let_it_snow',
+      ringtonePath: 'ringtones/let_it_snow',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_leve_toi_gros_connard': Ringtone(
       id: 'builtin_leve_toi_gros_connard',
       name: 'Leve Toi Gros Connard',
-      assetPath: 'assets/ringtones/leve_toi_gros_connard',
+      ringtonePath: 'ringtones/leve_toi_gros_connard',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_lhistoire_de_la_vie': Ringtone(
       id: 'builtin_lhistoire_de_la_vie',
       name: 'Lhistoire De La Vie',
-      assetPath: 'assets/ringtones/lhistoire_de_la_vie',
+      ringtonePath: 'ringtones/lhistoire_de_la_vie',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_metal_alarm': Ringtone(
       id: 'builtin_metal_alarm',
       name: 'Metal Alarm',
-      assetPath: 'assets/ringtones/metal_alarm',
+      ringtonePath: 'ringtones/metal_alarm',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_mission_impossible': Ringtone(
       id: 'builtin_mission_impossible',
       name: 'Mission Impossible',
-      assetPath: 'assets/ringtones/mission_impossible',
+      ringtonePath: 'ringtones/mission_impossible',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_orc': Ringtone(
       id: 'builtin_orc',
       name: 'Orc',
-      assetPath: 'assets/ringtones/orc',
+      ringtonePath: 'ringtones/orc',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_peaceful_alarm': Ringtone(
       id: 'builtin_peaceful_alarm',
       name: 'Peaceful Alarm',
-      assetPath: 'assets/ringtones/peaceful_alarm',
+      ringtonePath: 'ringtones/peaceful_alarm',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_pink_panther': Ringtone(
       id: 'builtin_pink_panther',
       name: 'Pink Panther',
-      assetPath: 'assets/ringtones/pink_panther',
+      ringtonePath: 'ringtones/pink_panther',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_rabbi_jacobs': Ringtone(
       id: 'builtin_rabbi_jacobs',
       name: 'Rabbi Jacobs',
-      assetPath: 'assets/ringtones/rabbi_jacobs',
+      ringtonePath: 'ringtones/rabbi_jacobs',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_the_addams_family': Ringtone(
       id: 'builtin_the_addams_family',
       name: 'The Addams Family',
-      assetPath: 'assets/ringtones/the_addams_family',
+      ringtonePath: 'ringtones/the_addams_family',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_toc_toc': Ringtone(
       id: 'builtin_toc_toc',
       name: 'Toc Toc',
-      assetPath: 'assets/ringtones/toc_toc',
+      ringtonePath: 'ringtones/toc_toc',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_tokio_drift': Ringtone(
       id: 'builtin_tokio_drift',
       name: 'Tokio Drift',
-      assetPath: 'assets/ringtones/tokio_drift',
+      ringtonePath: 'ringtones/tokio_drift',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_tom_sawyer': Ringtone(
       id: 'builtin_tom_sawyer',
       name: 'Tom Sawyer',
-      assetPath: 'assets/ringtones/tom_sawyer',
+      ringtonePath: 'ringtones/tom_sawyer',
       trimEndMs: 4000,
     ),
-    Ringtone(
+    'builtin_trumpet_alarm': Ringtone(
       id: 'builtin_trumpet_alarm',
       name: 'Trumpet Alarm',
-      assetPath: 'assets/ringtones/trumpet_alarm',
+      ringtonePath: 'ringtones/trumpet_alarm',
       trimEndMs: 4000,
     ),
-  ];
+  };
 
   @override
   Future<List<Ringtone>> getRingtones() async {
     final custom = await _dataSource.getAll();
     return [
-      ...builtinRingtones,
+      ...builtinRingtones.values,
       for (final entry in custom)
         if (entry['id'] is String && entry['name'] is String)
           Ringtone(
@@ -252,10 +255,9 @@ class RingtoneRepositoryImpl implements RingtoneRepository {
 
   @override
   Future<Uint8List> audioBytes(Ringtone ringtone) async {
-    final assetPath = ringtone.assetPath;
-    if (assetPath != null) {
-      final data = await rootBundle.load(assetPath);
-      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    final ringtoneURL = ringtone.ringtoneURL;
+    if (ringtoneURL != null) {
+      return _ringtoneFetchService.get(ringtone);
     }
 
     final stored = await _dataSource.getByID(ringtone.id);
@@ -301,5 +303,12 @@ class RingtoneRepositoryImpl implements RingtoneRepository {
   @override
   Future<void> setDefaultRingtone(String? id) {
     return _dataSource.setDefaultID(id);
+  }
+
+  FutureOr<void> ensureDownloaded(String ringtoneId) {
+    final ringtone = builtinRingtones[ringtoneId];
+    if (ringtone != null) {
+      return _ringtoneFetchService.ensureDownloaded(ringtone);
+    }
   }
 }
