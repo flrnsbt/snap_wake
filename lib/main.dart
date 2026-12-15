@@ -111,7 +111,7 @@ Future<void> main() async {
         for (final alarm in alarms)
           if (alarm.ringtoneId != null)
             ringtoneRepository.ensureDownloaded(alarm.ringtoneId!),
-    ].as(),
+    ].whereType()
   );
 
   await alarmScheduler.syncAllAlarms(alarms);
