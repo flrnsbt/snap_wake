@@ -95,19 +95,31 @@ class _AlarmOverviewBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final localizations = context.tr;
 
+    Widget bottomPadding(Widget child) {
+      if (kIsWeb) {
+        return Padding(
+          padding: EdgeInsets.only(bottom: kToolbarHeight),
+          child: child,
+        );
+      }
+      return child;
+    }
+
     return switch (state) {
-      AlarmOverviewInitial() || AlarmOverviewLoading() => const Center(
-        child: CircularProgressIndicator(),
+      AlarmOverviewInitial() || AlarmOverviewLoading() => bottomPadding(
+        const Center(child: CircularProgressIndicator()),
       ),
-      AlarmOverviewFailure(:final error) => _AlarmErrorState(
-        message: _overviewErrorMessage(localizations, error),
-        onRetry: () => context.read<AlarmOverviewBloc>().add(
-          const AlarmOverviewRefreshRequested(),
+      AlarmOverviewFailure(:final error) => bottomPadding(
+        _AlarmErrorState(
+          message: _overviewErrorMessage(localizations, error),
+          onRetry: () => context.read<AlarmOverviewBloc>().add(
+            const AlarmOverviewRefreshRequested(),
+          ),
         ),
       ),
       AlarmOverviewLoaded(:final alarms, :final error) =>
         alarms.isEmpty
-            ? _AlarmEmptyState(localizations: localizations)
+            ? bottomPadding(_AlarmEmptyState(localizations: localizations))
             : _AlarmList(alarms: alarms, error: error),
       _ => const SizedBox.shrink(),
     };
