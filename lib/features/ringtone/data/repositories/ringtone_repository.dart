@@ -1,17 +1,17 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:ai_alarm/core/services/ringtone_fetch_service/ringtone_fetch_service.dart';
+import 'package:ai_alarm/core/services/file_fetch_service/file_fetch_service.dart';
 import 'package:ai_alarm/features/ringtone/data/datasources/ringtone_local_data_source.dart';
 import 'package:ai_alarm/features/ringtone/data/models/ringtone.dart';
 import 'package:ai_alarm/features/ringtone/domain/repositories/ringtone_repository.dart';
 import 'package:flutter/foundation.dart';
 
 class RingtoneRepositoryImpl implements RingtoneRepository {
-  RingtoneRepositoryImpl(this._dataSource, this._ringtoneFetchService);
+  RingtoneRepositoryImpl(this._dataSource, this._fileFetchService);
 
   final RingtoneLocalDataSource _dataSource;
-  final RingtoneFetchService _ringtoneFetchService;
+  final FileFetchService _fileFetchService;
 
   /// Bundled ringtones ship as assets. [Ringtone.trimEndMs] keeps
   /// previews scoped to a short excerpt; native playback uses the full file.
@@ -255,9 +255,10 @@ class RingtoneRepositoryImpl implements RingtoneRepository {
 
   @override
   Future<Uint8List> audioBytes(Ringtone ringtone) async {
-    final ringtoneURL = ringtone.ringtoneURL;
-    if (ringtoneURL != null) {
-      return _ringtoneFetchService.get(ringtone);
+    if (ringtone.ringtoneLocalPath != null) {
+      return _fileFetchService.get(
+        RemoteFile( localPath: ringtone.ringtoneLocalPath!),
+      );
     }
 
     final stored = await _dataSource.getByID(ringtone.id);
@@ -307,8 +308,11 @@ class RingtoneRepositoryImpl implements RingtoneRepository {
 
   FutureOr<void> ensureDownloaded(String ringtoneId) {
     final ringtone = builtinRingtones[ringtoneId];
-    if (ringtone != null) {
-      return _ringtoneFetchService.ensureDownloaded(ringtone);
+    final ringtoneLocalPath = ringtone?.ringtoneLocalPath;
+    if (ringtoneLocalPath != null) {
+      return _fileFetchService.ensureDownloaded(
+        RemoteFile( localPath: ringtoneLocalPath),
+      );
     }
   }
 }

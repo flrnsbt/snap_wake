@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ai_alarm/core/ml/image_tensor.dart';
+import 'package:ai_alarm/core/services/file_fetch_service/file_fetch_service.dart';
 import 'package:camera/camera.dart' show CameraImage;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
@@ -56,14 +57,24 @@ class RecognitionMatchResult {
 class ObjectEmbeddingService {
   ObjectEmbeddingService({
     OnnxRuntime? onnxRuntime,
-    this.modelAsset = defaultModelAsset,
+    FileFetchService? fetchService,
+    Uri? modelUrl,
+    String? modelLocalPath,
     this.outputName = defaultOutputName,
     this.inputSize = defaultInputSize,
-  }) : _ort = onnxRuntime ?? OnnxRuntime();
+  }) : _ort = onnxRuntime ?? OnnxRuntime(),
+       _fetchService = fetchService ?? FileFetchService(),
+       _modelFile = modelLocalPath != null
+           ? RemoteFile(localPath: modelLocalPath)
+           : modelFile;
 
-  static const defaultModelAsset = 'assets/models/dinov2_small_quantized.onnx';
+  static const RemoteFile modelFile = RemoteFile(localPath: defaultModelPath);
+
+  /// Model path relative to the app-support cache and to the deployed site.
+  static const defaultModelPath = 'models/dinov2_small_quantized.onnx';
   static const defaultOutputName = 'last_hidden_state';
   static const defaultInputSize = 224;
+
   static const embeddingSize = 384;
   static const patchGridSide = 16;
   static const spatialGridSide = 3;
@@ -107,7 +118,8 @@ class ObjectEmbeddingService {
   static const double _centerOnlyWeight = 0.55;
 
   final OnnxRuntime _ort;
-  final String modelAsset;
+  final FileFetchService _fetchService;
+  final RemoteFile _modelFile;
   final String outputName;
   final int inputSize;
 
@@ -119,16 +131,13 @@ class ObjectEmbeddingService {
   Future<void> initialize() async {
     if (_session != null) return;
     if (kIsWeb) {
-      // Flutter Web serves pubspec assets under `assets/<assetKey>`.
-      try {
-        _session = await _ort.createSession('assets/$modelAsset');
-      } catch (_) {
-        _session = await _ort.createSession(modelAsset);
-      }
+      // onnxruntime-web streams the model straight from its URL.
+      _session = await _ort.createSession(_modelFile.url.toString());
       return;
     }
-    _session = await _ort.createSessionFromAsset(
-      modelAsset,
+    final modelPath = await _fetchService.ensureFilePath(_modelFile);
+    _session = await _ort.createSession(
+      modelPath,
       options: OrtSessionOptions(intraOpNumThreads: 4),
     );
   }

@@ -29,7 +29,7 @@ export PATH := $(FFMPEG_DIR):$(PATH)
 # DINOv2-Small quantized ONNX used by scan challenges. Gitignored (24MB), so
 # fetch-model restores it on fresh clones. Pinned to a Hugging Face revision.
 MODEL_URL := https://huggingface.co/onnx-community/dinov2-small-ONNX/resolve/08c606e3123472a388efa59181b677d428f69bbd/onnx/model_quantized.onnx
-MODEL_PATH := assets/models/dinov2_small_quantized.onnx
+MODEL_PATH := web/models/dinov2_small_quantized.onnx
 MODEL_SHA256 := 7cfc69bd1874d20b9dbecdab057f21aeac7b90c2f560bd0fb66af86c78024f62
 
 .PHONY: build-web build-apk build-ios build-ios-ipa run-android fetch-model pub_get  android-release-key android-fingerprints run-ios-release run-ios-debug package-android package-ios package-dist release deploy
@@ -103,7 +103,7 @@ fetch-model: ## Download the DINOv2 ONNX model if missing
 		echo "✓ $(MODEL_PATH) already present."; \
 	else \
 		echo "Downloading $(MODEL_URL)"; \
-		mkdir -p assets/models; \
+		mkdir -p web/models; \
 		curl -fL --retry 3 -o "$(MODEL_PATH).tmp" "$(MODEL_URL)" && \
 		echo "$(MODEL_SHA256)  $(MODEL_PATH).tmp" | shasum -a 256 -c - && \
 		mv "$(MODEL_PATH).tmp" "$(MODEL_PATH)"; \

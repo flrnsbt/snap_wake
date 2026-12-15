@@ -60,8 +60,9 @@ android/               Android manifest, Kotlin alarm scheduler/ringing service
 ios/                   iOS plist, Swift AlarmKit/notification/audio bridge
 assets/
   icons/               App icon assets
-  models/              Gitignored DINOv2 ONNX model, restored by make fetch-model
   ringtones/           Bundled alarm sounds transformed per platform
+web/
+  models/              Gitignored DINOv2 ONNX model, restored by make fetch-model
 ```
 
 ## Getting started
@@ -157,7 +158,7 @@ make android-fingerprints
 ## Configuration
 
 - `.env` — optional compile-time donate links (`KOFI_URL`, `GITHUB_SPONSORS_URL`).
-- `assets/models/dinov2_small_quantized.onnx` — gitignored ONNX model restored by `make fetch-model` from a pinned Hugging Face revision with SHA-256 verification.
+- `web/models/dinov2_small_quantized.onnx` — gitignored ONNX model restored by `make fetch-model` from a pinned Hugging Face revision with SHA-256 verification. The app downloads it at runtime from `WEB_APP_ORIGIN` (falling back to Hugging Face) and caches it in the app-support directory.
 - `android/key.properties` and `android/app/upload-keystore.jks` — gitignored Android release signing files.
 - `android/fingerprints.local.txt` — gitignored local certificate fingerprints.
 

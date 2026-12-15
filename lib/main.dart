@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:ai_alarm/app/app.dart';
 import 'package:ai_alarm/app/router.dart';
 import 'package:ai_alarm/core/localization/localization_repository.dart';
+import 'package:ai_alarm/core/ml/object_embedding_service.dart';
+import 'package:ai_alarm/core/services/file_fetch_service/file_fetch_service.dart';
 import 'package:ai_alarm/core/services/permission_service.dart';
 import 'package:ai_alarm/core/services/quick_actions_service.dart';
-import 'package:ai_alarm/core/services/ringtone_fetch_service/ringtone_fetch_service.dart';
 import 'package:ai_alarm/core/services/storage_service.dart';
 import 'package:ai_alarm/core/theme/theme_repository.dart';
 import 'package:ai_alarm/core/utils/extensions/as_extension.dart';
@@ -28,6 +29,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
+
 import 'features/alarm/data/services/alarm_scheduler/alarm_scheduler.dart';
 
 Future<void> main() async {
@@ -43,7 +45,8 @@ Future<void> main() async {
           : null,
     ).then((s) => storageService = s),
   ]);
-  final ringtoneFetchService = RingtoneFetchService();
+  final fileFetchService = FileFetchService();
+
   final quickActionsService = QuickActionsService();
   final permissionService = PermissionService();
   final vibrationRepository = VibrationRepository(storageService);
@@ -51,7 +54,7 @@ Future<void> main() async {
   final ringtoneLocalDataSource = RingtoneLocalDataSource();
   final ringtoneRepository = RingtoneRepositoryImpl(
     ringtoneLocalDataSource,
-    ringtoneFetchService,
+    fileFetchService,
   );
   final customSoundStore = CustomSoundFileStore(ringtoneRepository);
 
@@ -101,15 +104,16 @@ Future<void> main() async {
   );
 
   final alarms = await alarmRepository.getAlarms();
-  if (!kIsWeb) {
-    await Future.wait(
-      [
+  await Future.wait(
+    [
+      fileFetchService.ensureFilePath(ObjectEmbeddingService.modelFile),
+      if (!kIsWeb)
         for (final alarm in alarms)
           if (alarm.ringtoneId != null)
             ringtoneRepository.ensureDownloaded(alarm.ringtoneId!),
-      ].as(),
-    );
-  }
+    ].as(),
+  );
+
   await alarmScheduler.syncAllAlarms(alarms);
   FlutterNativeSplash.remove();
   runApp(

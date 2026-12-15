@@ -49,4 +49,3 @@ flutter:
   generate: true
   assets:
     - assets/icons/icon.webp
-    - assets/models/dinov2_small_quantized.onnx

@@ -18,16 +18,8 @@ class Ringtone extends Equatable {
   final String id;
   final String name;
 
-  static const _webAppOrigin = String.fromEnvironment('WEB_APP_ORIGIN');
-
-  /// Bundled asset path (e.g. `assets/ringtones/loud_alarm`) for built-ins.
+  /// Bundled asset path (e.g. `ringtones/loud_alarm`) for built-ins.
   final String? _ringtonePath;
-
-  Uri? get ringtoneURL {
-    if (_ringtonePath == null) return null;
-    return Uri.parse(_webAppOrigin)
-        .resolve('$_ringtonePath.$_fileExtension');
-  }
 
   String? get ringtoneLocalPath {
     if (_ringtonePath == null) return null;

@@ -3,6 +3,7 @@ import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/services/alarm_scheduler/src/alarm_platform_bridge.dart';
 import 'package:ai_alarm/features/alarm/domain/repositories/alarm_repository.dart';
 import 'package:ai_alarm/features/ringtone/data/repositories/ringtone_repository.dart';
+import 'package:flutter/foundation.dart';
 
 class AlarmRepositoryImpl implements AlarmRepository {
   AlarmRepositoryImpl(
@@ -32,7 +33,7 @@ class AlarmRepositoryImpl implements AlarmRepository {
     AlarmConfig alarm, {
     String? previousUID,
   }) async {
-    if (alarm.ringtoneId != null) {
+    if (alarm.ringtoneId != null && !kIsWeb)  {
       await _ringtoneRepository.ensureDownloaded(alarm.ringtoneId!);
     }
     await _dataSource.save(alarm, previousUID: previousUID);

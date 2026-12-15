@@ -1,7 +1,7 @@
 @TestOn('vm')
 import 'dart:io';
 
-import 'package:ai_alarm/core/services/ringtone_fetch_service/ringtone_fetch_service.dart';
+import 'package:ai_alarm/core/services/file_fetch_service/file_fetch_service.dart';
 import 'package:ai_alarm/features/alarm/data/datasources/alarm_local_data_source.dart';
 import 'package:ai_alarm/features/alarm/data/models/alarm_config.dart';
 import 'package:ai_alarm/features/alarm/data/repositories/alarm_repository.dart';
@@ -30,7 +30,7 @@ void main() {
     dataSource = AlarmLocalDataSource();
     final ringtoneRepository = RingtoneRepositoryImpl(
       RingtoneLocalDataSource(),
-      RingtoneFetchService(),
+      FileFetchService(),
     );
     repository = AlarmRepositoryImpl(dataSource, ringtoneRepository);
   });
